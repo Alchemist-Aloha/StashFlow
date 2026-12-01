@@ -4335,4 +4335,36 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get tools_stop_failed =>
       'Impossibile interrompere l\'attività. Controlla la coda del server e riprova.';
+
+  @override
+  String get tv_quick_menu => 'Menu rapido';
+
+  @override
+  String get tv_now_playing => 'In riproduzione';
+
+  @override
+  String get tv_scroll_to_top => 'Torna in cima';
+
+  @override
+  String get tv_press_back_again_to_exit =>
+      'Premi di nuovo Indietro per uscire';
+
+  @override
+  String get tv_quick_menu_hint =>
+      'Tieni OK per dettagli · Sinistra per menu · Su per barra superiore · Indietro per menu rapido';
+
+  @override
+  String get tv_watch_fullscreen => 'Guarda a schermo intero';
+
+  @override
+  String get tv_player_quick_settings => 'Impostazioni lettore';
+
+  @override
+  String get tv_image_zoom_toggle => 'Attiva/disattiva zoom';
+
+  @override
+  String get tv_toggle_slideshow => 'Attiva/disattiva presentazione';
+
+  @override
+  String get tv_navigation_menu => 'Menu di navigazione';
 }

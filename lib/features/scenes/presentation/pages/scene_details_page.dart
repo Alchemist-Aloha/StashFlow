@@ -34,6 +34,9 @@ import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
+import '../../../../core/tv/tv_quick_menu.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../domain/entities/scene_title_utils.dart';
 import '../providers/entity_media_filter_scope.dart';
@@ -274,6 +277,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
 
   /// Whether the scene panel shows scene info instead of the page sections.
   bool _showInfoPanel = false;
+  VoidCallback? _unregisterTvLongBack;
 
   bool _isRandomSortActive() {
     return ref.read(sceneSortProvider).sort == 'random';
@@ -735,10 +739,131 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   void initState() {
     super.initState();
     _showTechnicalMetadata = !ref.read(hideSceneTechnicalMetadataProvider);
+    if (ref.read(androidTvModeProvider)) {
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleTvLongBack,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _unregisterTvLongBack?.call();
+    super.dispose();
+  }
+
+  void _enterFullscreenForScene(Scene scene) {
+    final notifier = ref.read(playerStateProvider.notifier);
+    if (ref.read(playerStateProvider).activeScene?.id == scene.id) {
+      notifier.requestEnterFullscreen();
+      return;
+    }
+    unawaited(() async {
+      try {
+        final choice = await ref.read(streamResolverProvider)(scene);
+        if (!mounted || choice == null) return;
+        await notifier.playScene(
+          scene,
+          choice.url,
+          mimeType: choice.mimeType,
+          streamLabel: choice.label,
+          streamSource: 'tv-manual-fullscreen',
+          httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+        );
+        if (mounted) notifier.requestEnterFullscreen();
+      } on Object catch (e, stackTrace) {
+        AppLogStore.instance.addError(
+          'enterFullscreenForScene',
+          e,
+          stackTrace,
+          source: 'scene_details_page',
+        );
+      }
+    }());
+  }
+
+  void _toggleInlinePlayPause(Scene scene) {
+    final state = ref.read(playerStateProvider);
+    if (state.activeScene?.id == scene.id) {
+      ref.read(playerStateProvider.notifier).togglePlayPause();
+    } else {
+      _enterFullscreenForScene(scene);
+    }
+  }
+
+  bool _handleTvLongBack() {
+    if (!mounted) return false;
+    if (!TickerMode.valuesOf(context).enabled) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (ref.read(playerStateProvider).isFullScreen) return false;
+    final scene = ref.read(sceneDetailsProvider(widget.sceneId)).value;
+    if (scene == null) return false;
+
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: scene.displayTitle,
+        hintText: context.l10n.tv_quick_menu_hint,
+        actions: [
+          TvQuickAction(
+            icon: Icons.fullscreen_rounded,
+            label: context.l10n.tv_watch_fullscreen,
+            highlighted: true,
+            onSelected: () => _enterFullscreenForScene(scene),
+          ),
+          TvQuickAction(
+            icon: Icons.star_rounded,
+            label: context.l10n.common_rate,
+            onSelected: () => unawaited(
+              RatingDialog.show(
+                context,
+                initialRating: scene.rating100 ?? 0,
+                onRatingSelected: (rating) => _updateRating(scene, rating),
+              ),
+            ),
+          ),
+          TvQuickAction(
+            icon: Icons.info_outline_rounded,
+            label: context.l10n.common_details,
+            onSelected: () => _showSceneDetailsSheet(scene),
+          ),
+          TvQuickAction(
+            icon: Icons.add_location_alt_rounded,
+            label: context.l10n.scene_details_add_marker,
+            onSelected: () => unawaited(
+              _showAddMarkerDialog(
+                scene,
+                markerSeconds: _currentMarkerSeconds(scene),
+              ),
+            ),
+          ),
+          TvQuickAction(
+            icon: Icons.casino_outlined,
+            label: context.l10n.random_scene,
+            onSelected: () => unawaited(_openRandomScene(context)),
+          ),
+          TvQuickAction(
+            icon: Icons.refresh_rounded,
+            label: context.l10n.common_refresh,
+            onSelected: () => unawaited(_refreshScene()),
+          ),
+          TvQuickAction(
+            icon: Icons.edit_outlined,
+            label: context.l10n.common_edit,
+            onSelected: () => unawaited(
+              context.push('/scenes/scene/${scene.id}/edit', extra: scene),
+            ),
+          ),
+        ],
+      ),
+    );
+    return true;
   }
 
   /// Shows the first-run details tip and applies the chosen seek method.
   void _maybeShowDetailsTip() {
+    if (ref.read(androidTvModeProvider)) return;
     if (!OneTimeTip.sceneDetails.consume(ref.read(sharedPreferencesProvider))) {
       return;
     }
@@ -755,6 +880,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isAndroidTv = ref.watch(androidTvModeProvider);
     final sceneAsync = ref.watch(sceneDetailsProvider(widget.sceneId));
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
     if (sceneAsync.hasValue) _maybeShowDetailsTip();
@@ -763,7 +889,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     );
 
     final page = Scaffold(
-      floatingActionButton: randomNavigationEnabled
+      floatingActionButton: !isAndroidTv && randomNavigationEnabled
           ? sceneAsync.maybeWhen(
               data: (_) => FloatingActionButton.small(
                 onPressed: () => _openRandomScene(context),
@@ -781,7 +907,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             return sceneAsync.when(
               data: (scene) {
                 // Same 768 breakpoint as the header; portrait tablets stay single-column.
-                final useTwoColumns = constraints.maxWidth >= 768;
+                final useTwoColumns =
+                    isAndroidTv || constraints.maxWidth >= 768;
                 final relatedSections = [
                   _buildTagsSection(context, scene),
                   _buildMarkersSection(context, scene),
@@ -796,6 +923,103 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                   if (!useTwoColumns) ...relatedSections,
                 ];
                 final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+                if (isAndroidTv) {
+                  final tvLeftColumn = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.all(
+                          context.dimensions.spacingSmall,
+                        ),
+                        child: TvFocusHighlight(
+                          key: const Key('tv_inline_video_focus'),
+                          autofocus: true,
+                          scaleOnFocus: 1.01,
+                          onTap: () => _enterFullscreenForScene(scene),
+                          onLongPress: () => _toggleInlinePlayPause(scene),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              AppTheme.radiusMedium,
+                            ),
+                            child: ExcludeFocus(
+                              child: SceneVideoPlayer(
+                                key: _playerKey,
+                                scene: scene,
+                                autoPlayOnMount: widget.autoPlayOnMount,
+                                maxHeight: constraints.maxHeight * 0.56,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: _showInfoPanel
+                            ? SceneInfoPage(
+                                key: const Key('scene_info_panel'),
+                                scene: scene,
+                                onClose: () =>
+                                    setState(() => _showInfoPanel = false),
+                              )
+                            : Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    key: const Key('scene_header_title'),
+                                    padding: EdgeInsets.fromLTRB(
+                                      context.dimensions.spacingMedium,
+                                      context.dimensions.spacingSmall,
+                                      context.dimensions.spacingMedium,
+                                      0,
+                                    ),
+                                    child: Text(
+                                      scene.displayTitle,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.textTheme.headlineSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: context.colors.onSurface,
+                                          ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: DetailPageScrollView(
+                                      padding: EdgeInsets.only(
+                                        bottom: bottomInset,
+                                      ),
+                                      children: panelSections,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ],
+                  );
+
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 618,
+                        child: FocusTraversalGroup(child: tvLeftColumn),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: context.colors.outline.withValues(alpha: 0.1),
+                      ),
+                      Expanded(
+                        flex: 382,
+                        child: FocusTraversalGroup(
+                          child: DetailPageScrollView(
+                            children: relatedSections,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
                 final panelLayout = _ScenePanelLayout(
                   video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
                     key: _playerKey,
@@ -1201,13 +1425,26 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
 
   Widget _buildActions(BuildContext context, Scene scene) {
     final dims = context.dimensions;
+    final isAndroidTv = ref.watch(androidTvModeProvider);
     final showAllActions =
-        ref.watch(desktopCapabilitiesProvider) && !Responsive.isMobile(context);
+        isAndroidTv ||
+        (ref.watch(desktopCapabilitiesProvider) &&
+            !Responsive.isMobile(context));
     final actions = Row(
       key: const Key('scene_action_buttons'),
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       spacing: dims.spacingSmall,
       children: [
+        if (isAndroidTv)
+          IconButton(
+            key: const Key('tv_scene_action_fullscreen'),
+            tooltip: context.l10n.tv_watch_fullscreen,
+            icon: Icon(
+              Icons.fullscreen_rounded,
+              size: 24 * dims.fontSizeFactor,
+            ),
+            onPressed: () => _enterFullscreenForScene(scene),
+          ),
         RatingButton(
           key: const Key('scene_rating_controls'),
           rating100: scene.rating100,
@@ -1276,7 +1513,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           ),
           onPressed: () => _showSceneDetailsSheet(scene),
         ),
-        if (!kIsWeb) ...[
+        if (!kIsWeb && !isAndroidTv) ...[
           IconButton(
             key: const Key('scene_action_download'),
             tooltip: context.l10n.common_download,
@@ -1284,6 +1521,13 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             onPressed: () => _saveVideoToGallery(scene),
           ),
         ],
+        if (isAndroidTv && ref.watch(randomNavigationEnabledProvider))
+          IconButton(
+            key: const Key('tv_scene_action_random'),
+            tooltip: context.l10n.random_scene,
+            icon: Icon(Icons.casino_outlined, size: 24 * dims.fontSizeFactor),
+            onPressed: () => _openRandomScene(context),
+          ),
         if (showAllActions) ...[
           IconButton(
             key: const Key('scene_action_add_marker'),

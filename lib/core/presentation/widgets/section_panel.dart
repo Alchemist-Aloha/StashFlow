@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tv/tv_focus_widgets.dart';
 import '../theme/app_theme.dart';
 
 /// The system's in-flow grouped-block recipe, declared once.
@@ -88,7 +89,7 @@ class SectionPanel extends StatelessWidget {
             ),
     );
 
-    return Container(
+    final panel = Container(
       width: double.infinity,
       margin: margin,
       decoration: BoxDecoration(
@@ -108,5 +109,8 @@ class SectionPanel extends StatelessWidget {
               ),
       ),
     );
+
+    if (onTap == null) return panel;
+    return TvFocusOutline(borderRadius: radius, child: panel);
   }
 }

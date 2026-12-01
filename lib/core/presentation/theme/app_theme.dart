@@ -259,6 +259,7 @@ class AppTheme {
     double? performerAvatarSize,
     double fontSizeFactor = 1.0,
     String? fontFamily,
+    bool isAndroidTv = false,
   }) {
     final dims = AppDimensions(
       performerAvatarSize: (performerAvatarSize ?? 16.0) * fontSizeFactor,
@@ -302,8 +303,52 @@ class AppTheme {
       fontSizeFactor,
     );
 
+    final tvFocusSide = isAndroidTv
+        ? WidgetStateProperty.resolveWith<BorderSide?>((states) {
+            if (states.contains(WidgetState.focused)) {
+              return BorderSide(color: colorScheme.primary, width: 2.5);
+            }
+            return null;
+          })
+        : null;
+
+    final tvFocusOverlay = isAndroidTv
+        ? WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.focused)) {
+              return colorScheme.primary.withValues(alpha: 0.24);
+            }
+            return null;
+          })
+        : null;
+
     return ThemeData(
       useMaterial3: true,
+      focusColor: isAndroidTv
+          ? colorScheme.primary.withValues(alpha: 0.24)
+          : null,
+      iconButtonTheme: isAndroidTv
+          ? IconButtonThemeData(
+              style: ButtonStyle(
+                side: tvFocusSide,
+                overlayColor: tvFocusOverlay,
+              ),
+            )
+          : null,
+      elevatedButtonTheme: isAndroidTv
+          ? ElevatedButtonThemeData(
+              style: ButtonStyle(
+                side: tvFocusSide,
+                overlayColor: tvFocusOverlay,
+              ),
+            )
+          : null,
+      listTileTheme: isAndroidTv
+          ? ListTileThemeData(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radiusMedium),
+              ),
+            )
+          : null,
       pageTransitionsTheme: PageTransitionsTheme(
         builders: {
           ...const PageTransitionsTheme().builders,
@@ -429,6 +474,10 @@ class AppTheme {
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colorScheme.primaryContainer,
         foregroundColor: colorScheme.onPrimaryContainer,
+        focusColor: isAndroidTv
+            ? colorScheme.primary.withValues(alpha: 0.32)
+            : null,
+        focusElevation: isAndroidTv ? 12 : null,
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: SegmentedButton.styleFrom(
@@ -450,20 +499,34 @@ class AppTheme {
             horizontal: dims.spacingLarge,
             vertical: dims.spacingMedium,
           ),
-        ),
+        ).copyWith(side: tvFocusSide, overlayColor: tvFocusOverlay),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: Size.fromHeight(dims.buttonHeight),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(radiusMedium),
-          ),
-          side: BorderSide(color: colorScheme.outline),
-          padding: EdgeInsets.symmetric(
-            horizontal: dims.spacingLarge,
-            vertical: dims.spacingMedium,
-          ),
-        ),
+        style:
+            OutlinedButton.styleFrom(
+              minimumSize: Size.fromHeight(dims.buttonHeight),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(radiusMedium),
+              ),
+              side: BorderSide(color: colorScheme.outline),
+              padding: EdgeInsets.symmetric(
+                horizontal: dims.spacingLarge,
+                vertical: dims.spacingMedium,
+              ),
+            ).copyWith(
+              side: isAndroidTv
+                  ? WidgetStateProperty.resolveWith((states) {
+                      if (states.contains(WidgetState.focused)) {
+                        return BorderSide(
+                          color: colorScheme.primary,
+                          width: 2.5,
+                        );
+                      }
+                      return BorderSide(color: colorScheme.outline);
+                    })
+                  : null,
+              overlayColor: tvFocusOverlay,
+            ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
@@ -474,7 +537,7 @@ class AppTheme {
             horizontal: dims.spacingMedium,
             vertical: dims.spacingSmall,
           ),
-        ),
+        ).copyWith(side: tvFocusSide, overlayColor: tvFocusOverlay),
       ),
       extensions: [
         FontSizes(

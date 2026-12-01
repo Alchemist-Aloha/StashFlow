@@ -15,6 +15,8 @@ import '../../../../core/presentation/widgets/thumbnail_badge.dart';
 import '../../../../core/presentation/widgets/media_card_text.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
 import '../pages/scene_info_page.dart';
@@ -462,7 +464,8 @@ class _SceneCardState extends ConsumerState<SceneCard> {
     double? duration,
     double aspectRatio,
   ) {
-    return Skeletonizer(
+    final isAndroidTv = AndroidTvScope.of(context);
+    final card = Skeletonizer(
       enabled: widget.skeletonize,
       effect: const ShimmerEffect(duration: Duration(seconds: 2)),
       child: Material(
@@ -471,7 +474,8 @@ class _SceneCardState extends ConsumerState<SceneCard> {
         borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          focusNode: widget.focusNode,
+          focusNode: isAndroidTv ? null : widget.focusNode,
+          canRequestFocus: !isAndroidTv,
           onTap: widget.onTap,
           onLongPress: () => _showMenu(context, ref),
           child: Column(
@@ -509,6 +513,13 @@ class _SceneCardState extends ConsumerState<SceneCard> {
           ),
         ),
       ),
+    );
+    if (!isAndroidTv) return card;
+    return TvFocusHighlight(
+      focusNode: widget.focusNode,
+      onTap: widget.skeletonize ? null : widget.onTap,
+      onLongPress: widget.skeletonize ? null : () => _showMenu(context, ref),
+      child: card,
     );
   }
 }

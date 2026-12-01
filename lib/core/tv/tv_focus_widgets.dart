@@ -1,0 +1,687 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../presentation/theme/app_theme.dart';
+import 'android_tv_provider.dart';
+import 'tv_key_handler.dart';
+
+/// High-visibility focus wrapper for media cards and interactive surfaces on
+/// Android TV.
+///
+/// Outside Android TV (`AndroidTvScope.of(context) == false`), this widget is a
+/// zero-overhead pass-through that returns [child] directly without changing
+/// layout, focus traversal, or input handling on mobile, tablet, desktop, or
+/// web.
+class TvFocusHighlight extends StatefulWidget {
+  const TvFocusHighlight({
+    required this.child,
+    this.focusNode,
+    this.borderRadius,
+    this.scaleOnFocus = 1.03,
+    this.onTap,
+    this.onLongPress,
+    this.onFocused,
+    this.ensureVisible = true,
+    this.autofocus = false,
+    super.key,
+  });
+
+  final Widget child;
+  final FocusNode? focusNode;
+  final BorderRadius? borderRadius;
+  final double scaleOnFocus;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final VoidCallback? onFocused;
+  final bool ensureVisible;
+  final bool autofocus;
+
+  @override
+  State<TvFocusHighlight> createState() => _TvFocusHighlightState();
+}
+
+class _TvFocusHighlightState extends State<TvFocusHighlight> {
+  final TvKeyPressTracker _tracker = TvKeyPressTracker();
+  FocusNode? _internalNode;
+  bool _focused = false;
+
+  FocusNode get _effectiveNode =>
+      widget.focusNode ?? (_internalNode ??= FocusNode());
+
+  @override
+  void dispose() {
+    _tracker.dispose();
+    _internalNode?.dispose();
+    super.dispose();
+  }
+
+  void _handleFocusChange(bool focused) {
+    if (_focused == focused) return;
+    setState(() => _focused = focused);
+    if (focused) {
+      widget.onFocused?.call();
+      if (widget.ensureVisible) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_focused) return;
+          unawaited(
+            Scrollable.ensureVisible(
+              context,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+            ),
+          );
+          unawaited(
+            Scrollable.ensureVisible(
+              context,
+              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+              duration: const Duration(milliseconds: 160),
+              curve: Curves.easeOutCubic,
+            ),
+          );
+        });
+      }
+    } else {
+      _tracker.cancelAll();
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (widget.onTap == null && widget.onLongPress == null) {
+      return KeyEventResult.ignored;
+    }
+    return _tracker.handleKeyEvent(event, {
+      TvRemoteButton.confirm: TvButtonBinding(
+        onShortPress: widget.onTap,
+        onLongPress: widget.onLongPress,
+      ),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) {
+      return widget.child;
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius =
+        widget.borderRadius ?? BorderRadius.circular(AppTheme.radiusMedium);
+
+    return Focus(
+      focusNode: _effectiveNode,
+      autofocus: widget.autofocus,
+      onFocusChange: _handleFocusChange,
+      onKeyEvent: _handleKeyEvent,
+      child: AnimatedScale(
+        scale: _focused ? widget.scaleOnFocus : 1.0,
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            borderRadius: radius,
+            boxShadow: _focused
+                ? [
+                    BoxShadow(
+                      color: colorScheme.primary.withValues(alpha: 0.45),
+                      blurRadius: 16,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: radius,
+            border: _focused
+                ? Border.all(color: colorScheme.primary, width: 3)
+                : null,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps D-pad focus trapped inside a modal sheet or dialog on Android TV, and
+/// optionally binds Long-Press Confirm to quick-apply the sheet.
+///
+/// Outside Android TV, returns [child] directly.
+class TvModalFocusTrap extends StatefulWidget {
+  const TvModalFocusTrap({required this.child, this.onQuickApply, super.key});
+
+  final Widget child;
+  final VoidCallback? onQuickApply;
+
+  @override
+  State<TvModalFocusTrap> createState() => _TvModalFocusTrapState();
+}
+
+class _TvModalFocusTrapState extends State<TvModalFocusTrap> {
+  final TvKeyPressTracker _tracker = TvKeyPressTracker();
+
+  @override
+  void dispose() {
+    _tracker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) {
+      return widget.child;
+    }
+
+    return FocusScope(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        if (widget.onQuickApply == null) return KeyEventResult.ignored;
+        // Only intercept long-press Confirm when not editing text and when a
+        // focused descendant didn't already consume it.
+        if (event is KeyDownEvent ||
+            event is KeyRepeatEvent ||
+            event is KeyUpEvent) {
+          final button = classifyTvRemoteKey(event.logicalKey);
+          if (button == TvRemoteButton.confirm) {
+            return _tracker.handleKeyEvent(event, {
+              TvRemoteButton.confirm: TvButtonBinding(
+                onLongPress: widget.onQuickApply,
+              ),
+            });
+          }
+        }
+        return KeyEventResult.ignored;
+      },
+      child: widget.child,
+    );
+  }
+}
+
+/// Wraps a [Slider] on Android TV so D-pad Left/Right adjusts the value by
+/// [step] and D-pad Up/Down moves focus cleanly to neighboring controls.
+///
+/// Outside Android TV, returns [child] directly.
+class TvSliderWrapper extends StatefulWidget {
+  const TvSliderWrapper({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.step,
+    required this.onChanged,
+    this.onChangeEnd,
+    this.focusNode,
+    required this.child,
+    super.key,
+  });
+
+  final double value;
+  final double min;
+  final double max;
+  final double step;
+  final ValueChanged<double> onChanged;
+  final ValueChanged<double>? onChangeEnd;
+  final FocusNode? focusNode;
+  final Widget child;
+
+  @override
+  State<TvSliderWrapper> createState() => _TvSliderWrapperState();
+}
+
+class _TvSliderWrapperState extends State<TvSliderWrapper> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) {
+      return widget.child;
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    return Focus(
+      focusNode: widget.focusNode,
+      onFocusChange: (focused) {
+        if (_focused != focused) setState(() => _focused = focused);
+      },
+      onKeyEvent: (node, event) {
+        if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+          return KeyEventResult.ignored;
+        }
+        final button = classifyTvRemoteKey(event.logicalKey);
+        if (button == TvRemoteButton.left) {
+          final next = (widget.value - widget.step).clamp(
+            widget.min,
+            widget.max,
+          );
+          widget.onChanged(next);
+          widget.onChangeEnd?.call(next);
+          return KeyEventResult.handled;
+        }
+        if (button == TvRemoteButton.right) {
+          final next = (widget.value + widget.step).clamp(
+            widget.min,
+            widget.max,
+          );
+          widget.onChanged(next);
+          widget.onChangeEnd?.call(next);
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
+          border: _focused
+              ? Border.all(color: colorScheme.primary, width: 2)
+              : null,
+        ),
+        child: ExcludeFocus(child: widget.child),
+      ),
+    );
+  }
+}
+
+/// Simple focus-memory registry keyed by string scope IDs (e.g. tab branch or
+/// route) so returning from details or moving Right from the NavigationRail
+/// restores focus to the last focused item.
+class TvFocusMemory {
+  final Map<String, FocusNode> _nodes = {};
+
+  void remember(String scope, FocusNode node) {
+    _nodes[scope] = node;
+  }
+
+  bool restore(String scope) {
+    final node = _nodes[scope];
+    if (node == null || !node.canRequestFocus || node.context == null) {
+      return false;
+    }
+    node.requestFocus();
+    return true;
+  }
+
+  void clear(String scope) => _nodes.remove(scope);
+}
+
+/// Non-focusable visual focus observer for Android TV controls that already
+/// own an internal focus node (such as [ListTile], [CheckboxListTile],
+/// [FloatingActionButton], or tappable panels).
+///
+/// Does not add an extra focus stop (`canRequestFocus: false`,
+/// `skipTraversal: true`). Outside Android TV, returns [child] directly.
+class TvFocusOutline extends StatefulWidget {
+  const TvFocusOutline({
+    required this.child,
+    this.borderRadius,
+    this.borderWidth = 2.5,
+    this.ensureVisible = true,
+    super.key,
+  });
+
+  final Widget child;
+  final BorderRadius? borderRadius;
+  final double borderWidth;
+  final bool ensureVisible;
+
+  @override
+  State<TvFocusOutline> createState() => _TvFocusOutlineState();
+}
+
+class _TvFocusOutlineState extends State<TvFocusOutline> {
+  bool _hasFocus = false;
+
+  void _handleFocusChange(bool hasFocus) {
+    if (_hasFocus == hasFocus) return;
+    setState(() => _hasFocus = hasFocus);
+    if (hasFocus && widget.ensureVisible) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_hasFocus) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) {
+      return widget.child;
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius =
+        widget.borderRadius ?? BorderRadius.circular(AppTheme.radiusMedium);
+
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onFocusChange: _handleFocusChange,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        curve: Curves.easeOutCubic,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: radius,
+          border: _hasFocus
+              ? Border.all(
+                  color: colorScheme.primary,
+                  width: widget.borderWidth,
+                )
+              : null,
+        ),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Builder for the text field managed by [TvTextFieldGate].
+///
+/// Outside Android TV, [focusNode] is forwarded unchanged (typically `null`)
+/// and [onEditingComplete] is `null`, preserving exact non-TV behavior.
+typedef TvTextFieldBuilder = Widget Function(
+  BuildContext context,
+  FocusNode? focusNode,
+  VoidCallback? onEditingComplete,
+);
+
+/// Android TV activation gate for text inputs so D-pad traversal does not
+/// automatically open the on-screen keyboard (Gboard) and trap navigation.
+///
+/// - **Browse mode** (default when focused via D-pad): the outer gate node
+///   holds focus with a high-contrast primary border while the inner text field
+///   is excluded from focus, so D-pad Up/Down/Left/Right traverse freely.
+/// - **Edit mode** (entered by pressing Confirm / Select / Enter or tapping):
+///   enables and focuses the inner text field so the on-screen keyboard opens.
+/// - **Exiting edit mode**: pressing Back (including dismissing the Android
+///   IME), submitting via Done/Next, or moving focus away exits edit mode and
+///   returns focus to the browse gate without dismissing enclosing modals.
+///
+/// Outside Android TV (`AndroidTvScope.of(context) == false`), calls [builder]
+/// directly with zero wrapper overhead.
+class TvTextFieldGate extends StatefulWidget {
+  const TvTextFieldGate({
+    required this.builder,
+    this.gateFocusNode,
+    this.fieldFocusNode,
+    this.autofocus = false,
+    this.moveFocusNextOnSubmit = false,
+    this.borderRadius,
+    super.key,
+  });
+
+  final TvTextFieldBuilder builder;
+  final FocusNode? gateFocusNode;
+  final FocusNode? fieldFocusNode;
+  final bool autofocus;
+  final bool moveFocusNextOnSubmit;
+  final BorderRadius? borderRadius;
+
+  @override
+  State<TvTextFieldGate> createState() => TvTextFieldGateState();
+}
+
+class TvTextFieldGateState extends State<TvTextFieldGate> {
+  FocusNode? _internalGateNode;
+  FocusNode? _internalFieldNode;
+  bool _gateFocused = false;
+  bool _isEditing = false;
+  bool _hadImeVisible = false;
+  bool _consumeNextConfirmUp = false;
+  bool _isExitingToGate = false;
+
+  FocusNode get _gateNode =>
+      widget.gateFocusNode ??
+      (_internalGateNode ??= FocusNode(debugLabel: 'tv_text_field_gate'));
+
+  FocusNode get _fieldNode =>
+      widget.fieldFocusNode ??
+      (_internalFieldNode ??= FocusNode(debugLabel: 'tv_text_field_inner'));
+
+  @override
+  void initState() {
+    super.initState();
+    _fieldNode.addListener(_onFieldFocusChange);
+  }
+
+  @override
+  void didUpdateWidget(covariant TvTextFieldGate oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.fieldFocusNode != widget.fieldFocusNode) {
+      (oldWidget.fieldFocusNode ?? _internalFieldNode)?.removeListener(
+        _onFieldFocusChange,
+      );
+      _fieldNode.addListener(_onFieldFocusChange);
+    }
+  }
+
+  @override
+  void dispose() {
+    _fieldNode.removeListener(_onFieldFocusChange);
+    _internalGateNode?.dispose();
+    _internalFieldNode?.dispose();
+    super.dispose();
+  }
+
+  void _onFieldFocusChange() {
+    if (!_fieldNode.hasFocus && _isEditing && !_isExitingToGate) {
+      setState(() {
+        _isEditing = false;
+        _hadImeVisible = false;
+      });
+    }
+  }
+
+  void _enterEditMode() {
+    if (_isEditing) return;
+    setState(() {
+      _isEditing = true;
+      _hadImeVisible = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isEditing) return;
+      _fieldNode.requestFocus();
+    });
+  }
+
+  /// Exits edit mode, returns focus to the browse gate, and then moves focus
+  /// in [direction] from the gate so Flutter's directional traversal history
+  /// records the always-focusable gate node instead of the soon-to-be-excluded
+  /// inner text field node.
+  void exitAndMoveFocus(TraversalDirection direction) {
+    if (!_isEditing) {
+      _gateNode.focusInDirection(direction);
+      return;
+    }
+    _exitEditMode(focusGate: true, moveInDirection: direction);
+  }
+
+  void _exitEditMode({
+    required bool focusGate,
+    TraversalDirection? moveInDirection,
+  }) {
+    if (!_isEditing) return;
+    _isExitingToGate = focusGate;
+    setState(() {
+      _isEditing = false;
+      _hadImeVisible = false;
+    });
+    unawaited(SystemChannels.textInput.invokeMethod<void>('TextInput.hide'));
+    if (focusGate) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _isExitingToGate = false;
+        if (!mounted || _isEditing) return;
+        _gateNode.requestFocus();
+        if (moveInDirection != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || _isEditing || !_gateNode.hasPrimaryFocus) return;
+            _gateNode.focusInDirection(moveInDirection);
+          });
+        }
+      });
+    } else {
+      _isExitingToGate = false;
+    }
+  }
+
+  void _handleEditingComplete() {
+    _exitEditMode(
+      focusGate: true,
+      moveInDirection: widget.moveFocusNextOnSubmit
+          ? TraversalDirection.down
+          : null,
+    );
+  }
+
+  void _handleGateFocusChange(bool focused) {
+    final primary = _gateNode.hasPrimaryFocus;
+    if (_gateFocused != primary) {
+      setState(() => _gateFocused = primary);
+    }
+    if (primary) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_gateFocused) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+        unawaited(
+          Scrollable.ensureVisible(
+            context,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+            duration: const Duration(milliseconds: 140),
+            curve: Curves.easeOutCubic,
+          ),
+        );
+      });
+    }
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    final button = classifyTvRemoteKey(event.logicalKey);
+    if (_consumeNextConfirmUp &&
+        event is KeyUpEvent &&
+        button == TvRemoteButton.confirm) {
+      _consumeNextConfirmUp = false;
+      return KeyEventResult.handled;
+    }
+
+    if (_isEditing) {
+      if (event is KeyDownEvent && button == TvRemoteButton.back) {
+        _exitEditMode(focusGate: true);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    if (event is KeyDownEvent && button == TvRemoteButton.confirm) {
+      _consumeNextConfirmUp = true;
+      _enterEditMode();
+      return KeyEventResult.handled;
+    }
+
+    return KeyEventResult.ignored;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) {
+      return widget.builder(context, widget.fieldFocusNode, null);
+    }
+
+    // When Android's on-screen keyboard (Gboard) is dismissed via the TV Back
+    // button, Android consumes KEYCODE_BACK in the IME window and shrinks
+    // viewInsets.bottom to 0 without unfocusing EditableText. Exit edit mode
+    // automatically so D-pad traversal resumes immediately on the browse gate.
+    final imeVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_isEditing) {
+      if (imeVisible) {
+        _hadImeVisible = true;
+      } else if (_hadImeVisible) {
+        _hadImeVisible = false;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _isEditing) {
+            _exitEditMode(focusGate: true);
+          }
+        });
+      }
+    }
+
+    final colorScheme = Theme.of(context).colorScheme;
+    final radius =
+        widget.borderRadius ?? BorderRadius.circular(AppTheme.radiusMedium);
+    final showBrowseBorder = _gateFocused && !_isEditing;
+
+    return PopScope(
+      canPop: !_isEditing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _isEditing) {
+          _exitEditMode(focusGate: true);
+        }
+      },
+      child: Focus(
+        focusNode: _gateNode,
+        autofocus: widget.autofocus,
+        canRequestFocus: !_isEditing,
+        descendantsAreFocusable: _isEditing,
+        descendantsAreTraversable: _isEditing,
+        onFocusChange: _handleGateFocusChange,
+        onKeyEvent: _handleKeyEvent,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _isEditing ? null : _enterEditMode,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOutCubic,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: showBrowseBorder
+                  ? [
+                      BoxShadow(
+                        color: colorScheme.primary.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        spreadRadius: 1,
+                      ),
+                    ]
+                  : null,
+            ),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              border: showBrowseBorder
+                  ? Border.all(color: colorScheme.primary, width: 3)
+                  : null,
+            ),
+            child: IgnorePointer(
+              ignoring: !_isEditing,
+              child: widget.builder(
+                context,
+                _fieldNode,
+                _handleEditingComplete,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

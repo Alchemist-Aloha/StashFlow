@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import '../../tv/android_tv_provider.dart';
 import '../../utils/l10n_extensions.dart';
 
 /// Title, studio, optional performer row, and metadata action shared by cards.
@@ -27,6 +28,7 @@ class MediaCardMetadata extends StatelessWidget {
   Widget build(BuildContext context) {
     final dims = context.dimensions;
     final actionSize = MediaCardText._actionSize(context);
+    final isAndroidTv = AndroidTvScope.of(context);
     return Padding(
       padding: MediaCardText._padding(context),
       child: Row(
@@ -56,20 +58,21 @@ class MediaCardMetadata extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox.square(
-            dimension: actionSize,
-            child: IconButton(
-              tooltip: context.l10n.common_more,
-              padding: EdgeInsets.zero,
-              visualDensity: VisualDensity.compact,
-              constraints: BoxConstraints.tightFor(
-                width: actionSize,
-                height: actionSize,
+          if (!isAndroidTv)
+            SizedBox.square(
+              dimension: actionSize,
+              child: IconButton(
+                tooltip: context.l10n.common_more,
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                constraints: BoxConstraints.tightFor(
+                  width: actionSize,
+                  height: actionSize,
+                ),
+                onPressed: onMore,
+                icon: Icon(Icons.more_vert, size: 16 * dims.fontSizeFactor),
               ),
-              onPressed: onMore,
-              icon: Icon(Icons.more_vert, size: 16 * dims.fontSizeFactor),
             ),
-          ),
         ],
       ),
     );

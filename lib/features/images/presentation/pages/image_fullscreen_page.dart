@@ -21,6 +21,9 @@ import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/pagination_feedback.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../../core/presentation/widgets/frosted_surface.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_key_handler.dart';
+import '../../../../core/tv/tv_quick_menu.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/l10n_extensions.dart';
@@ -87,6 +90,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   final _headerKey = GlobalKey();
   final _footerKey = GlobalKey();
   EdgeInsets _chromeInsets = EdgeInsets.zero;
+  final TvKeyPressTracker _tvKeyTracker = TvKeyPressTracker();
+  VoidCallback? _unregisterTvLongBack;
+  entity.Image? _tvCurrentImage;
+  int _tvItemCount = 0;
 
   void _measureChrome() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,6 +119,12 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   @override
   void initState() {
     super.initState();
+    if (ref.read(androidTvModeProvider)) {
+      _showOverlays = false;
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleTvLongBack,
+      );
+    }
     FocusManager.instance.addEarlyKeyEventHandler(_handleKeyEvent);
     _pageController = PageController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -123,6 +136,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
   /// Asks for the swipe direction the first time the viewer opens.
   Future<void> _maybeAskSwipeDirection() async {
+    if (ref.read(androidTvModeProvider)) return;
     final prefs = ref.read(sharedPreferencesProvider);
     if (!mounted || !OneTimeTip.imageViewer.consume(prefs)) return;
     final vertical = await showImageSwipeDirectionDialog(context);
@@ -134,6 +148,8 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleKeyEvent);
+    _unregisterTvLongBack?.call();
+    _tvKeyTracker.dispose();
     _stopSlideshow();
     _keyboardFocusNode.dispose();
     _pageController.dispose();
@@ -141,8 +157,108 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     super.dispose();
   }
 
-  KeyEventResult _handleKeyEvent(KeyEvent event) =>
-      dispatchKeybindEvent(event, _keyBindings);
+  void _jumpRelativeImages(int delta) {
+    if (!_pageController.hasClients || _tvItemCount <= 0) return;
+    final current = _manualNavigationTarget ?? _currentIndex;
+    final target = (current + delta).clamp(0, _tvItemCount - 1);
+    if (target == current) return;
+    unawaited(_animateManualNavigation(target));
+  }
+
+  bool _handleTvLongBack() {
+    if (!mounted) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    _openTvImageQuickMenu();
+    return true;
+  }
+
+  void _openTvImageQuickMenu() {
+    final image = _tvCurrentImage;
+    final itemCount = _tvItemCount;
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: image == null
+            ? context.l10n.tv_quick_menu
+            : ImageDetailsContent.displayTitle(image),
+        actions: [
+          TvQuickAction(
+            icon: _isSlideshowPlaying
+                ? Icons.stop_rounded
+                : Icons.slideshow_rounded,
+            label: context.l10n.tv_toggle_slideshow,
+            highlighted: _isSlideshowPlaying,
+            onSelected: () => unawaited(_toggleSlideshow(itemCount)),
+          ),
+          if (image != null) ...[
+            TvQuickAction(
+              icon: Icons.star_rounded,
+              label: context.l10n.common_rate,
+              onSelected: () => unawaited(_showRatingDialog(image)),
+            ),
+            TvQuickAction(
+              icon: Icons.water_drop_outlined,
+              label: '${context.l10n.sort_o_count} (${image.oCounter})',
+              onSelected: () => unawaited(_incrementOCount(image)),
+            ),
+            TvQuickAction(
+              icon: Icons.info_outline_rounded,
+              label: context.l10n.common_details,
+              onSelected: () =>
+                  unawaited(ImageDetailsBottomSheet.show(context, image)),
+            ),
+          ],
+          TvQuickAction(
+            icon: Icons.close_rounded,
+            label: context.l10n.common_close,
+            onSelected: () {
+              if (context.canPop()) context.pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
+    if (ref.read(androidTvModeProvider)) {
+      if (!mounted) return KeyEventResult.ignored;
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) return KeyEventResult.ignored;
+      if (_showOverlays) return KeyEventResult.ignored;
+      return _tvKeyTracker.handleKeyEvent(event, {
+        TvRemoteButton.left: TvButtonBinding(
+          onShortPress: _goToPreviousImage,
+          onLongPress: () => _jumpRelativeImages(-5),
+          onLongPressTick: (_) => _jumpRelativeImages(-5),
+        ),
+        TvRemoteButton.right: TvButtonBinding(
+          onShortPress: () => _goToNextImage(_tvItemCount),
+          onLongPress: () => _jumpRelativeImages(5),
+          onLongPressTick: (_) => _jumpRelativeImages(5),
+        ),
+        TvRemoteButton.up: TvButtonBinding(
+          onShortPress: () => setState(() => _showOverlays = true),
+          onLongPress: () {
+            final image = _tvCurrentImage;
+            if (image != null) {
+              unawaited(ImageDetailsBottomSheet.show(context, image));
+            }
+          },
+        ),
+        TvRemoteButton.down: TvButtonBinding(
+          onShortPress: () => setState(() => _showOverlays = true),
+          onLongPress: () => unawaited(_toggleSlideshow(_tvItemCount)),
+        ),
+        TvRemoteButton.confirm: TvButtonBinding(
+          onShortPress: _toggleOverlays,
+          onLongPress: _openTvImageQuickMenu,
+        ),
+      });
+    }
+    return dispatchKeybindEvent(event, _keyBindings);
+  }
 
   static bool get _isDesktop =>
       !kIsWeb &&
@@ -1353,7 +1469,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
         _keyBindings = bindings;
 
+        final isAndroidTv = ref.watch(androidTvModeProvider);
         final currentImage = items.isNotEmpty ? items[_currentIndex] : null;
+        _tvCurrentImage = currentImage;
+        _tvItemCount = items.length;
         final displayTitle = currentImage == null
             ? ''
             : ImageDetailsContent.displayTitle(currentImage);
@@ -1364,7 +1483,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
             ) ??
             items.length;
 
-        return Scaffold(
+        final scaffold = Scaffold(
           backgroundColor: Colors.black,
           body: Focus(
             key: const Key('image_keyboard_shortcuts'),
@@ -1562,6 +1681,17 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
               },
             ),
           ),
+        );
+        if (!isAndroidTv) return scaffold;
+        return PopScope(
+          canPop: !_showOverlays,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && _showOverlays) {
+              setState(() => _showOverlays = false);
+              _keyboardFocusNode.requestFocus();
+            }
+          },
+          child: scaffold,
         );
       },
     );

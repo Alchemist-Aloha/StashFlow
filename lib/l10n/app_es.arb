@@ -1392,5 +1392,15 @@
   "tools_job_eta": "Aproximadamente {seconds} segundos restantes",
   "tools_stop_job": "Detener tarea",
   "tools_stop_all_jobs": "Detener todas las tareas del servidor",
-  "tools_stop_failed": "No se pudo detener la tarea. Revisa la cola del servidor y reintenta."
+  "tools_stop_failed": "No se pudo detener la tarea. Revisa la cola del servidor y reintenta.",
+  "tv_quick_menu": "Menú rápido",
+  "tv_now_playing": "Reproduciendo ahora",
+  "tv_scroll_to_top": "Ir al principio",
+  "tv_press_back_again_to_exit": "Pulsa Atrás de nuevo para salir",
+  "tv_quick_menu_hint": "Mantén OK para detalles · Izquierda para menú · Arriba para barra superior · Atrás para menú rápido",
+  "tv_watch_fullscreen": "Ver en pantalla completa",
+  "tv_player_quick_settings": "Ajustes del reproductor",
+  "tv_image_zoom_toggle": "Alternar zoom",
+  "tv_toggle_slideshow": "Alternar presentación",
+  "tv_navigation_menu": "Menú de navegación"
 }

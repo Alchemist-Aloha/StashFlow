@@ -1378,5 +1378,15 @@
   "tools_job_eta": "預計還需 {seconds} 秒",
   "tools_stop_job": "停止工作",
   "tools_stop_all_jobs": "停止伺服器上的所有工作",
-  "tools_stop_failed": "無法停止工作。請檢查伺服器佇列後重試。"
+  "tools_stop_failed": "無法停止工作。請檢查伺服器佇列後重試。",
+  "tv_quick_menu": "快捷選單",
+  "tv_now_playing": "正在播放",
+  "tv_scroll_to_top": "返回頂部",
+  "tv_press_back_again_to_exit": "再按一次返回鍵退出",
+  "tv_quick_menu_hint": "長按確認查看詳情 · 長按左鍵開啟導覽 · 長按上鍵回到頂列 · 長按返回開啟快捷選單",
+  "tv_watch_fullscreen": "全螢幕觀看",
+  "tv_player_quick_settings": "播放器設定",
+  "tv_image_zoom_toggle": "切換縮放",
+  "tv_toggle_slideshow": "切換投影片",
+  "tv_navigation_menu": "導覽選單"
 }

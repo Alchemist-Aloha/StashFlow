@@ -265,7 +265,58 @@ The keybinding UI must support capture cancellation, invalid-key feedback,
 conflict explanation, unbinding, reset confirmation, and keyboard focus
 traversal.
 
+### Android TV navigation and layout
+
+Android TV mode is detected at startup from Android's `UI_MODE_TYPE_TELEVISION`
+or `FEATURE_LEANBACK` and exposed through `androidTvModeProvider` and
+`AndroidTvScope`. On mobile phones, tablets, desktop, and web, this provider
+remains `false` and existing behavior is completely unchanged.
+
+When Android TV mode is active:
+
+- The layout builds on the Android tablet shell (`NavigationRail` + two-column
+  `SceneDetailsPage`), adding `24dp` horizontal and `16dp` vertical overscan
+  margins outside fullscreen media and keeping landscape orientation rather
+  than forcing portrait.
+- The left `TvNavigationRail` stays compact while browsing content, expands
+  with full labels when focused, and hosts a Now Playing entry when a scene is
+  active instead of floating `MiniPlayer` over lists.
+- `ListPageScaffold` pins its top app bar (auto-hide disabled), promotes the
+  bottom action-pill controls, Random button, and Refresh into the top toolbar,
+  and hides the floating bottom pill and FAB.
+- Media cards render high-contrast focus borders with subtle scaling and hide
+  the internal `⋮` action from D-pad traversal so one directional press moves
+  one card; long-pressing Confirm opens the card's details sheet.
+- All screens are navigable using only the 6 core TV remote buttons (D-pad
+  Up/Down/Left/Right, Confirm, Back) plus long-press actions:
+  - Library lists: Long-Press Confirm opens card details; Long-Press Left jumps
+    focus to the navigation rail; Long-Press Back opens the contextual TV Quick
+    Menu; root Back moves focus to the rail before double-Back exit.
+  - Scene details: inline video focuses first (Confirm enters fullscreen;
+    Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
+    Quick Actions; all scene actions appear inline without touch drag handles.
+  - Fullscreen video: when controls are hidden, Confirm toggles play/pause,
+    Long-Press Confirm holds 2.0× fast-forward, Left/Right seek ±10s,
+    Long-Press Left/Right scrub with accelerating VTT preview, Up/Down show the
+    controls HUD, Long-Press Up opens Playlist, Long-Press Down opens Player
+    Quick Settings, and Long-Press Back exits straight to the scene grid. When
+    controls are visible, Back dismisses the HUD before a second Back exits
+    fullscreen.
+  - Fullscreen images: Left/Right page images, Long-Press Left/Right jump 5
+    images, Up/Down/Confirm show overlays, Long-Press Confirm or Long-Press
+    Back open the Image Quick Menu, and Long-Press Down toggles slideshow.
+  - Sort and filter sheets trap focus inside the modal and support Long-Press
+    Confirm as Quick-Apply.
+
 Canonical implementation:
+
+- `lib/core/tv/android_tv_provider.dart`
+- `lib/core/tv/tv_key_handler.dart`
+- `lib/core/tv/tv_focus_widgets.dart`
+- `lib/core/tv/tv_quick_menu.dart`
+- `lib/features/navigation/presentation/widgets/tv_navigation_rail.dart`
+
+Canonical desktop keybind implementation:
 
 - `lib/core/presentation/providers/desktop_capabilities_provider.dart`
 - `lib/core/presentation/providers/desktop_settings_provider.dart`
@@ -1537,7 +1588,10 @@ contain the target architecture; embedded universal libraries are allowed.
   must remain compatible with the checked-in build configuration and CI.
 - Manifest permissions must be justified by current features; do not restore
   removed broad storage or obsolete permissions. `REQUEST_INSTALL_PACKAGES`
-  backs one-click updates.
+  backs one-click updates. Optional `android.software.leanback` and
+  `android.hardware.touchscreen` (`required="false"`), a `LEANBACK_LAUNCHER`
+  intent filter, and `tv_banner` allow the same APK to launch on Android TV
+  without restricting phones or tablets.
 - One-click updates: when the latest GitHub release has an APK for the device's
   primary ABI, the startup update dialog offers Download & Install. The APK
   downloads with visible progress and cancellation into the app cache

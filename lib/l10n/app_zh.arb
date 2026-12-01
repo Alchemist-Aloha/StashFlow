@@ -1392,5 +1392,15 @@
   "tools_job_eta": "预计还需 {seconds} 秒",
   "tools_stop_job": "停止任务",
   "tools_stop_all_jobs": "停止服务器上的所有任务",
-  "tools_stop_failed": "无法停止任务。请检查服务器队列后重试。"
+  "tools_stop_failed": "无法停止任务。请检查服务器队列后重试。",
+  "tv_quick_menu": "快捷菜单",
+  "tv_now_playing": "正在播放",
+  "tv_scroll_to_top": "返回顶部",
+  "tv_press_back_again_to_exit": "再按一次返回键退出",
+  "tv_quick_menu_hint": "长按确认查看详情 · 长按左键打开导航 · 长按上键回到顶栏 · 长按返回打开快捷菜单",
+  "tv_watch_fullscreen": "全屏观看",
+  "tv_player_quick_settings": "播放器设置",
+  "tv_image_zoom_toggle": "切换缩放",
+  "tv_toggle_slideshow": "切换幻灯片",
+  "tv_navigation_menu": "导航菜单"
 }

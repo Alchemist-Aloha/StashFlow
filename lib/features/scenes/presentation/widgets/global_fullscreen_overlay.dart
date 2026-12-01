@@ -12,6 +12,7 @@ import '../providers/player_view_mode.dart';
 import '../providers/scene_list_provider.dart';
 import 'player_surface.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/web_helpers.dart';
@@ -113,7 +114,12 @@ class _GlobalFullscreenOverlayState
   }
 
   Future<void> _syncFullscreenOrientation() async {
-    if (!mounted || kIsWeb || _usesDesktopFullscreen) return;
+    if (!mounted ||
+        kIsWeb ||
+        _usesDesktopFullscreen ||
+        ref.read(androidTvModeProvider)) {
+      return;
+    }
 
     final state = ref.read(playerStateProvider);
     // Preparing the video-only PiP surface must not rotate the full activity.
@@ -319,7 +325,7 @@ class _GlobalFullscreenOverlayState
 
     if (_usesDesktopFullscreen) {
       await DesktopFullscreen.instance.exit();
-    } else {
+    } else if (!ref.read(androidTvModeProvider)) {
       final allowMainPageGravityOrientation = ref.read(
         mainPageGravityOrientationProvider,
       );

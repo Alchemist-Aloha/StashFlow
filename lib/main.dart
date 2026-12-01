@@ -36,6 +36,7 @@ import 'core/presentation/widgets/app_lock_gate.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
 import 'core/data/auth/server_certificate_policy.dart';
+import 'core/tv/android_tv_provider.dart';
 
 import 'core/utils/environment.dart' as env;
 
@@ -90,6 +91,12 @@ Future<void> main() async {
       // Ignore if PaintingBinding isn't available in some test environments.
     }
     PipMode.initialize();
+    final isAndroidTv = await AndroidTvPlatform.detect();
+    if (isAndroidTv) {
+      AndroidTvPlatform.initialize();
+      FocusManager.instance.highlightStrategy =
+          FocusHighlightStrategy.alwaysTraditional;
+    }
 
     if (!isTestMode) {
       try {
@@ -176,6 +183,7 @@ Future<void> main() async {
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
           secureStorageProvider.overrideWithValue(secureStorage),
           graphqlCacheStoreProvider.overrideWithValue(graphqlStore),
+          androidTvModeProvider.overrideWithValue(isAndroidTv),
         ],
         child: const MyApp(),
       ),
@@ -330,6 +338,7 @@ class MyApp extends ConsumerWidget {
     final cardTitleFontSize = ref.watch(cardTitleFontSizeProvider);
     final performerAvatarSize = ref.watch(performerAvatarSizeProvider);
     final fontSizeFactor = ref.watch(appGlobalScaleProvider);
+    final isAndroidTv = ref.watch(androidTvModeProvider);
 
     return MaterialApp.router(
       routerConfig: router,
@@ -338,26 +347,29 @@ class MyApp extends ConsumerWidget {
         if (child == null) {
           return const SizedBox.shrink();
         }
-        return AppLockGate(
-          child: Listener(
-            behavior: HitTestBehavior.translucent,
-            onPointerDown: (event) {
-              // Browsers already map the mouse Back button to their history.
-              if (!kIsWeb &&
-                  event.kind == PointerDeviceKind.mouse &&
-                  event.buttons == kBackMouseButton) {
-                unawaited(
-                  router.backButtonDispatcher.invokeCallback(
-                    Future<bool>.value(false),
-                  ),
-                );
-              }
-            },
-            // media_kit_video's controls still use package:flutter/material
-            // and need its Theme and MaterialLocalizations; drop this once
-            // dependencies migrate to material_ui.
-            // ignore: deprecated_member_use
-            child: MaterialUiCompatibilityBridge(child: child),
+        return AndroidTvScope(
+          isAndroidTv: isAndroidTv,
+          child: AppLockGate(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (event) {
+                // Browsers already map the mouse Back button to their history.
+                if (!kIsWeb &&
+                    event.kind == PointerDeviceKind.mouse &&
+                    event.buttons == kBackMouseButton) {
+                  unawaited(
+                    router.backButtonDispatcher.invokeCallback(
+                      Future<bool>.value(false),
+                    ),
+                  );
+                }
+              },
+              // media_kit_video's controls still use package:flutter/material
+              // and need its Theme and MaterialLocalizations; drop this once
+              // dependencies migrate to material_ui.
+              // ignore: deprecated_member_use
+              child: MaterialUiCompatibilityBridge(child: child),
+            ),
           ),
         );
       },
@@ -373,6 +385,7 @@ class MyApp extends ConsumerWidget {
         performerAvatarSize: performerAvatarSize,
         fontSizeFactor: fontSizeFactor,
         fontFamily: fontFamily,
+        isAndroidTv: isAndroidTv,
       ),
       darkTheme: AppTheme.buildTheme(
         Brightness.dark,
@@ -382,6 +395,7 @@ class MyApp extends ConsumerWidget {
         performerAvatarSize: performerAvatarSize,
         fontSizeFactor: fontSizeFactor,
         fontFamily: fontFamily,
+        isAndroidTv: isAndroidTv,
       ),
     );
   }

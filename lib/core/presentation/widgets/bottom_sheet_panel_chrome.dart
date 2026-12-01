@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tv/android_tv_provider.dart';
+import '../../tv/tv_focus_widgets.dart';
 import '../../utils/l10n_extensions.dart';
 import '../theme/app_theme.dart';
 import 'frosted_surface.dart';
@@ -10,12 +12,22 @@ Future<T?> showFrostedPanelBottomSheet<T>({
   bool isScrollControlled = true,
   BoxConstraints? constraints,
 }) {
+  final isAndroidTv = AndroidTvScope.read(context);
   return showModalBottomSheet<T>(
     context: context,
     isScrollControlled: isScrollControlled,
-    constraints: constraints,
+    constraints:
+        constraints ??
+        (isAndroidTv ? const BoxConstraints(maxWidth: 640) : null),
     backgroundColor: Colors.transparent,
-    builder: builder,
+    builder: isAndroidTv
+        ? (sheetContext) => TvModalFocusTrap(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              child: builder(sheetContext),
+            ),
+          )
+        : builder,
   );
 }
 

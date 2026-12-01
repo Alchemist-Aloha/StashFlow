@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
+import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_details_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
 import 'package:stash_app_flutter/features/groups/presentation/providers/group_details_provider.dart';
@@ -96,12 +98,18 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
       }
     });
 
+    final isAndroidTv = AndroidTvScope.of(context);
+
     return SettingsPageShell(
       title: '${l10n.settings_server} ${l10n.settings_title}',
-      floatingActionButton: FloatingActionButton(
-        tooltip: l10n.settings_server_profile_add,
-        onPressed: _showProfileDrawer,
-        child: const Icon(Icons.add),
+      floatingActionButton: TvFocusOutline(
+        borderRadius: BorderRadius.circular(16),
+        ensureVisible: false,
+        child: FloatingActionButton(
+          tooltip: l10n.settings_server_profile_add,
+          onPressed: _showProfileDrawer,
+          child: const Icon(Icons.add),
+        ),
       ),
       child: profiles.isEmpty
           ? SettingsPageBody(
@@ -109,6 +117,7 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
                 icon: Icons.dns_rounded,
                 title: l10n.settings_server_profile_empty,
                 action: ElevatedButton.icon(
+                  autofocus: isAndroidTv,
                   onPressed: _showProfileDrawer,
                   icon: const Icon(Icons.add),
                   label: Text(l10n.settings_server_profile_add),
@@ -124,6 +133,7 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
                   final profile = profiles[index];
                   return ServerProfileCard(
                     profile: profile,
+                    autofocus: isAndroidTv && index == 0,
                     onEdit: () => _showProfileDrawer(profile),
                   );
                 },

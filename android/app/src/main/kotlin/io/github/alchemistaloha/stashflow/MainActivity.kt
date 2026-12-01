@@ -1,16 +1,22 @@
 package io.github.alchemistaloha.stashflow
 
 import android.app.PictureInPictureParams
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Rational
 import android.util.Log
+import android.view.KeyEvent
+import android.view.ViewConfiguration
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
@@ -22,10 +28,21 @@ open class MainActivity : AudioServiceFragmentActivity() {
 	private val pipChannel = "stash_app_flutter/pip"
 	private val appUpdateChannel = "stash_app_flutter/app_update"
 	private val volumeChannel = "stash_app_flutter/media_volume"
+	private val androidTvChannel = "stash_app_flutter/android_tv"
 	private var channel: MethodChannel? = null
+	private var tvChannel: MethodChannel? = null
 	private var pendingMediaVolumeSteps = 0.0
 	// Set by Dart while a scene plays locally and auto-PiP is on.
 	private var autoPipRatio: Rational? = null
+	private val tvBackHandler = Handler(Looper.getMainLooper())
+	private var tvBackDown = false
+	private var tvLongBackConsumed = false
+	private val tvLongBackRunnable = Runnable {
+		if (tvBackDown && !tvLongBackConsumed) {
+			tvLongBackConsumed = true
+			onTvLongBack()
+		}
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -90,6 +107,80 @@ open class MainActivity : AudioServiceFragmentActivity() {
 					else -> result.notImplemented()
 				}
 			}
+
+		tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, androidTvChannel)
+		tvChannel?.setMethodCallHandler { call, result ->
+			when (call.method) {
+				"isAndroidTv" -> result.success(isAndroidTvDevice())
+				else -> result.notImplemented()
+			}
+		}
+	}
+
+	internal open fun isAndroidTvDevice(): Boolean {
+		val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+		if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+			return true
+		}
+		if ((resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+			Configuration.UI_MODE_TYPE_TELEVISION
+		) {
+			return true
+		}
+		return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+	}
+
+	internal open fun onTvLongBack() {
+		tvChannel?.invokeMethod("onLongBack", null)
+	}
+
+	internal open fun dispatchTvShortBack() {
+		onBackPressedDispatcher.onBackPressed()
+	}
+
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (!isAndroidTvDevice() || event.keyCode != KeyEvent.KEYCODE_BACK) {
+			return super.dispatchKeyEvent(event)
+		}
+		return handleTvBackKeyEvent(event)
+	}
+
+	internal fun handleTvBackKeyEvent(event: KeyEvent): Boolean {
+		return when (event.action) {
+			KeyEvent.ACTION_DOWN -> {
+				if (event.repeatCount == 0) {
+					tvBackDown = true
+					tvLongBackConsumed = false
+					tvBackHandler.removeCallbacks(tvLongBackRunnable)
+					val timeoutMs = ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(400L)
+					tvBackHandler.postDelayed(tvLongBackRunnable, timeoutMs)
+				} else if (event.isLongPress && !tvLongBackConsumed) {
+					tvLongBackConsumed = true
+					tvBackHandler.removeCallbacks(tvLongBackRunnable)
+					onTvLongBack()
+				}
+				true
+			}
+			KeyEvent.ACTION_UP -> {
+				tvBackHandler.removeCallbacks(tvLongBackRunnable)
+				if (!tvBackDown) {
+					return super.dispatchKeyEvent(event)
+				}
+				tvBackDown = false
+				val consumedLongPress = tvLongBackConsumed
+				tvLongBackConsumed = false
+				if (!consumedLongPress && !event.isCanceled) {
+					dispatchTvShortBack()
+				}
+				true
+			}
+			else -> super.dispatchKeyEvent(event)
+		}
+	}
+
+	override fun onDestroy() {
+		tvBackHandler.removeCallbacks(tvLongBackRunnable)
+		super.onDestroy()
 	}
 
 	internal fun canInstallPackages(): Boolean =

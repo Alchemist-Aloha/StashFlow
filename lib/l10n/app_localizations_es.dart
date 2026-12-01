@@ -4351,4 +4351,35 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get tools_stop_failed =>
       'No se pudo detener la tarea. Revisa la cola del servidor y reintenta.';
+
+  @override
+  String get tv_quick_menu => 'Menú rápido';
+
+  @override
+  String get tv_now_playing => 'Reproduciendo ahora';
+
+  @override
+  String get tv_scroll_to_top => 'Ir al principio';
+
+  @override
+  String get tv_press_back_again_to_exit => 'Pulsa Atrás de nuevo para salir';
+
+  @override
+  String get tv_quick_menu_hint =>
+      'Mantén OK para detalles · Izquierda para menú · Arriba para barra superior · Atrás para menú rápido';
+
+  @override
+  String get tv_watch_fullscreen => 'Ver en pantalla completa';
+
+  @override
+  String get tv_player_quick_settings => 'Ajustes del reproductor';
+
+  @override
+  String get tv_image_zoom_toggle => 'Alternar zoom';
+
+  @override
+  String get tv_toggle_slideshow => 'Alternar presentación';
+
+  @override
+  String get tv_navigation_menu => 'Menú de navegación';
 }

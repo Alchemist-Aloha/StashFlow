@@ -7475,6 +7475,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not stop the job. Check the server queue and retry.'**
   String get tools_stop_failed;
+
+  /// No description provided for @tv_quick_menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Menu'**
+  String get tv_quick_menu;
+
+  /// No description provided for @tv_now_playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Now Playing'**
+  String get tv_now_playing;
+
+  /// No description provided for @tv_scroll_to_top.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll to top'**
+  String get tv_scroll_to_top;
+
+  /// No description provided for @tv_press_back_again_to_exit.
+  ///
+  /// In en, this message translates to:
+  /// **'Press Back again to exit'**
+  String get tv_press_back_again_to_exit;
+
+  /// No description provided for @tv_quick_menu_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold OK for details · Hold Left for menu · Hold Up for top bar · Hold Back for Quick Menu'**
+  String get tv_quick_menu_hint;
+
+  /// No description provided for @tv_watch_fullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch fullscreen'**
+  String get tv_watch_fullscreen;
+
+  /// No description provided for @tv_player_quick_settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Player settings'**
+  String get tv_player_quick_settings;
+
+  /// No description provided for @tv_image_zoom_toggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle zoom'**
+  String get tv_image_zoom_toggle;
+
+  /// No description provided for @tv_toggle_slideshow.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle slideshow'**
+  String get tv_toggle_slideshow;
+
+  /// No description provided for @tv_navigation_menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation menu'**
+  String get tv_navigation_menu;
 }
 
 class _AppLocalizationsDelegate

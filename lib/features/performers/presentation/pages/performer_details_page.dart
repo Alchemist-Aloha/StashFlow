@@ -101,14 +101,17 @@ class PerformerDetailsPage extends ConsumerWidget {
     );
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
 
-    // Content scrolls under the frosted bar from a fixed top inset.
+    final isAndroidTv = AndroidTvScope.of(context);
+    // Content scrolls under the frosted bar from a fixed top inset on non-TV;
+    // on Android TV the bar docks above the viewport so D-pad focus scrolling
+    // never hides focused controls behind it.
     final appBar = FrostedAppBar(
       bar: AppBar(backgroundColor: Colors.transparent),
     );
-    final topInset = appBar.topInset(context);
+    final topInset = isAndroidTv ? 0.0 : appBar.topInset(context);
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: !isAndroidTv,
       appBar: appBar,
       floatingActionButton: randomNavigationEnabled
           ? FloatingActionButton.small(

@@ -1,11 +1,16 @@
 package io.github.alchemistaloha.stashflow
 
 import android.app.PictureInPictureParams
+import android.app.UiModeManager
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Looper
 import android.util.Rational
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.provider.Settings
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -18,6 +23,7 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.io.File
+import java.time.Duration
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -126,9 +132,59 @@ class MainActivityTest {
         assertEquals("${activity.packageName}.app_update", installIntent.data?.authority)
     }
 
+    @Test
+    fun `detects android tv from leanback feature`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        assertFalse(activity.isAndroidTvDevice())
+
+        val shadowPackageManager = Shadows.shadowOf(activity.packageManager)
+        shadowPackageManager.setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+        assertTrue(activity.isAndroidTvDevice())
+
+        shadowPackageManager.setSystemFeature(PackageManager.FEATURE_LEANBACK, false)
+        assertFalse(activity.isAndroidTvDevice())
+    }
+
+    @Test
+    @Config(qualifiers = "television")
+    fun `detects android tv from television ui mode`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).get()
+        assertTrue(activity.isAndroidTvDevice())
+    }
+
+    @Test
+    fun `tv back key distinguishes short press from long press`() {
+        val activity = Robolectric.buildActivity(TestMainActivity::class.java).get()
+        activity.forceAndroidTv = true
+
+        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+        assertEquals(1, activity.tvShortBackCount)
+        assertEquals(0, activity.tvLongBackCount)
+
+        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        assertEquals(1, activity.tvLongBackCount)
+        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+        assertEquals(1, activity.tvShortBackCount)
+    }
+
     class TestMainActivity : MainActivity() {
         var recentsScreenshotEnabledValue: Boolean? = null
         var lastPipParams: PictureInPictureParams? = null
+        var forceAndroidTv: Boolean = false
+        var tvShortBackCount: Int = 0
+        var tvLongBackCount: Int = 0
+
+        override fun isAndroidTvDevice(): Boolean = forceAndroidTv
+
+        override fun onTvLongBack() {
+            tvLongBackCount++
+        }
+
+        override fun dispatchTvShortBack() {
+            tvShortBackCount++
+        }
 
         override fun setPictureInPictureParams(params: PictureInPictureParams) {
             lastPipParams = params

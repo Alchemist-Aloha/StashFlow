@@ -4162,4 +4162,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get tools_stop_failed => 'ジョブを停止できませんでした。サーバーのキューを確認して再試行してください。';
+
+  @override
+  String get tv_quick_menu => 'クイックメニュー';
+
+  @override
+  String get tv_now_playing => '再生中';
+
+  @override
+  String get tv_scroll_to_top => '先頭へ戻る';
+
+  @override
+  String get tv_press_back_again_to_exit => '終了するにはもう一度「戻る」を押してください';
+
+  @override
+  String get tv_quick_menu_hint =>
+      '決定長押し: 詳細 · 左長押し: メニュー · 上長押し: 上部バー · 戻る長押し: クイックメニュー';
+
+  @override
+  String get tv_watch_fullscreen => 'フルスクリーンで再生';
+
+  @override
+  String get tv_player_quick_settings => 'プレーヤー設定';
+
+  @override
+  String get tv_image_zoom_toggle => 'ズーム切り替え';
+
+  @override
+  String get tv_toggle_slideshow => 'スライドショー切り替え';
+
+  @override
+  String get tv_navigation_menu => 'ナビゲーションメニュー';
 }

@@ -5,6 +5,8 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../domain/entities/performer.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
 import 'performer_placeholder.dart';
 
 class PerformerCard extends ConsumerWidget {
@@ -61,11 +63,13 @@ class PerformerCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final imageBorderRadius = BorderRadius.circular(AppTheme.radiusMedium);
+    final isAndroidTv = AndroidTvScope.of(context);
 
-    return Skeletonizer(
+    final content = Skeletonizer(
       enabled: skeletonize,
       effect: const ShimmerEffect(duration: Duration(seconds: 2)),
       child: InkWell(
+        canRequestFocus: !isAndroidTv,
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         child: Padding(
@@ -120,5 +124,7 @@ class PerformerCard extends ConsumerWidget {
         ),
       ),
     );
+    if (!isAndroidTv) return content;
+    return TvFocusHighlight(onTap: skeletonize ? null : onTap, child: content);
   }
 }

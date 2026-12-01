@@ -4108,6 +4108,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tools_stop_failed => '无法停止任务。请检查服务器队列后重试。';
+
+  @override
+  String get tv_quick_menu => '快捷菜单';
+
+  @override
+  String get tv_now_playing => '正在播放';
+
+  @override
+  String get tv_scroll_to_top => '返回顶部';
+
+  @override
+  String get tv_press_back_again_to_exit => '再按一次返回键退出';
+
+  @override
+  String get tv_quick_menu_hint =>
+      '长按确认查看详情 · 长按左键打开导航 · 长按上键回到顶栏 · 长按返回打开快捷菜单';
+
+  @override
+  String get tv_watch_fullscreen => '全屏观看';
+
+  @override
+  String get tv_player_quick_settings => '播放器设置';
+
+  @override
+  String get tv_image_zoom_toggle => '切换缩放';
+
+  @override
+  String get tv_toggle_slideshow => '切换幻灯片';
+
+  @override
+  String get tv_navigation_menu => '导航菜单';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -8213,6 +8244,37 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get tools_stop_failed => '无法停止任务。请检查服务器队列后重试。';
+
+  @override
+  String get tv_quick_menu => '快捷菜单';
+
+  @override
+  String get tv_now_playing => '正在播放';
+
+  @override
+  String get tv_scroll_to_top => '返回顶部';
+
+  @override
+  String get tv_press_back_again_to_exit => '再按一次返回键退出';
+
+  @override
+  String get tv_quick_menu_hint =>
+      '长按确认查看详情 · 长按左键打开导航 · 长按上键回到顶栏 · 长按返回打开快捷菜单';
+
+  @override
+  String get tv_watch_fullscreen => '全屏观看';
+
+  @override
+  String get tv_player_quick_settings => '播放器设置';
+
+  @override
+  String get tv_image_zoom_toggle => '切换缩放';
+
+  @override
+  String get tv_toggle_slideshow => '切换幻灯片';
+
+  @override
+  String get tv_navigation_menu => '导航菜单';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -12327,4 +12389,35 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tools_stop_failed => '無法停止工作。請檢查伺服器佇列後重試。';
+
+  @override
+  String get tv_quick_menu => '快捷選單';
+
+  @override
+  String get tv_now_playing => '正在播放';
+
+  @override
+  String get tv_scroll_to_top => '返回頂部';
+
+  @override
+  String get tv_press_back_again_to_exit => '再按一次返回鍵退出';
+
+  @override
+  String get tv_quick_menu_hint =>
+      '長按確認查看詳情 · 長按左鍵開啟導覽 · 長按上鍵回到頂列 · 長按返回開啟快捷選單';
+
+  @override
+  String get tv_watch_fullscreen => '全螢幕觀看';
+
+  @override
+  String get tv_player_quick_settings => '播放器設定';
+
+  @override
+  String get tv_image_zoom_toggle => '切換縮放';
+
+  @override
+  String get tv_toggle_slideshow => '切換投影片';
+
+  @override
+  String get tv_navigation_menu => '導覽選單';
 }
