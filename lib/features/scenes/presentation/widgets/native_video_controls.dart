@@ -133,6 +133,10 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     debugLabel: 'tv_video_progress',
   );
   bool _tvProgressFocused = false;
+
+  /// HUD control that held focus when the HUD auto-hid; revealing the HUD
+  /// returns there (e.g. the progress bar after seeking) instead of Play.
+  FocusNode? _tvHudFocusToRestore;
   bool _tvFastForwardActive = false;
   Duration? _tvPendingSeekTarget;
   int _tvAccumulatedSeekSeconds = 0;
@@ -278,7 +282,11 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
 
   void _focusTvHudPrimaryControl() {
     if (!mounted || !_controlsVisible) return;
-    if (_tvPlayPauseFocusNode.canRequestFocus) {
+    final restore = _tvHudFocusToRestore;
+    _tvHudFocusToRestore = null;
+    if (restore != null && restore.context != null && restore.canRequestFocus) {
+      restore.requestFocus();
+    } else if (_tvPlayPauseFocusNode.canRequestFocus) {
       _tvPlayPauseFocusNode.requestFocus();
     } else if (_tvProgressFocusNode.canRequestFocus) {
       _tvProgressFocusNode.requestFocus();
@@ -628,11 +636,20 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       if (!mounted) return;
       final stillPlaying = widget.controller.player.state.playing;
       if (!stillPlaying || _isScrubbing || !_controlsVisible) return;
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused != null && focused.ancestors.contains(_tvPlayerFocusNode)) {
+        _tvHudFocusToRestore = focused;
+      }
       setState(() => _controlsVisible = false);
       if (ref.read(androidTvModeProvider) &&
-          ref.read(playerStateProvider).isFullScreen &&
-          _tvPlayerFocusNode.canRequestFocus) {
-        _tvPlayerFocusNode.requestFocus();
+          ref.read(playerStateProvider).isFullScreen) {
+        // After the frame that excludes the hidden controls; requested earlier,
+        // that exclusion drops focus to the overlay scope and keys go dead.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tvPlayerFocusNode.canRequestFocus) {
+            _tvPlayerFocusNode.requestFocus();
+          }
+        });
       }
     });
   }

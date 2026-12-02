@@ -297,6 +297,11 @@ When Android TV mode is active:
   - Scene details: inline video focuses first (Confirm enters fullscreen;
     Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
     Quick Actions; all scene actions appear inline without touch drag handles.
+    Performer rows and the details text are D-pad reachable; Confirm on the
+    details expands them, and Up/Down scroll through text taller than the
+    viewport before focus moves on. Lists nested in a scrolling detail column
+    must not introduce their own `Scrollable`, because directional focus only
+    moves between nodes of the same scrollable while it can scroll.
   - Fullscreen video: when controls are hidden, Confirm reveals the controls
     HUD, Long-Press Confirm holds 2.0× fast-forward, Left/Right seek ±10s,
     Long-Press Left/Right scrub with accelerating VTT preview, Up/Down show the
@@ -305,7 +310,9 @@ When Android TV mode is active:
     controls are visible, D-pad selects controls across the top bar, progress
     bar, and bottom transport/utility bar; Left/Right seek when the progress bar
     is selected, Confirm clicks the selected button, and Back dismisses the HUD
-    before a second Back exits fullscreen.
+    before a second Back exits fullscreen. Seeking keeps the progress bar
+    selected; after the HUD auto-hides, revealing it again returns focus to the
+    control that was selected (Play after a Back dismissal).
   - Fullscreen images: Left/Right page images, Long-Press Left/Right jump 5
     images, Up/Down/Confirm show overlays, Long-Press Confirm or Long-Press
     Back open the Image Quick Menu, and Long-Press Down toggles slideshow.

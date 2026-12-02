@@ -1639,12 +1639,17 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             padding: EdgeInsets.zero,
           ),
           const SizedBox(height: AppTheme.spacingSmall),
-          Text(
-            detailsText,
-            maxLines: _detailsExpanded ? null : _collapsedDetailsLines,
-            overflow: _detailsExpanded ? null : TextOverflow.ellipsis,
-            style: context.textTheme.bodyMedium?.copyWith(
-              color: context.colors.onSurfaceVariant,
+          TvReadableBlock(
+            onTap: canExpandDetails
+                ? () => setState(() => _detailsExpanded = !_detailsExpanded)
+                : null,
+            child: Text(
+              detailsText,
+              maxLines: _detailsExpanded ? null : _collapsedDetailsLines,
+              overflow: _detailsExpanded ? null : TextOverflow.ellipsis,
+              style: context.textTheme.bodyMedium?.copyWith(
+                color: context.colors.onSurfaceVariant,
+              ),
             ),
           ),
         ],
@@ -1921,60 +1926,63 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             padding: EdgeInsets.zero,
           ),
           const SizedBox(height: AppTheme.spacingSmall),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: _performersExpanded
-                ? performerIndexes.length
-                : min(_collapsedPerformerRows, performerIndexes.length),
-            separatorBuilder: (context, index) =>
-                const SizedBox(height: AppTheme.spacingSmall),
-            itemBuilder: (context, index) {
-              final performerIndex = performerIndexes[index];
-              final performerName = scene.performerNames[performerIndex].trim();
-              final performerImagePath =
-                  performerIndex < scene.performerImagePaths.length
-                  ? scene.performerImagePaths[performerIndex]
-                  : null;
-              final performerBirthdate =
-                  performerIndex < scene.performerBirthdates.length
-                  ? scene.performerBirthdates[performerIndex]
-                  : null;
-              final hasImage =
-                  performerImagePath != null &&
-                  performerImagePath.trim().isNotEmpty &&
-                  !performerImagePath.contains('default=true');
+          // A Column, not a nested ListView: while the page can scroll, D-pad
+          // focus only moves between nodes of the same Scrollable.
+          Column(
+            spacing: AppTheme.spacingSmall,
+            children: performerIndexes
+                .take(
+                  _performersExpanded
+                      ? performerIndexes.length
+                      : _collapsedPerformerRows,
+                )
+                .map((performerIndex) {
+                  final performerName = scene.performerNames[performerIndex]
+                      .trim();
+                  final performerImagePath =
+                      performerIndex < scene.performerImagePaths.length
+                      ? scene.performerImagePaths[performerIndex]
+                      : null;
+                  final performerBirthdate =
+                      performerIndex < scene.performerBirthdates.length
+                      ? scene.performerBirthdates[performerIndex]
+                      : null;
+                  final hasImage =
+                      performerImagePath != null &&
+                      performerImagePath.trim().isNotEmpty &&
+                      !performerImagePath.contains('default=true');
 
-              return ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: hasImage
-                    ? CircleAvatar(
-                        backgroundColor: context.colors.surfaceVariant,
-                        foregroundImage: StashImage.provider(
-                          ref,
-                          performerImagePath,
-                          headers: mediaHeaders,
-                        ),
-                        child: const Icon(Icons.person),
-                      )
-                    : const CircleAvatar(child: Icon(Icons.person)),
-                title: ScenePerformerTitle(
-                  performerName: performerName,
-                  sceneDate: scene.date,
-                  birthdate: performerBirthdate,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  if (performerIndex < scene.performerIds.length) {
-                    unawaited(
-                      context.push(
-                        '/performers/performer/${scene.performerIds[performerIndex]}',
-                      ),
-                    );
-                  }
-                },
-              );
-            },
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: hasImage
+                        ? CircleAvatar(
+                            backgroundColor: context.colors.surfaceVariant,
+                            foregroundImage: StashImage.provider(
+                              ref,
+                              performerImagePath,
+                              headers: mediaHeaders,
+                            ),
+                            child: const Icon(Icons.person),
+                          )
+                        : const CircleAvatar(child: Icon(Icons.person)),
+                    title: ScenePerformerTitle(
+                      performerName: performerName,
+                      sceneDate: scene.date,
+                      birthdate: performerBirthdate,
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () {
+                      if (performerIndex < scene.performerIds.length) {
+                        unawaited(
+                          context.push(
+                            '/performers/performer/${scene.performerIds[performerIndex]}',
+                          ),
+                        );
+                      }
+                    },
+                  );
+                })
+                .toList(),
           ),
         ],
       ),

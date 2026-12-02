@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -167,6 +168,76 @@ class _TvFocusHighlightState extends State<TvFocusHighlight> {
                 : null,
           ),
           child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Makes non-interactive content (such as long details text) reachable and
+/// readable with the D-pad on Android TV.
+///
+/// The block takes focus like a card; Confirm calls [onTap]. While the block is
+/// clipped by its enclosing scroll view, Up/Down scroll through it before focus
+/// moves on, so text taller than the viewport can be read to the end.
+///
+/// Outside Android TV, returns [child] directly.
+class TvReadableBlock extends StatelessWidget {
+  const TvReadableBlock({required this.child, this.onTap, super.key});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  KeyEventResult _scrollWithin(BuildContext context, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final button = classifyTvRemoteKey(event.logicalKey);
+    if (button != TvRemoteButton.up && button != TvRemoteButton.down) {
+      return KeyEventResult.ignored;
+    }
+    final box = context.findRenderObject();
+    final scrollable = Scrollable.maybeOf(context);
+    final viewport = scrollable?.context.findRenderObject();
+    if (box is! RenderBox || viewport is! RenderBox || scrollable == null) {
+      return KeyEventResult.ignored;
+    }
+    final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final viewportHeight = viewport.size.height;
+    final hidden = button == TvRemoteButton.down
+        ? top + box.size.height - viewportHeight
+        : -top;
+    if (hidden <= 1) return KeyEventResult.ignored;
+
+    final position = scrollable.position;
+    final step = math.min(hidden, viewportHeight * 0.6);
+    final target =
+        (position.pixels + (button == TvRemoteButton.down ? step : -step))
+            .clamp(position.minScrollExtent, position.maxScrollExtent);
+    unawaited(
+      position.animateTo(
+        target,
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AndroidTvScope.of(context)) return child;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: (node, event) => _scrollWithin(node.context!, event),
+      child: TvFocusHighlight(
+        scaleOnFocus: 1.0,
+        onTap: onTap,
+        // Keeps the focus border off the text.
+        child: Padding(
+          padding: EdgeInsets.all(context.dimensions.spacingSmall),
+          child: child,
         ),
       ),
     );

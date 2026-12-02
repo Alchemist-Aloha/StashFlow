@@ -805,56 +805,17 @@ void main() {
     testWidgets(
       'Left/Right seek when hidden, Confirm toggles UI on, D-pad selects elements, Progress Bar seeks, and Confirm clicks selected buttons',
       (tester) async {
-        tester.view.physicalSize = const Size(960, 540);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        final scene = _buildScene();
         final tvPlayer = _TvRecordingPlayer(
           playing: true,
           position: const Duration(seconds: 30),
           duration: const Duration(seconds: 120),
         );
-        final tvController = _TvRecordingVideoController(tvPlayer);
         var fullscreenToggled = 0;
-
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
-
-        await tester.pumpWidget(
-          ProviderScope(
-            overrides: [
-              desktopCapabilitiesProvider.overrideWithValue(false),
-              androidTvModeProvider.overrideWithValue(true),
-              sharedPreferencesProvider.overrideWithValue(prefs),
-              vttServiceProvider.overrideWithValue(MockVttService()),
-              playerStateProvider.overrideWith(
-                () => _TvFullscreenPlayerState(scene),
-              ),
-            ],
-            child: AndroidTvScope(
-              isAndroidTv: true,
-              child: MaterialApp(
-                theme: AppTheme.buildTheme(
-                  Brightness.dark,
-                  Colors.teal,
-                  isAndroidTv: true,
-                ),
-                home: Scaffold(
-                  body: NativeVideoControls(
-                    controller: tvController,
-                    useDoubleTapSeek: true,
-                    onFullScreenToggle: () => fullscreenToggled++,
-                    scene: scene,
-                  ),
-                ),
-              ),
-            ),
-          ),
+        await _pumpTvFullscreenControls(
+          tester,
+          tvPlayer,
+          onFullScreenToggle: () => fullscreenToggled++,
         );
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
 
         // Fullscreen starts with UI visible and Play/Pause focused.
         final playPauseFinder = find.byKey(
@@ -977,7 +938,113 @@ void main() {
         await tester.pump(const Duration(seconds: 6));
       },
     );
+
+    testWidgets(
+      'revealing the HUD after auto-hide returns to the progress bar',
+      (tester) async {
+        final tvPlayer = _TvRecordingPlayer(
+          playing: true,
+          position: const Duration(seconds: 30),
+          duration: const Duration(seconds: 120),
+        );
+        await _pumpTvFullscreenControls(tester, tvPlayer);
+        bool progressFocused() => Focus.of(
+          tester.element(
+            find
+                .descendant(
+                  of: find.byKey(const Key('tv_video_progress_bar')),
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+          ),
+        ).hasFocus;
+        double hudOpacity() => tester
+            .widget<AnimatedOpacity>(
+              find.ancestor(
+                of: find.byKey(const Key('fullscreen_video_bottom_gradient')),
+                matching: find.byType(AnimatedOpacity),
+              ),
+            )
+            .opacity;
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+        await tester.pumpAndSettle();
+        expect(progressFocused(), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tvPlayer.seeks.last, const Duration(seconds: 40));
+
+        // Playback continues, so the HUD auto-hides after its 5s delay.
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pumpAndSettle();
+        expect(hudOpacity(), 0.0);
+
+        // Confirm reveals the HUD (does not pause) with the progress bar still
+        // selected, so Right keeps seeking.
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(hudOpacity(), 1.0);
+        expect(tvPlayer.pauseCalls, 0);
+        expect(progressFocused(), isTrue);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tvPlayer.seeks.last, const Duration(seconds: 50));
+
+        await tester.pump(const Duration(seconds: 6));
+      },
+    );
   });
+}
+
+/// Pumps fullscreen [NativeVideoControls] in Android TV mode around [tvPlayer].
+Future<void> _pumpTvFullscreenControls(
+  WidgetTester tester,
+  _TvRecordingPlayer tvPlayer, {
+  VoidCallback? onFullScreenToggle,
+}) async {
+  tester.view.physicalSize = const Size(960, 540);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        desktopCapabilitiesProvider.overrideWithValue(false),
+        androidTvModeProvider.overrideWithValue(true),
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        vttServiceProvider.overrideWithValue(MockVttService()),
+        playerStateProvider.overrideWith(
+          () => _TvFullscreenPlayerState(_buildScene()),
+        ),
+      ],
+      child: AndroidTvScope(
+        isAndroidTv: true,
+        child: MaterialApp(
+          theme: AppTheme.buildTheme(
+            Brightness.dark,
+            Colors.teal,
+            isAndroidTv: true,
+          ),
+          home: Scaffold(
+            body: NativeVideoControls(
+              controller: _TvRecordingVideoController(tvPlayer),
+              useDoubleTapSeek: true,
+              onFullScreenToggle: onFullScreenToggle,
+              scene: _buildScene(),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 50));
 }
 
 class _TvRecordingPlayer extends Mock implements mk.Player {
