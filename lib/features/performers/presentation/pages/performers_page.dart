@@ -346,6 +346,7 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
       title: context.l10n.performers_title,
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(performerSearchQueryProvider),
       provider: performersAsync,
       scrollController: scrollController,
       onRefresh: () => ref.read(performerListProvider.notifier).refresh(),

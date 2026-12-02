@@ -305,6 +305,7 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
       ],
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(gallerySearchQueryProvider),
       provider: galleriesAsync,
       onRefresh: () => ref.read(galleryListProvider.notifier).refresh(),
       onFetchNextPage: () =>

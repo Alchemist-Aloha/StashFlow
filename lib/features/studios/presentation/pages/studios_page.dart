@@ -313,6 +313,7 @@ class _StudiosPageState extends ConsumerState<StudiosPage> {
       title: context.l10n.studios_title,
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(studioSearchQueryProvider),
       provider: studiosAsync,
       scrollController: scrollController,
       onRefresh: () => ref.read(studioListProvider.notifier).refresh(),

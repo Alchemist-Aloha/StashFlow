@@ -49,6 +49,7 @@ class ListPageScaffold<T> extends ConsumerStatefulWidget {
     this.searchOnlyAppBar = false,
     required this.searchHint,
     required this.onSearchChanged,
+    this.searchQuery,
     required this.provider,
     this.searchHistoryKey,
     this.itemBuilder,
@@ -100,6 +101,12 @@ class ListPageScaffold<T> extends ConsumerStatefulWidget {
 
   /// Callback triggered when the search query changes.
   final ValueChanged<String> onSearchChanged;
+
+  /// The page's current search query, when the page owns it.
+  ///
+  /// The search banner and field follow it, so a query set or cleared outside
+  /// the search field (for example by loading a saved filter) is shown as-is.
+  final String? searchQuery;
 
   /// Optional storage key for search history. Defaults to a sanitized title if null.
   final String? searchHistoryKey;
@@ -231,11 +238,33 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
     _historyKey =
         widget.searchHistoryKey ??
         'search_history_${widget.title.toLowerCase().replaceAll(' ', '_')}';
+    _syncSearchQuery(widget.searchQuery);
     if (ref.read(androidTvModeProvider)) {
       _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
         _handleTvLongBack,
       );
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant ListPageScaffold<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      _syncSearchQuery(widget.searchQuery);
+    }
+  }
+
+  void _syncSearchQuery(String? query) {
+    if (query == null) return;
+    final text = query.trim();
+    _currentQuery = text.isEmpty ? null : text;
+    _lastSubmittedText = text;
+    // The controller notifies other widgets, so it must not change mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searchController.text != text) {
+        _searchController.text = text;
+      }
+    });
   }
 
   @override

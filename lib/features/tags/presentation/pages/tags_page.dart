@@ -281,6 +281,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
       title: context.l10n.nav_tags,
       searchHint: context.l10n.tags_search_hint,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(tagSearchQueryProvider),
       provider: tagsAsync,
       scrollController: scrollController,
       onRefresh: () => ref.read(tagListProvider.notifier).refresh(),

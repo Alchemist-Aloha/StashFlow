@@ -480,6 +480,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       title: context.l10n.appTitle,
       searchHint: context.l10n.scenes_search_hint,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(sceneSearchQueryProvider),
       provider: scenesAsync,
       memCacheWidthBuilder: (context, isGrid) {
         final padding = AppTheme.spacingSmall * 2;

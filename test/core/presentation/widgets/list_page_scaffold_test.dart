@@ -66,6 +66,35 @@ Scene _activeScene() => Scene(
 
 void main() {
   group('ListPageScaffold', () {
+    testWidgets('search banner follows a query changed outside the field', (
+      tester,
+    ) async {
+      final query = ValueNotifier('Ember Field');
+      addTearDown(query.dispose);
+      await pumpTestWidget(
+        tester,
+        child: ValueListenableBuilder<String>(
+          valueListenable: query,
+          builder: (context, value, _) => ListPageScaffold<int>(
+            title: 'Scenes',
+            searchHint: 'Search...',
+            onSearchChanged: (_) {},
+            searchQuery: value,
+            provider: const AsyncValue.data([1]),
+            itemBuilder: (_, item, _, _) => Text('Item $item'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Searching for: "Ember Field"'), findsOneWidget);
+
+      // E.g. loading a saved filter that has no search text.
+      query.value = '';
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Searching for'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('primary list title stays larger than detail app bar titles', (
       tester,
     ) async {

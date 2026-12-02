@@ -502,6 +502,7 @@ class _ImagesPageState extends ConsumerState<ImagesPage> {
       ],
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(imageSearchQueryProvider),
       provider: imagesAsync,
       itemBuilder: (context, image, memCacheWidth, memCacheHeight) {
         final focused = image.id == _focusedImageId;
