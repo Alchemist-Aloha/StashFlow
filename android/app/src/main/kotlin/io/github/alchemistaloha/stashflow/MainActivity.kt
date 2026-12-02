@@ -10,13 +10,13 @@ import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
 import android.util.Log
 import android.view.KeyEvent
 import android.view.ViewConfiguration
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
@@ -34,19 +34,39 @@ open class MainActivity : AudioServiceFragmentActivity() {
 	private var pendingMediaVolumeSteps = 0.0
 	// Set by Dart while a scene plays locally and auto-PiP is on.
 	private var autoPipRatio: Rational? = null
-	private val tvBackHandler = Handler(Looper.getMainLooper())
-	private var tvBackDown = false
-	private var tvLongBackConsumed = false
-	private val tvLongBackRunnable = Runnable {
-		if (tvBackDown && !tvLongBackConsumed) {
-			tvLongBackConsumed = true
-			onTvLongBack()
-		}
-	}
+	private var tvBackDownTime: Long? = null
+	private var tvPlatformBackRegistered = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		applyRecentsScreenshotPolicy()
+	}
+
+	override fun onPostResume() {
+		super.onPostResume()
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+			!isAndroidTvDevice() || tvPlatformBackRegistered) return
+
+		// Install after Flutter's fragment attaches. Android can invoke Back
+		// before delivering a cancelled ACTION_UP to the activity.
+		tvPlatformBackRegistered = true
+		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+			override fun handleOnBackPressed() {
+				val downTime = tvBackDownTime
+				if (downTime != null) {
+					finishTvBackPress(downTime, SystemClock.uptimeMillis())
+				} else {
+					// Leave non-key Back and Flutter's SystemNavigator.pop
+					// to the normal dispatcher.
+					isEnabled = false
+					try {
+						onBackPressedDispatcher.onBackPressed()
+					} finally {
+						isEnabled = true
+					}
+				}
+			}
+		})
 	}
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -134,8 +154,11 @@ open class MainActivity : AudioServiceFragmentActivity() {
 		tvChannel?.invokeMethod("onLongBack", null)
 	}
 
+	@Suppress("DEPRECATION")
 	internal open fun dispatchTvShortBack() {
-		onBackPressedDispatcher.onBackPressed()
+		// The activity already owns this TV key press. Send one popRoute to
+		// Flutter instead of re-entering the AndroidX Back gesture dispatcher.
+		super.onBackPressed()
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -145,32 +168,18 @@ open class MainActivity : AudioServiceFragmentActivity() {
 		return handleTvBackKeyEvent(event)
 	}
 
-	internal fun handleTvBackKeyEvent(event: KeyEvent): Boolean {
+	private fun handleTvBackKeyEvent(event: KeyEvent): Boolean {
 		return when (event.action) {
 			KeyEvent.ACTION_DOWN -> {
-				if (event.repeatCount == 0) {
-					tvBackDown = true
-					tvLongBackConsumed = false
-					tvBackHandler.removeCallbacks(tvLongBackRunnable)
-					val timeoutMs = ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(400L)
-					tvBackHandler.postDelayed(tvLongBackRunnable, timeoutMs)
-				} else if (event.isLongPress && !tvLongBackConsumed) {
-					tvLongBackConsumed = true
-					tvBackHandler.removeCallbacks(tvLongBackRunnable)
-					onTvLongBack()
-				}
+				if (event.repeatCount == 0) tvBackDownTime = event.downTime
 				true
 			}
 			KeyEvent.ACTION_UP -> {
-				tvBackHandler.removeCallbacks(tvLongBackRunnable)
-				if (!tvBackDown) {
-					return super.dispatchKeyEvent(event)
-				}
-				tvBackDown = false
-				val consumedLongPress = tvLongBackConsumed
-				tvLongBackConsumed = false
-				if (!consumedLongPress && !event.isCanceled) {
-					dispatchTvShortBack()
+				val downTime = tvBackDownTime
+				if (downTime == event.downTime && !event.isCanceled) {
+					finishTvBackPress(event.downTime, event.eventTime)
+				} else {
+					tvBackDownTime = null
 				}
 				true
 			}
@@ -178,9 +187,19 @@ open class MainActivity : AudioServiceFragmentActivity() {
 		}
 	}
 
-	override fun onDestroy() {
-		tvBackHandler.removeCallbacks(tvLongBackRunnable)
-		super.onDestroy()
+	private fun finishTvBackPress(downTime: Long, upTime: Long) {
+		tvBackDownTime = null
+		val timeoutMs = ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(400L)
+		if (upTime - downTime >= timeoutMs) {
+			onTvLongBack()
+		} else {
+			dispatchTvShortBack()
+		}
+	}
+
+	override fun onPause() {
+		tvBackDownTime = null
+		super.onPause()
 	}
 
 	internal fun canInstallPackages(): Boolean =

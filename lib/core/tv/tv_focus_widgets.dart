@@ -8,6 +8,21 @@ import '../presentation/theme/app_theme.dart';
 import 'android_tv_provider.dart';
 import 'tv_key_handler.dart';
 
+/// A TV traversal scope that skips controls mounted before their layout.
+///
+/// Directional traversal reads focus bounds even for lazy, retained sections
+/// outside the viewport. An unlaid child must not block the visible controls.
+class TvFocusScopeNode extends FocusScopeNode {
+  TvFocusScopeNode({super.debugLabel});
+
+  @override
+  Iterable<FocusNode> get traversalDescendants =>
+      super.traversalDescendants.where((node) {
+        final renderObject = node.context?.findRenderObject();
+        return renderObject is RenderBox && renderObject.hasSize;
+      });
+}
+
 void _ensureTvWidgetVisible(BuildContext context) {
   final renderObject = context.findRenderObject();
   final scrollable = Scrollable.maybeOf(context);

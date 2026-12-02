@@ -292,14 +292,17 @@ When Android TV mode is active:
   - Library lists and entity details: top app bars dock above the scrollable
     viewport (rather than overlaying content) so D-pad focus scrolling never
     obscures top items; Long-Press Confirm opens card details; Long-Press Left
-    jumps focus to the navigation rail; Long-Press Back opens the contextual TV
-    Quick Menu; root Back moves focus to the rail before double-Back exit.
+    jumps focus to the navigation rail; holding and releasing Back opens the
+    contextual TV Quick Menu without dismissing it; root Back moves focus to
+    the rail before double-Back exit.
   - Scene details: inline video focuses first (Confirm enters fullscreen;
     Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
     Quick Actions; all scene actions appear inline without touch drag handles.
-    Performer rows and the details text are D-pad reachable; Confirm on the
-    details expands them, and Up/Down scroll through text taller than the
-    viewport before focus moves on. Lists nested in a scrolling detail column
+    Down from the inline video reaches the action row; Right reaches related
+    content when present; Left returns to the navigation rail. Performer rows
+    and details text are D-pad reachable; Confirm on the details expands them,
+    and Up/Down scroll through text taller than the viewport before focus moves
+    on. Lists nested in a scrolling detail column
     must not introduce their own `Scrollable`, because directional focus only
     moves between nodes of the same scrollable while it can scroll.
   - Fullscreen video: when controls are hidden, Confirm reveals the controls

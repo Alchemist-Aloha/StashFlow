@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,10 +46,76 @@ Widget _wrapTestApp({
   );
 }
 
+// Models a mounted focus target in a retained section not yet laid out.
+class _UnlaidSection extends SingleChildRenderObjectWidget {
+  const _UnlaidSection({required super.child});
+
+  @override
+  RenderProxyBox createRenderObject(BuildContext context) =>
+      _RenderUnlaidSection();
+}
+
+class _RenderUnlaidSection extends RenderProxyBox {
+  @override
+  void performLayout() => size = constraints.smallest;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {}
+
+  @override
+  void visitChildrenForSemantics(RenderObjectVisitor visitor) {}
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   tearDown(AndroidTvPlatform.resetForTest);
+
+  testWidgets('unlaid detail sections do not trap D-pad traversal', (
+    tester,
+  ) async {
+    final scope = TvFocusScopeNode();
+    addTearDown(scope.dispose);
+    final first = FocusNode();
+    addTearDown(first.dispose);
+    final next = FocusNode();
+    addTearDown(next.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FocusScope(
+            node: scope,
+            child: Column(
+              children: [
+                TextButton(
+                  focusNode: first,
+                  autofocus: true,
+                  onPressed: () {},
+                  child: const Text('Video'),
+                ),
+                _UnlaidSection(
+                  child: TextButton(
+                    onPressed: () {},
+                    child: const Text('Retained section'),
+                  ),
+                ),
+                TextButton(
+                  focusNode: next,
+                  onPressed: () {},
+                  child: const Text('Scene actions'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(first.hasPrimaryFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+    expect(next.hasPrimaryFocus, isTrue);
+  });
 
   group('classifyTvRemoteKey', () {
     test('maps all 6 core Android TV remote keys', () {

@@ -59,6 +59,7 @@ class NativeVideoControls extends ConsumerStatefulWidget {
     this.onTransformationDelta,
     this.onInlineVerticalDrag,
     this.showControls = true,
+    this.isFullscreenSurface = false,
     super.key,
   });
 
@@ -77,6 +78,9 @@ class NativeVideoControls extends ConsumerStatefulWidget {
   /// volume drags apply only in fullscreen.
   final ValueChanged<double>? onInlineVerticalDrag;
   final bool showControls;
+
+  /// Only the fullscreen surface owns TV playback focus and Back handlers.
+  final bool isFullscreenSurface;
 
   @override
   ConsumerState<NativeVideoControls> createState() =>
@@ -207,7 +211,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       );
     }
 
-    if (ref.read(androidTvModeProvider)) {
+    if (widget.isFullscreenSurface && ref.read(androidTvModeProvider)) {
       _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
         _handleTvLongBack,
       );
@@ -528,8 +532,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   }
 
   KeyEventResult _handleTvKeyEvent(FocusNode node, KeyEvent event) {
-    if (!ref.read(androidTvModeProvider) ||
-        !ref.read(playerStateProvider).isFullScreen) {
+    if (!ref.read(playerStateProvider).isFullScreen) {
       return KeyEventResult.ignored;
     }
     final route = ModalRoute.of(context);
@@ -641,7 +644,8 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
         _tvHudFocusToRestore = focused;
       }
       setState(() => _controlsVisible = false);
-      if (ref.read(androidTvModeProvider) &&
+      if (widget.isFullscreenSurface &&
+          ref.read(androidTvModeProvider) &&
           ref.read(playerStateProvider).isFullScreen) {
         // After the frame that excludes the hidden controls; requested earlier,
         // that exclusion drops focus to the overlay scope and keys go dead.
@@ -1355,6 +1359,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
         : null;
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
     final isAndroidTv = ref.watch(androidTvModeProvider);
+    final ownsTvInput = isAndroidTv && widget.isFullscreenSurface;
     final showTransportControls = isAndroidTv
         ? _controlsVisible && !_isScrubbing
         : _controlsVisible &&
@@ -1452,7 +1457,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           autofocus: !isAndroidTv || !_controlsVisible,
           canRequestFocus: !isAndroidTv || !_controlsVisible,
           skipTraversal: isAndroidTv && _controlsVisible,
-          onKeyEvent: isAndroidTv ? _handleTvKeyEvent : null,
+          onKeyEvent: ownsTvInput ? _handleTvKeyEvent : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
               return BackdropGroup(

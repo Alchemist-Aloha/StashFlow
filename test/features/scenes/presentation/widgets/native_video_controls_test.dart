@@ -844,6 +844,8 @@ void main() {
           ),
         );
         expect(bottomGradient.opacity, 0.0);
+        // The still-mounted inline surface must not consume the next Back.
+        expect(AndroidTvPlatform.dispatchBackInterceptor(), isFalse);
 
         // 2. While UI is hidden, Right seeks +10s and Left seeks -10s without
         //    opening the controls UI.
@@ -1032,11 +1034,25 @@ Future<void> _pumpTvFullscreenControls(
             isAndroidTv: true,
           ),
           home: Scaffold(
-            body: NativeVideoControls(
-              controller: _TvRecordingVideoController(tvPlayer),
-              useDoubleTapSeek: true,
-              onFullScreenToggle: onFullScreenToggle,
-              scene: _buildScene(),
+            body: Stack(
+              children: [
+                ExcludeFocus(
+                  child: Offstage(
+                    child: NativeVideoControls(
+                      controller: _TvRecordingVideoController(tvPlayer),
+                      useDoubleTapSeek: true,
+                      scene: _buildScene(),
+                    ),
+                  ),
+                ),
+                NativeVideoControls(
+                  controller: _TvRecordingVideoController(tvPlayer),
+                  useDoubleTapSeek: true,
+                  onFullScreenToggle: onFullScreenToggle,
+                  scene: _buildScene(),
+                  isFullscreenSurface: true,
+                ),
+              ],
             ),
           ),
         ),

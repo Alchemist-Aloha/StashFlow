@@ -2,9 +2,11 @@
 /// (`Android_TV_55_4K_API_36`) against a seeded `stash-test-server` instance.
 library;
 
+import 'dart:io' show HttpClient;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -14,9 +16,11 @@ import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
 import 'package:stash_app_flutter/core/tv/tv_key_handler.dart';
+import 'package:stash_app_flutter/features/performers/presentation/widgets/performer_card.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_info_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scenes_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
@@ -24,19 +28,27 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/main.dart' as app;
 
 import 'e2e_helpers.dart';
+import 'stash_scene_fixture.dart';
+
+// Handcrafted stash-test-server fixture with a tag but no related media
+// strips, so the remote test does not depend on background image prefetch.
+const _navigationSceneTitle = 'Pulse Lab';
 
 bool _isFocusedInside(Finder container) {
-  final primaryCtx = FocusManager.instance.primaryFocus?.context;
-  if (primaryCtx == null) return false;
-  final primaryFinder = find.byWidget(primaryCtx.widget);
-  return find
-          .descendant(of: container, matching: primaryFinder)
-          .evaluate()
-          .isNotEmpty ||
-      find
-          .ancestor(of: container, matching: primaryFinder)
-          .evaluate()
-          .isNotEmpty;
+  final primary = FocusManager.instance.primaryFocus;
+  final context = primary?.context;
+  if (context == null || primary is FocusScopeNode) return false;
+  final targets = container.evaluate().toSet();
+  if (targets.contains(context) ||
+      targets.any((target) => Focus.maybeOf(target) == primary)) {
+    return true;
+  }
+  var focused = false;
+  context.visitAncestorElements((ancestor) {
+    focused = targets.contains(ancestor);
+    return !focused;
+  });
+  return focused;
 }
 
 Future<void> _pressKey(WidgetTester tester, LogicalKeyboardKey key) async {
@@ -105,7 +117,7 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
 
   testWidgets(
-    'Android TV 4K full login D-pad navigation, password/API-key auth, and 6-button library browsing',
+    'Android TV 4K password setup and six-button library browsing',
     skip: stashUrl.isEmpty,
     timeout: const Timeout(Duration(minutes: 5)),
     (tester) async {
@@ -300,7 +312,10 @@ void main() {
 
       // 5. Return to library and verify Android TV shell & 6-button navigation.
       await backTo(tester, '/scenes');
-      await pumpUntil(tester, sceneCard(sceneTitle));
+      await pumpUntil(
+        tester,
+        find.byWidgetPredicate((w) => w is SceneCard && !w.skeletonize),
+      );
 
       expect(find.byKey(const Key('tv_overscan_padding')), findsOneWidget);
       expect(find.byKey(const Key('tv_navigation_rail')), findsOneWidget);
@@ -320,21 +335,34 @@ void main() {
         findsNothing,
       );
 
-      // Verify Long-Press Back opens contextual TV Quick Menu.
+      // Select Search from Quick Menu. The bulk fixtures change what is
+      // visible in the initial grid; search for the named scene explicitly.
       expect(AndroidTvPlatform.dispatchLongBack(), isTrue);
+      final quickMenu = find.byType(Dialog);
       await pumpUntil(tester, find.text(l10n.tv_quick_menu));
-      await tester.binding.handlePopRoute();
-      await pumpUntil(tester, find.text(l10n.tv_quick_menu), gone: true);
+      final searchAction = find.descendant(
+        of: quickMenu,
+        matching: find.text(l10n.common_search),
+      );
+      await pumpUntilCondition(
+        tester,
+        () => _isFocusedInside(searchAction),
+        'Quick Menu Search autofocused',
+      );
+      await _pressKey(tester, LogicalKeyboardKey.select);
+      final searchField = find.byWidgetPredicate(
+        (w) =>
+            w is TextField && w.decoration?.hintText == l10n.scenes_search_hint,
+      );
+      await pumpUntil(tester, searchField);
+      await tester.enterText(searchField, _navigationSceneTitle);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await pumpUntil(tester, searchField, gone: true);
 
       // Verify Long-Press Confirm on a SceneCard opens SceneInfoPage.
-      final cardFinder = sceneCard(sceneTitle);
-      final cardFocus = Focus.of(
-        tester.element(
-          find.descendant(of: cardFinder, matching: find.byType(InkWell)).first,
-        ),
-      );
-      cardFocus.requestFocus();
-      await tester.pump(const Duration(milliseconds: 200));
+      final cardFinder = sceneCard(_navigationSceneTitle);
+      await pumpUntil(tester, cardFinder);
+      await _moveFocusTo(tester, cardFinder);
 
       await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
       // Real Android device runs wall-clock timers, not FakeAsync.
@@ -346,27 +374,62 @@ void main() {
       await pumpUntil(tester, find.byType(SceneInfoPage), gone: true);
 
       // Open SceneDetailsPage via Short Confirm and verify TV 2-column layout.
-      cardFocus.requestFocus();
-      await tester.pump(const Duration(milliseconds: 150));
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      await tester.pump();
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
-      await pumpUntil(tester, find.byKey(const Key('tv_inline_video_focus')));
-      expect(
-        find.byKey(const Key('tv_scene_action_fullscreen')),
-        findsOneWidget,
-      );
+      await _moveFocusTo(tester, cardFinder);
+      final sceneId = tester.widget<SceneCard>(cardFinder).scene.id;
+      final server = HttpClient();
+      addTearDown(() => server.close(force: true));
+      final original = await readStashScene(server, sceneId);
+      addTearDown(() => restoreStashScene(server, sceneId, original));
+      final container = ProviderScope.containerOf(tester.element(cardFinder));
+      final player = container.read(playerStateProvider.notifier);
+      try {
+        await _pressKey(tester, LogicalKeyboardKey.select);
+        final video = find.byKey(const Key('tv_inline_video_focus'));
+        final actions = find.byKey(const Key('scene_action_buttons'));
+        await pumpUntil(tester, video);
+        await pumpUntilCondition(
+          tester,
+          () => _isFocusedInside(video),
+          'inline video autofocused',
+        );
+        await _pressKey(tester, LogicalKeyboardKey.arrowRight);
+        expect(_isFocusedInside(find.text('Abstract')), isTrue);
+        await _moveFocusTo(
+          tester,
+          video,
+          direction: LogicalKeyboardKey.arrowLeft,
+          maxSteps: 4,
+        );
+        await _moveFocusTo(tester, actions, maxSteps: 4);
 
-      // Return to scenes grid.
-      await backTo(tester, '/scenes');
-      await pumpUntil(tester, find.byKey(const Key('tv_navigation_rail')));
+        // Return to scenes grid.
+        await backTo(tester, '/scenes');
+        await pumpUntil(tester, find.byKey(const Key('tv_navigation_rail')));
 
-      // Verify Rail expands with labels and switches to Performers tab.
-      final railPerformers = find.byKey(const Key('tv_rail_tab_performers'));
-      expect(railPerformers, findsOneWidget);
-      await tester.tap(railPerformers);
-      await pumpUntil(tester, anyText({'Mara Quill', 'Theo Vance'}));
+        // Root Back focuses the rail; Down and Confirm select Performers.
+        await tester.binding.handlePopRoute();
+        final railScenes = find.byKey(const Key('tv_rail_tab_scenes'));
+        await pumpUntilCondition(
+          tester,
+          () => _isFocusedInside(railScenes),
+          'root Back focuses the Scenes rail destination',
+        );
+        final railPerformers = find.byKey(const Key('tv_rail_tab_performers'));
+        await _pressKey(tester, LogicalKeyboardKey.arrowDown);
+        expect(_isFocusedInside(railPerformers), isTrue);
+        await _pressKey(tester, LogicalKeyboardKey.select);
+        await pumpUntil(
+          tester,
+          find.byWidgetPredicate((w) => w is PerformerCard && !w.skeletonize),
+        );
+      } finally {
+        player.stop();
+        await pumpUntilCondition(
+          tester,
+          () => player.currentVideoController == null,
+          'the native playback session to release',
+        );
+      }
     },
   );
 }

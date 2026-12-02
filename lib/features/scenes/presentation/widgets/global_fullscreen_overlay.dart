@@ -528,6 +528,7 @@ class _GlobalFullscreenOverlayState
         onRandomScene: () => _openRandomScene(scene.id),
         fit: BoxFit.contain,
         squareFit: BoxFit.fill,
+        isFullscreenSurface: true,
       );
     }
 

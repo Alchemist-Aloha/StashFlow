@@ -4,7 +4,6 @@ import android.app.PictureInPictureParams
 import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.content.res.Configuration
-import android.os.Looper
 import android.util.Rational
 import android.content.Context
 import android.content.Intent
@@ -23,7 +22,6 @@ import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLog
 import java.io.File
-import java.time.Duration
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
@@ -157,15 +155,28 @@ class MainActivityTest {
         val activity = Robolectric.buildActivity(TestMainActivity::class.java).get()
         activity.forceAndroidTv = true
 
-        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
-        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+        fun press(downTime: Long, action: Int, elapsed: Long, repeat: Int = 0, flags: Int = 0) {
+            val event = KeyEvent(downTime, downTime + elapsed, action, KeyEvent.KEYCODE_BACK,
+                    repeat, 0, -1, 0, flags)
+            assertTrue(activity.dispatchKeyEvent(event))
+        }
+
+        press(100, KeyEvent.ACTION_DOWN, 0)
+        press(100, KeyEvent.ACTION_UP, 50)
         assertEquals(1, activity.tvShortBackCount)
         assertEquals(0, activity.tvLongBackCount)
 
-        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(600))
+        press(1000, KeyEvent.ACTION_DOWN, 0)
+        press(1000, KeyEvent.ACTION_DOWN, 600, repeat = 1, flags = KeyEvent.FLAG_LONG_PRESS)
+        assertEquals(0, activity.tvLongBackCount)
+        press(1000, KeyEvent.ACTION_UP, 750)
+        press(1000, KeyEvent.ACTION_UP, 751)
         assertEquals(1, activity.tvLongBackCount)
-        assertTrue(activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+        assertEquals(1, activity.tvShortBackCount)
+
+        press(2000, KeyEvent.ACTION_DOWN, 0)
+        press(2000, KeyEvent.ACTION_UP, 750, flags = KeyEvent.FLAG_CANCELED)
+        assertEquals(1, activity.tvLongBackCount)
         assertEquals(1, activity.tvShortBackCount)
     }
 

@@ -281,6 +281,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   final FocusNode _tvInlineVideoFocusNode = FocusNode(
     debugLabel: 'tv_inline_video',
   );
+  TvFocusScopeNode? _tvSceneFocusScopeNode;
 
   bool _isRandomSortActive() {
     return ref.read(sceneSortProvider).sort == 'random';
@@ -753,6 +754,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   void dispose() {
     _unregisterTvLongBack?.call();
     _tvInlineVideoFocusNode.dispose();
+    _tvSceneFocusScopeNode?.dispose();
     super.dispose();
   }
 
@@ -1016,27 +1018,32 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                     ],
                   );
 
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 618,
-                        child: FocusTraversalGroup(child: tvLeftColumn),
-                      ),
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: context.colors.outline.withValues(alpha: 0.1),
-                      ),
-                      Expanded(
-                        flex: 382,
-                        child: FocusTraversalGroup(
-                          child: DetailPageScrollView(
-                            children: relatedSections,
+                  return FocusScope(
+                    node: _tvSceneFocusScopeNode ??= TvFocusScopeNode(
+                      debugLabel: 'tv_scene_details',
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 618,
+                          child: FocusTraversalGroup(child: tvLeftColumn),
+                        ),
+                        VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: context.colors.outline.withValues(alpha: 0.1),
+                        ),
+                        Expanded(
+                          flex: 382,
+                          child: FocusTraversalGroup(
+                            child: DetailPageScrollView(
+                              children: relatedSections,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   );
                 }
                 final panelLayout = _ScenePanelLayout(

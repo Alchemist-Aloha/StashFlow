@@ -107,6 +107,37 @@ bool _focusedWithin(WidgetTester tester, Finder finder) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  testWidgets('Down from the inline video reaches the scene actions', (
+    tester,
+  ) async {
+    await _pumpTvSceneDetails(tester);
+
+    final video = find.byKey(const Key('tv_inline_video_focus'));
+    final actions = find.byKey(const Key('scene_action_buttons'));
+    expect(_focusedWithin(tester, video), isTrue);
+    for (var i = 0; i < 4 && !_focusedWithin(tester, actions); i++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+    }
+    expect(_focusedWithin(tester, actions), isTrue);
+  });
+
+  testWidgets('Right from the inline video enters the related column', (
+    tester,
+  ) async {
+    await _pumpTvSceneDetails(tester);
+
+    final video = find.byKey(const Key('tv_inline_video_focus'));
+    final related = find.ancestor(
+      of: find.text('Tag number 0'),
+      matching: find.byType(Scrollable),
+    );
+    expect(_focusedWithin(tester, video), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(_focusedWithin(tester, related), isTrue);
+  });
+
   testWidgets('Down from the tags reaches the performer rows', (tester) async {
     await _pumpTvSceneDetails(tester);
 

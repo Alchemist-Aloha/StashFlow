@@ -38,6 +38,7 @@ class PlayerSurface extends ConsumerStatefulWidget {
     this.squareFit = BoxFit.contain,
     this.showControls = true,
     this.onInlineVerticalDrag,
+    this.isFullscreenSurface = false,
     super.key,
   });
 
@@ -49,6 +50,9 @@ class PlayerSurface extends ConsumerStatefulWidget {
   final BoxFit fit;
   final BoxFit squareFit;
   final bool showControls;
+
+  /// Whether this surface is mounted in the global fullscreen overlay.
+  final bool isFullscreenSurface;
 
   /// See [NativeVideoControls.onInlineVerticalDrag].
   final ValueChanged<double>? onInlineVerticalDrag;
@@ -287,6 +291,7 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                     onScaleUpdate: _onScaleUpdate,
                     onTransformationDelta: _onTransformationDelta,
                     onInlineVerticalDrag: widget.onInlineVerticalDrag,
+                    isFullscreenSurface: widget.isFullscreenSurface,
                   ),
                 ),
               ),
