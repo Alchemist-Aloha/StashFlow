@@ -21,7 +21,7 @@ const stashApiKey = String.fromEnvironment('STASH_API_KEY');
 const stashUsername = String.fromEnvironment('STASH_USERNAME');
 const stashPassword = String.fromEnvironment('STASH_PASSWORD');
 
-// Values from stash-test-server fixtures/profile.json (pinned by tag v1).
+// Values from stash-test-server fixtures/profile.json (pinned by tag v2).
 const sceneTitle = 'Pocket Garden';
 
 Finder anyText(Set<String> values) => find.byWidgetPredicate(

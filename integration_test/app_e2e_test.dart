@@ -47,7 +47,7 @@ import 'stash_scene_fixture.dart';
 
 const _hostSupportDir = String.fromEnvironment('STASH_E2E_SUPPORT_DIR');
 
-// Values from stash-test-server fixtures/profile.json (pinned by tag v1).
+// Values from stash-test-server fixtures/profile.json (pinned by tag v2).
 const _excludedSceneTitle = 'Ember Field';
 const _tabs = <(IconData, Set<String>)>[
   (Icons.people, {'Mara Quill', 'Theo Vance', 'Iris Kade', 'June Ash'}),
@@ -122,10 +122,21 @@ Future<void> _exerciseSceneSearch(
   await tapWhenReady(tester, presets);
   await tapWhenReady(tester, topRated);
   await pumpUntil(tester, topRated, gone: true);
+  await pumpUntil(
+    tester,
+    find.text(l10n.common_searching_for(_excludedSceneTitle)),
+    gone: true,
+  );
+  List<int> visibleRatings() => [
+    for (final card in tester.widgetList<SceneCard>(find.byType(SceneCard)))
+      card.scene.rating100 ?? -1,
+  ];
   await pumpUntilCondition(tester, () {
-    final first = find.byType(SceneCard).evaluate().firstOrNull?.widget;
-    return first is SceneCard && first.scene.title == 'Coastal Drift';
-  }, 'Coastal Drift to become the first scene after applying Top rated');
+    final ratings = visibleRatings();
+    return ratings.length > 1 &&
+        [for (var i = 1; i < ratings.length; i++) ratings[i] <= ratings[i - 1]]
+            .every((ordered) => ordered);
+  }, 'unfiltered scenes in descending rating order after applying Top rated');
 
   await _search(tester, l10n, sceneTitle);
   await pumpUntil(tester, sceneCard(sceneTitle));

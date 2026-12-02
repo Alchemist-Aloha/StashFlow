@@ -1768,9 +1768,12 @@ interaction where browser security permits it.
   [stash-test-server](https://github.com/Alchemist-Aloha/stash-test-server).
   They skip unless `STASH_URL` is set, read expected values from the server's
   `fixtures/profile.json` (`STASH_FIXTURE`), and run in
-  `.github/workflows/e2e.yml`. The suite checks sorted scene pagination, exact
-  organized results, tagged marker media, and the two seeded duplicate files
-  in one group. It reads marker writes back before deleting them; mutations must
+  `.github/workflows/e2e.yml`, pinned to the server's `@v2` release. The
+  profile lists handcrafted entities; the server adds deterministic bulk
+  entities on top, so list assertions check the `expected` totals and that
+  every handcrafted entity is present rather than exact lists. The suite checks
+  sorted scene pagination, organized results, tagged marker media, and the two
+  seeded duplicate files in one group. It reads marker writes back before deleting them; mutations must
   restore fixture state.
 - The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
   setup, then rejects and corrects a password and switches to that profile. It

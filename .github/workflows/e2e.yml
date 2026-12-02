@@ -30,7 +30,7 @@ jobs:
 
       - name: Start seeded Stash server
         id: stash
-        uses: Alchemist-Aloha/stash-test-server@v1
+        uses: Alchemist-Aloha/stash-test-server@v2
         with:
           stash-version: ${{ inputs.stash-version }}
 
@@ -84,7 +84,7 @@ jobs:
 
       - name: Start seeded Stash server
         id: stash
-        uses: Alchemist-Aloha/stash-test-server@v1
+        uses: Alchemist-Aloha/stash-test-server@v2
         with:
           stash-version: ${{ inputs.stash-version }}
 
@@ -177,7 +177,7 @@ jobs:
 
       - name: Start seeded Stash server
         id: stash
-        uses: Alchemist-Aloha/stash-test-server@v1
+        uses: Alchemist-Aloha/stash-test-server@v2
         with:
           stash-version: ${{ inputs.stash-version }}
 
