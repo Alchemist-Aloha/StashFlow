@@ -356,6 +356,19 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     );
 
     final isAndroidTv = ref.watch(androidTvModeProvider);
+    if (isAndroidTv) {
+      ref.listen<bool>(playerStateProvider.select((s) => s.isFullScreen), (
+        previous,
+        next,
+      ) {
+        if (previous == true && !next && mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _focusTvContent();
+          });
+        }
+      });
+    }
+
     final isVideoFullScreen = isPlayerFullScreen || isTiktokFullScreen;
     _syncMainPageOrientations(
       allowGravity: allowMainPageGravityOrientation,
@@ -689,7 +702,12 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
     bodyContent = Stack(
       children: [
-        Positioned.fill(child: bodyContent),
+        Positioned.fill(
+          child: ExcludeFocus(
+            excluding: isAndroidTv && isPlayerFullScreen,
+            child: bodyContent,
+          ),
+        ),
         const Positioned.fill(child: GlobalFullscreenOverlay()),
       ],
     );
@@ -761,6 +779,9 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       canPop: !isFullScreen && hiddenListParent == null && !isAndroidTv,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && isFullScreen) {
+          if (isAndroidTv && AndroidTvPlatform.dispatchBackInterceptor()) {
+            return;
+          }
           // Back gesture was blocked because canPop=false in fullscreen mode.
           // Exit fullscreen instead of navigating back.
           if (isPlayerFullScreen) {

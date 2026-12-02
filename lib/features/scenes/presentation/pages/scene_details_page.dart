@@ -278,6 +278,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   /// Whether the scene panel shows scene info instead of the page sections.
   bool _showInfoPanel = false;
   VoidCallback? _unregisterTvLongBack;
+  final FocusNode _tvInlineVideoFocusNode = FocusNode(
+    debugLabel: 'tv_inline_video',
+  );
 
   bool _isRandomSortActive() {
     return ref.read(sceneSortProvider).sort == 'random';
@@ -749,6 +752,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   @override
   void dispose() {
     _unregisterTvLongBack?.call();
+    _tvInlineVideoFocusNode.dispose();
     super.dispose();
   }
 
@@ -887,6 +891,20 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final isVideoFullScreen = ref.watch(
       playerStateProvider.select((state) => state.isFullScreen),
     );
+    if (isAndroidTv) {
+      ref.listen<bool>(playerStateProvider.select((s) => s.isFullScreen), (
+        previous,
+        next,
+      ) {
+        if (previous == true && !next && mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _tvInlineVideoFocusNode.canRequestFocus) {
+              _tvInlineVideoFocusNode.requestFocus();
+            }
+          });
+        }
+      });
+    }
 
     final page = Scaffold(
       floatingActionButton: !isAndroidTv && randomNavigationEnabled
@@ -934,6 +952,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                         ),
                         child: TvFocusHighlight(
                           key: const Key('tv_inline_video_focus'),
+                          focusNode: _tvInlineVideoFocusNode,
                           autofocus: true,
                           scaleOnFocus: 1.01,
                           onTap: () => _enterFullscreenForScene(scene),
@@ -1128,6 +1147,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         if (didPop) return;
         if (!isVideoFullScreen) {
           if (_showInfoPanel) setState(() => _showInfoPanel = false);
+          return;
+        }
+        if (isAndroidTv && AndroidTvPlatform.dispatchBackInterceptor()) {
           return;
         }
         final notifier = ref.read(playerStateProvider.notifier);

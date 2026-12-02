@@ -418,7 +418,96 @@ void main() {
       expect(find.byKey(const Key('tv_toolbar_random')), findsNothing);
       expect(find.byType(FloatingActionButton), findsOneWidget);
       expect(find.byKey(const Key('test_sort_action')), findsOneWidget);
+      // On non-TV, the frosted top bar overlays the scroll view so rows scroll
+      // beneath it.
+      expect(
+        tester.getTopLeft(find.byType(Scrollable)).dy,
+        lessThan(tester.getBottomLeft(find.byType(AppBar)).dy),
+      );
     });
+
+    testWidgets(
+      'docks top app bar above the scroll viewport on TV so top items are never obscured after D-pad scrolling',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        tester.view.physicalSize = const Size(960, 540);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final items = List.generate(12, (i) => 'Scene $i');
+        await tester.pumpWidget(
+          _wrapTestApp(
+            isAndroidTv: true,
+            prefs: prefs,
+            child: ListPageScaffold<String>(
+              title: 'Scenes',
+              searchHint: 'Search',
+              onSearchChanged: (_) {},
+              provider: AsyncData(items),
+              onRefresh: () async {},
+              useMasonry: true,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+              ),
+              padding: const EdgeInsets.all(8),
+              itemBuilder: (context, item, _, _) => TvFocusHighlight(
+                onTap: () {},
+                child: SizedBox(
+                  height: item == 'Scene 0' ? 420 : 200,
+                  child: Card(child: Center(child: Text(item))),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final appBarBottom = tester.getBottomLeft(find.byType(AppBar)).dy;
+        final scrollViewTop = tester.getTopLeft(find.byType(Scrollable)).dy;
+        expect(
+          scrollViewTop,
+          greaterThanOrEqualTo(appBarBottom),
+          reason: 'On Android TV, the scrollable viewport must start below the top app bar',
+        );
+
+        final firstCard = find.ancestor(
+          of: find.text('Scene 0'),
+          matching: find.byType(Card),
+        );
+        expect(
+          tester.getTopLeft(firstCard).dy,
+          greaterThanOrEqualTo(appBarBottom),
+        );
+
+        // Focus a card further down, scroll down, then traverse back up to
+        // Scene 0 and verify it is still completely below the top app bar.
+        final card6 = find.ancestor(
+          of: find.text('Scene 6'),
+          matching: find.byType(TvFocusHighlight),
+        );
+        Focus.of(
+          tester.element(
+            find.descendant(of: card6, matching: find.byType(Card)),
+          ),
+        ).requestFocus();
+        await tester.pumpAndSettle();
+
+        for (var i = 0; i < 4; i++) {
+          await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+          await tester.pumpAndSettle();
+        }
+
+        expect(
+          tester.getTopLeft(firstCard).dy,
+          greaterThanOrEqualTo(appBarBottom),
+          reason: 'Top scene card must remain completely clear of the top app bar after scrolling up with D-pad',
+        );
+      },
+    );
   });
 
   group('TvModalFocusTrap', () {

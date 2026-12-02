@@ -126,11 +126,19 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   late Stream<Duration> _throttledPositionStream;
   final TvKeyPressTracker _tvKeyTracker = TvKeyPressTracker();
   final FocusNode _tvPlayerFocusNode = FocusNode(debugLabel: 'tv_video_player');
+  final FocusNode _tvPlayPauseFocusNode = FocusNode(
+    debugLabel: 'tv_video_play_pause',
+  );
   final FocusNode _tvProgressFocusNode = FocusNode(
     debugLabel: 'tv_video_progress',
   );
+  bool _tvProgressFocused = false;
   bool _tvFastForwardActive = false;
+  Duration? _tvPendingSeekTarget;
+  int _tvAccumulatedSeekSeconds = 0;
+  Timer? _tvPendingSeekResetTimer;
   VoidCallback? _unregisterTvLongBack;
+  VoidCallback? _unregisterTvBackInterceptor;
 
   static Stream<Duration> _createThrottledPositionStream(
     Stream<Duration> source,
@@ -199,6 +207,19 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
         _handleTvLongBack,
       );
+      _unregisterTvBackInterceptor = AndroidTvPlatform.registerBackInterceptor(
+        _handleTvShortBack,
+      );
+      if (ref.read(playerStateProvider).isFullScreen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_controlsVisible) {
+            _focusTvHudPrimaryControl();
+          } else if (_tvPlayerFocusNode.canRequestFocus) {
+            _tvPlayerFocusNode.requestFocus();
+          }
+        });
+      }
     }
   }
 
@@ -227,10 +248,13 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     _cancelAutoHide();
     _seekFeedbackTimer?.cancel();
     _feedbackTimer?.cancel();
+    _tvPendingSeekResetTimer?.cancel();
     _desktopSettingsSubscription?.close();
     _unregisterTvLongBack?.call();
+    _unregisterTvBackInterceptor?.call();
     _tvKeyTracker.dispose();
     _tvPlayerFocusNode.dispose();
+    _tvPlayPauseFocusNode.dispose();
     _tvProgressFocusNode.dispose();
     for (final sub in _subscriptions) {
       unawaited(sub.cancel());
@@ -252,6 +276,34 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     return true;
   }
 
+  void _focusTvHudPrimaryControl() {
+    if (!mounted || !_controlsVisible) return;
+    if (_tvPlayPauseFocusNode.canRequestFocus) {
+      _tvPlayPauseFocusNode.requestFocus();
+    } else if (_tvProgressFocusNode.canRequestFocus) {
+      _tvProgressFocusNode.requestFocus();
+    }
+  }
+
+  bool _handleTvShortBack() {
+    if (!mounted || !ref.read(playerStateProvider).isFullScreen) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (_showSpeedSlider) {
+      setState(() => _showSpeedSlider = false);
+      _scheduleAutoHide();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _focusTvHudPrimaryControl();
+      });
+      return true;
+    }
+    if (_controlsVisible) {
+      _hideTvHud();
+      return true;
+    }
+    return false;
+  }
+
   void _showTvHud() {
     if (!mounted) return;
     if (!_controlsVisible) {
@@ -259,21 +311,61 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     }
     _scheduleAutoHide();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _controlsVisible && _tvProgressFocusNode.canRequestFocus) {
-        _tvProgressFocusNode.requestFocus();
-      }
+      _focusTvHudPrimaryControl();
     });
   }
 
   void _hideTvHud() {
     if (!mounted || !_controlsVisible) return;
     _cancelAutoHide();
-    setState(() => _controlsVisible = false);
+    setState(() {
+      _controlsVisible = false;
+      _showSpeedSlider = false;
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _tvPlayerFocusNode.canRequestFocus) {
         _tvPlayerFocusNode.requestFocus();
       }
     });
+  }
+
+  void _tvSeekRelativeSeconds(int deltaSeconds, {required bool keepHudHidden}) {
+    final castState = ref.read(castServiceProvider);
+    final duration = widget.controller.player.state.duration;
+    if (duration <= Duration.zero) return;
+
+    final livePosition = castState.isCasting
+        ? castState.remotePosition
+        : widget.controller.player.state.position;
+    final basePosition = _tvPendingSeekTarget ?? livePosition;
+    final wasPlaying = castState.isCasting
+        ? castState.remoteIsPlaying
+        : widget.controller.player.state.playing;
+
+    var target = basePosition + Duration(seconds: deltaSeconds);
+    if (target < Duration.zero) target = Duration.zero;
+    if (target > duration) target = duration;
+
+    // Accumulate rapid presses in the same direction so sequential Left/Right
+    // clicks advance smoothly before async player seeks settle.
+    if ((_tvAccumulatedSeekSeconds > 0 && deltaSeconds < 0) ||
+        (_tvAccumulatedSeekSeconds < 0 && deltaSeconds > 0)) {
+      _tvAccumulatedSeekSeconds = deltaSeconds;
+    } else {
+      _tvAccumulatedSeekSeconds += deltaSeconds;
+    }
+    _tvPendingSeekTarget = target;
+    _tvPendingSeekResetTimer?.cancel();
+    _tvPendingSeekResetTimer = Timer(const Duration(milliseconds: 800), () {
+      _tvPendingSeekTarget = null;
+      _tvAccumulatedSeekSeconds = 0;
+    });
+
+    unawaited(_seekToKeepingPlayback(target, keepPlayingAfterSeek: wasPlaying));
+    _showSeekFeedback(_tvAccumulatedSeekSeconds, transient: true);
+    if (!keepHudHidden && _controlsVisible) {
+      _scheduleAutoHide();
+    }
   }
 
   void _startTvFastForward() {
@@ -437,31 +529,44 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       return KeyEventResult.ignored;
     }
     final button = classifyTvRemoteKey(event.logicalKey);
-    if (button == null || button == TvRemoteButton.back) {
+    if (button == null) {
+      return KeyEventResult.ignored;
+    }
+    if (button == TvRemoteButton.back) {
+      if (event is KeyDownEvent && _handleTvShortBack()) {
+        return KeyEventResult.handled;
+      }
       return KeyEventResult.ignored;
     }
 
     if (_controlsVisible && !_isScrubbing) {
       if (event is KeyDownEvent) {
         _scheduleAutoHide();
+        // If the overlay container itself holds focus instead of a child
+        // control, move focus onto the primary HUD button so D-pad works
+        // immediately.
+        if (_tvPlayerFocusNode.hasPrimaryFocus) {
+          _focusTvHudPrimaryControl();
+          return KeyEventResult.handled;
+        }
       }
       return KeyEventResult.ignored;
     }
 
     return _tvKeyTracker.handleKeyEvent(event, {
       TvRemoteButton.confirm: TvButtonBinding(
-        onShortPress: _togglePlay,
+        onShortPress: _showTvHud,
         onLongPress: _startTvFastForward,
         onLongPressEnd: _endTvFastForward,
       ),
       TvRemoteButton.left: TvButtonBinding(
-        onShortPress: () => _seekRelativeSeconds(-10),
+        onShortPress: () => _tvSeekRelativeSeconds(-10, keepHudHidden: true),
         onLongPress: () => _startTvScrub(-1),
         onLongPressTick: (tick) => _tickTvScrub(-1, tick),
         onLongPressEnd: _commitTvScrub,
       ),
       TvRemoteButton.right: TvButtonBinding(
-        onShortPress: () => _seekRelativeSeconds(10),
+        onShortPress: () => _tvSeekRelativeSeconds(10, keepHudHidden: true),
         onLongPress: () => _startTvScrub(1),
         onLongPressTick: (tick) => _tickTvScrub(1, tick),
         onLongPressEnd: _commitTvScrub,
@@ -982,26 +1087,40 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                activeTrackColor: colorScheme.primary,
-                inactiveTrackColor: colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.25,
+            child: TvSliderWrapper(
+              value: playbackSpeed.clamp(0.25, 3.0),
+              min: 0.25,
+              max: 3.0,
+              step: 0.25,
+              onChanged: (v) {
+                unawaited(widget.controller.player.setRate(v));
+                _showControlsTemporarily();
+              },
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 12,
+                  ),
+                  activeTrackColor: colorScheme.primary,
+                  inactiveTrackColor: colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.25,
+                  ),
+                  thumbColor: colorScheme.primary,
                 ),
-                thumbColor: colorScheme.primary,
-              ),
-              child: Slider(
-                value: playbackSpeed.clamp(0.25, 3.0),
-                min: 0.25,
-                max: 3.0,
-                divisions: 11,
-                onChanged: (v) {
-                  unawaited(widget.controller.player.setRate(v));
-                  _showControlsTemporarily();
-                },
+                child: Slider(
+                  value: playbackSpeed.clamp(0.25, 3.0),
+                  min: 0.25,
+                  max: 3.0,
+                  divisions: 11,
+                  onChanged: (v) {
+                    unawaited(widget.controller.player.setRate(v));
+                    _showControlsTemporarily();
+                  },
+                ),
               ),
             ),
           ),
@@ -1217,15 +1336,15 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
             queueState.currentIndex < queueState.sequence.length)
         ? queueState.sequence[queueState.currentIndex - 1]
         : null;
-    final showTransportControls =
-        _controlsVisible &&
-        !_isScrubbing &&
-        _dragSeekTarget == null &&
-        _seekFeedbackSeconds == null &&
-        !_feedbackVisible;
-
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
     final isAndroidTv = ref.watch(androidTvModeProvider);
+    final showTransportControls = isAndroidTv
+        ? _controlsVisible && !_isScrubbing
+        : _controlsVisible &&
+              !_isScrubbing &&
+              _dragSeekTarget == null &&
+              _seekFeedbackSeconds == null &&
+              !_feedbackVisible;
     final useBottomTransport = isDesktop || isAndroidTv;
     final transportControls = IgnorePointer(
       ignoring: !showTransportControls,
@@ -1235,6 +1354,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           opacity: showTransportControls ? 1 : 0,
           duration: const Duration(milliseconds: 180),
           child: VideoTransportControls(
+            playPauseFocusNode: isAndroidTv ? _tvPlayPauseFocusNode : null,
             isPlaying: effectivePlaying,
             isFullScreen: isFullScreen,
             previousScene: previousScene,
@@ -1307,18 +1427,14 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     final bindings = _getBindings(keybinds);
 
     return PopScope(
-      canPop:
-          !_isScrubbing && !(isAndroidTv && isFullScreen && _controlsVisible),
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && isAndroidTv && isFullScreen && _controlsVisible) {
-          _hideTvHud();
-        }
-      },
+      canPop: !_isScrubbing,
       child: CallbackShortcuts(
         bindings: isAndroidTv ? const {} : bindings,
         child: Focus(
           focusNode: isAndroidTv ? _tvPlayerFocusNode : null,
-          autofocus: true,
+          autofocus: !isAndroidTv || !_controlsVisible,
+          canRequestFocus: !isAndroidTv || !_controlsVisible,
+          skipTraversal: isAndroidTv && _controlsVisible,
           onKeyEvent: isAndroidTv ? _handleTvKeyEvent : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -1935,36 +2051,8 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                           padding: EdgeInsets.symmetric(
                                             horizontal: compact ? 1 : 2,
                                           ),
-                                          child: TvSliderWrapper(
-                                            focusNode: isAndroidTv
-                                                ? _tvProgressFocusNode
-                                                : null,
-                                            value:
-                                                (_isScrubbing
-                                                        ? _scrubMs
-                                                        : effectivePosition
-                                                              .inMilliseconds
-                                                              .toDouble())
-                                                    .clamp(
-                                                      0,
-                                                      durationMs.toDouble(),
-                                                    ),
-                                            min: 0,
-                                            max: durationMs.toDouble(),
-                                            step: 10000,
-                                            onChanged: (v) {
-                                              _scheduleAutoHide();
-                                              unawaited(
-                                                _seekToKeepingPlayback(
-                                                  Duration(
-                                                    milliseconds: v.round(),
-                                                  ),
-                                                  keepPlayingAfterSeek:
-                                                      effectivePlaying,
-                                                ),
-                                              );
-                                            },
-                                            child: VideoProgressBar(
+                                          child: () {
+                                            final progressBar = VideoProgressBar(
                                               durationMs: durationMs,
                                               positionStream:
                                                   castState.isCasting
@@ -2009,8 +2097,92 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                                 _wasPlayingBeforeScrub = false;
                                                 _scheduleAutoHide();
                                               },
-                                            ),
-                                          ),
+                                            );
+                                            if (!isAndroidTv) {
+                                              return progressBar;
+                                            }
+                                            return Focus(
+                                              key: const Key(
+                                                'tv_video_progress_bar',
+                                              ),
+                                              focusNode: _tvProgressFocusNode,
+                                              onFocusChange: (focused) {
+                                                if (_tvProgressFocused !=
+                                                    focused) {
+                                                  setState(
+                                                    () => _tvProgressFocused =
+                                                        focused,
+                                                  );
+                                                }
+                                              },
+                                              onKeyEvent: (node, event) {
+                                                if (event is! KeyDownEvent &&
+                                                    event is! KeyRepeatEvent) {
+                                                  return KeyEventResult.ignored;
+                                                }
+                                                final button =
+                                                    classifyTvRemoteKey(
+                                                      event.logicalKey,
+                                                    );
+                                                if (button ==
+                                                    TvRemoteButton.left) {
+                                                  _tvSeekRelativeSeconds(
+                                                    -10,
+                                                    keepHudHidden: false,
+                                                  );
+                                                  return KeyEventResult.handled;
+                                                }
+                                                if (button ==
+                                                    TvRemoteButton.right) {
+                                                  _tvSeekRelativeSeconds(
+                                                    10,
+                                                    keepHudHidden: false,
+                                                  );
+                                                  return KeyEventResult.handled;
+                                                }
+                                                if (button ==
+                                                        TvRemoteButton
+                                                            .confirm &&
+                                                    event is KeyDownEvent) {
+                                                  _togglePlay();
+                                                  return KeyEventResult.handled;
+                                                }
+                                                return KeyEventResult.ignored;
+                                              },
+                                              child: AnimatedContainer(
+                                                duration: const Duration(
+                                                  milliseconds: 120,
+                                                ),
+                                                curve: Curves.easeOutCubic,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppTheme.radiusSmall,
+                                                      ),
+                                                  color: _tvProgressFocused
+                                                      ? colorScheme.primary
+                                                            .withValues(
+                                                              alpha: 0.16,
+                                                            )
+                                                      : null,
+                                                  border: _tvProgressFocused
+                                                      ? Border.all(
+                                                          color: colorScheme
+                                                              .primary,
+                                                          width: 2.5,
+                                                        )
+                                                      : null,
+                                                ),
+                                                child: ExcludeFocus(
+                                                  child: progressBar,
+                                                ),
+                                              ),
+                                            );
+                                          }(),
                                         ),
                                         SizedBox(height: compact ? 1 : 2),
                                         utilityControls(

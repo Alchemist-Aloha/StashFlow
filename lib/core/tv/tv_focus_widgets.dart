@@ -7,6 +7,47 @@ import '../presentation/theme/app_theme.dart';
 import 'android_tv_provider.dart';
 import 'tv_key_handler.dart';
 
+void _ensureTvWidgetVisible(BuildContext context) {
+  final renderObject = context.findRenderObject();
+  final scrollable = Scrollable.maybeOf(context);
+  if (renderObject is! RenderBox ||
+      !renderObject.hasSize ||
+      scrollable == null) {
+    return;
+  }
+  final viewportBox = scrollable.context.findRenderObject();
+  if (viewportBox is! RenderBox || !viewportBox.hasSize) return;
+
+  final topLeft = renderObject.localToGlobal(
+    Offset.zero,
+    ancestor: viewportBox,
+  );
+  final itemTop = topLeft.dy;
+  final itemBottom = itemTop + renderObject.size.height;
+  final viewportHeight = viewportBox.size.height;
+
+  // Prefer keeping the top of the item visible if it is clipped above the
+  // viewport or taller than the entire viewport (e.g. tall portrait masonry
+  // cards), otherwise only scroll when the bottom extends past the viewport.
+  final ScrollPositionAlignmentPolicy policy;
+  if (itemTop < 0 || renderObject.size.height >= viewportHeight) {
+    policy = ScrollPositionAlignmentPolicy.keepVisibleAtStart;
+  } else if (itemBottom > viewportHeight) {
+    policy = ScrollPositionAlignmentPolicy.keepVisibleAtEnd;
+  } else {
+    return;
+  }
+
+  unawaited(
+    Scrollable.ensureVisible(
+      context,
+      alignmentPolicy: policy,
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+    ),
+  );
+}
+
 /// High-visibility focus wrapper for media cards and interactive surfaces on
 /// Android TV.
 ///
@@ -65,22 +106,7 @@ class _TvFocusHighlightState extends State<TvFocusHighlight> {
       if (widget.ensureVisible) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_focused) return;
-          unawaited(
-            Scrollable.ensureVisible(
-              context,
-              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-            ),
-          );
-          unawaited(
-            Scrollable.ensureVisible(
-              context,
-              alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOutCubic,
-            ),
-          );
+          _ensureTvWidgetVisible(context);
         });
       }
     } else {
@@ -339,22 +365,7 @@ class _TvFocusOutlineState extends State<TvFocusOutline> {
     if (hasFocus && widget.ensureVisible) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_hasFocus) return;
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-          ),
-        );
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-          ),
-        );
+        _ensureTvWidgetVisible(context);
       });
     }
   }
@@ -557,22 +568,7 @@ class TvTextFieldGateState extends State<TvTextFieldGate> {
     if (primary) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_gateFocused) return;
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-          ),
-        );
-        unawaited(
-          Scrollable.ensureVisible(
-            context,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-            duration: const Duration(milliseconds: 140),
-            curve: Curves.easeOutCubic,
-          ),
-        );
+        _ensureTvWidgetVisible(context);
       });
     }
   }

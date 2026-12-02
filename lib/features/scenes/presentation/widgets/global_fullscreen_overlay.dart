@@ -41,6 +41,9 @@ class _GlobalFullscreenOverlayState
   bool _wasPlayingBeforeExit = false;
   VideoController? _currentListenedController;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  final FocusScopeNode _tvFullscreenFocusScopeNode = FocusScopeNode(
+    debugLabel: 'tv_fullscreen_overlay_scope',
+  );
 
   @override
   void initState() {
@@ -75,6 +78,7 @@ class _GlobalFullscreenOverlayState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _animationController.dispose();
+    _tvFullscreenFocusScopeNode.dispose();
     for (final sub in _subscriptions) {
       unawaited(sub.cancel());
     }
@@ -209,6 +213,15 @@ class _GlobalFullscreenOverlayState
         _isVisible = true;
         _isAnimating = !_pipOnlyPresentation;
       });
+      if (ref.read(androidTvModeProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _isVisible &&
+              _tvFullscreenFocusScopeNode.canRequestFocus) {
+            _tvFullscreenFocusScopeNode.requestFocus();
+          }
+        });
+      }
       if (_pipOnlyPresentation) {
         // Android owns the PiP animation; don't stack a fullscreen slide on it.
         _animationController.value = 1;
@@ -518,6 +531,9 @@ class _GlobalFullscreenOverlayState
       );
     }
 
+    final isAndroidTv = AndroidTvScope.of(context);
+    final overlayMaterial = Material(color: Colors.black, child: content);
+
     return IgnorePointer(
       ignoring: false,
       child: Visibility(
@@ -526,7 +542,13 @@ class _GlobalFullscreenOverlayState
         child: SlideTransition(
           key: const ValueKey('global_fullscreen_overlay_slide'),
           position: _offsetAnimation,
-          child: Material(color: Colors.black, child: content),
+          child: isAndroidTv
+              ? FocusScope(
+                  node: _tvFullscreenFocusScopeNode,
+                  autofocus: true,
+                  child: overlayMaterial,
+                )
+              : overlayMaterial,
         ),
       ),
     );

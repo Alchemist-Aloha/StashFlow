@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/utils/l10n_extensions.dart';
 import '../../../../../core/presentation/theme/app_theme.dart';
+import '../../../../../core/tv/android_tv_provider.dart';
+import '../../../../../core/tv/tv_focus_widgets.dart';
 
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -23,7 +25,7 @@ import '../../../../../core/utils/pip_mode.dart';
 /// Shared button treatment for controls over the video image.
 ButtonStyle playerOverlayButtonStyle(BuildContext context) {
   final dimensions = context.dimensions;
-  return IconButton.styleFrom(
+  final base = IconButton.styleFrom(
     backgroundColor: Colors.transparent,
     foregroundColor: Colors.white,
     disabledBackgroundColor: Colors.transparent,
@@ -33,6 +35,24 @@ ButtonStyle playerOverlayButtonStyle(BuildContext context) {
     iconSize: 24 * dimensions.fontSizeFactor,
     shape: const CircleBorder(),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  );
+  if (!AndroidTvScope.of(context)) {
+    return base;
+  }
+  final primary = Theme.of(context).colorScheme.primary;
+  return base.copyWith(
+    side: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return BorderSide(color: primary, width: 2.5);
+      }
+      return null;
+    }),
+    overlayColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) {
+        return primary.withValues(alpha: 0.30);
+      }
+      return null;
+    }),
   );
 }
 
@@ -47,6 +67,7 @@ class VideoTransportControls extends StatelessWidget {
     required this.onSkipPrevious,
     required this.onSkipNext,
     required this.onInteract,
+    this.playPauseFocusNode,
   });
 
   final bool isPlaying;
@@ -57,6 +78,7 @@ class VideoTransportControls extends StatelessWidget {
   final VoidCallback onSkipPrevious;
   final VoidCallback onSkipNext;
   final VoidCallback onInteract;
+  final FocusNode? playPauseFocusNode;
 
   ButtonStyle _buttonStyle(BuildContext context, {bool emphasized = false}) {
     final dimensions = context.dimensions;
@@ -68,7 +90,7 @@ class VideoTransportControls extends StatelessWidget {
                   : dimensions.spacingSmall)
         : dimensions.buttonHeight;
 
-    return IconButton.styleFrom(
+    final base = IconButton.styleFrom(
       backgroundColor: emphasized ? colorScheme.primary : Colors.transparent,
       foregroundColor: emphasized ? colorScheme.onPrimary : Colors.white,
       disabledBackgroundColor: Colors.transparent,
@@ -77,6 +99,28 @@ class VideoTransportControls extends StatelessWidget {
       minimumSize: Size.square(size),
       shape: const CircleBorder(),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    if (!AndroidTvScope.of(context)) {
+      return base;
+    }
+    return base.copyWith(
+      side: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return BorderSide(
+            color: emphasized ? Colors.white : colorScheme.primary,
+            width: emphasized ? 3.0 : 2.5,
+          );
+        }
+        return null;
+      }),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.focused)) {
+          return (emphasized ? Colors.white : colorScheme.primary).withValues(
+            alpha: 0.28,
+          );
+        }
+        return null;
+      }),
     );
   }
 
@@ -110,6 +154,7 @@ class VideoTransportControls extends StatelessWidget {
           ],
           IconButton(
             key: const Key('video_play_pause_button'),
+            focusNode: playPauseFocusNode,
             tooltip: isPlaying
                 ? context.l10n.common_pause
                 : context.l10n.common_play,
@@ -283,6 +328,58 @@ class VideoPlaybackControls extends ConsumerWidget {
           onInteract: onInteract,
         );
       case PlayerControlButton.speed:
+        final speedTrigger = Semantics(
+          button: true,
+          label: context.l10n.common_playback_speed,
+          child: Tooltip(
+            message: context.l10n.common_playback_speed,
+            child: Material(
+              color: Colors.transparent,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.hardEdge,
+              child: InkWell(
+                onTap: onSpeedTap,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minWidth: buttonMinSize,
+                    minHeight: buttonMinSize,
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Colors.transparent,
+                      borderRadius: BorderRadius.circular(999),
+                      border: isSpeedSliderVisible
+                          ? Border.all(color: colorScheme.primary, width: 1.5)
+                          : null,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Center(
+                        child: Text(
+                          _formatSpeed(playbackSpeed),
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: isSpeedSliderVisible
+                                ? colorScheme.primary
+                                : Colors.white,
+                            fontSize: context.fontSizes.small,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        if (AndroidTvScope.of(context)) {
+          return TvFocusOutline(
+            borderRadius: BorderRadius.circular(999),
+            ensureVisible: false,
+            child: speedTrigger,
+          );
+        }
         return PopupMenuButton<double>(
           tooltip: context.l10n.common_playback_speed,
           initialValue: playbackSpeed,
@@ -318,51 +415,7 @@ class VideoPlaybackControls extends ConsumerWidget {
                 )
                 .toList();
           },
-          child: Semantics(
-            button: true,
-            label: context.l10n.common_playback_speed,
-            child: Tooltip(
-              message: context.l10n.common_playback_speed,
-              child: Material(
-                color: Colors.transparent,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.hardEdge,
-                child: InkWell(
-                  onTap: onSpeedTap,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: buttonMinSize,
-                      minHeight: buttonMinSize,
-                    ),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(999),
-                        border: isSpeedSliderVisible
-                            ? Border.all(color: colorScheme.primary, width: 1.5)
-                            : null,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Center(
-                          child: Text(
-                            _formatSpeed(playbackSpeed),
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: isSpeedSliderVisible
-                                  ? colorScheme.primary
-                                  : Colors.white,
-                              fontSize: context.fontSizes.small,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          child: speedTrigger,
         );
       case PlayerControlButton.volume:
         return desktopVolumeControl;

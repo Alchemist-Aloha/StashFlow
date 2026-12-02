@@ -289,19 +289,23 @@ When Android TV mode is active:
   one card; long-pressing Confirm opens the card's details sheet.
 - All screens are navigable using only the 6 core TV remote buttons (D-pad
   Up/Down/Left/Right, Confirm, Back) plus long-press actions:
-  - Library lists: Long-Press Confirm opens card details; Long-Press Left jumps
-    focus to the navigation rail; Long-Press Back opens the contextual TV Quick
-    Menu; root Back moves focus to the rail before double-Back exit.
+  - Library lists and entity details: top app bars dock above the scrollable
+    viewport (rather than overlaying content) so D-pad focus scrolling never
+    obscures top items; Long-Press Confirm opens card details; Long-Press Left
+    jumps focus to the navigation rail; Long-Press Back opens the contextual TV
+    Quick Menu; root Back moves focus to the rail before double-Back exit.
   - Scene details: inline video focuses first (Confirm enters fullscreen;
     Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
     Quick Actions; all scene actions appear inline without touch drag handles.
-  - Fullscreen video: when controls are hidden, Confirm toggles play/pause,
-    Long-Press Confirm holds 2.0× fast-forward, Left/Right seek ±10s,
+  - Fullscreen video: when controls are hidden, Confirm reveals the controls
+    HUD, Long-Press Confirm holds 2.0× fast-forward, Left/Right seek ±10s,
     Long-Press Left/Right scrub with accelerating VTT preview, Up/Down show the
     controls HUD, Long-Press Up opens Playlist, Long-Press Down opens Player
     Quick Settings, and Long-Press Back exits straight to the scene grid. When
-    controls are visible, Back dismisses the HUD before a second Back exits
-    fullscreen.
+    controls are visible, D-pad selects controls across the top bar, progress
+    bar, and bottom transport/utility bar; Left/Right seek when the progress bar
+    is selected, Confirm clicks the selected button, and Back dismisses the HUD
+    before a second Back exits fullscreen.
   - Fullscreen images: Left/Right page images, Long-Press Left/Right jump 5
     images, Up/Down/Confirm show overlays, Long-Press Confirm or Long-Press
     Back open the Image Quick Menu, and Long-Press Down toggles slideshow.

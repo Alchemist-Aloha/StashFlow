@@ -22,6 +22,7 @@ import '../../../../core/presentation/widgets/frosted_app_bar.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../setup/presentation/providers/navigation_customization_provider.dart';
 
 import '../providers/tag_list_provider.dart';
@@ -69,14 +70,17 @@ class TagDetailsPage extends ConsumerWidget {
     );
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
 
-    // Content scrolls under the frosted bar from a fixed top inset.
+    final isAndroidTv = AndroidTvScope.of(context);
+    // Content scrolls under the frosted bar from a fixed top inset on non-TV;
+    // on Android TV the bar docks above the viewport so D-pad focus scrolling
+    // never hides focused controls behind it.
     final appBar = FrostedAppBar(
       bar: AppBar(backgroundColor: Colors.transparent),
     );
-    final topInset = appBar.topInset(context);
+    final topInset = isAndroidTv ? 0.0 : appBar.topInset(context);
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: !isAndroidTv,
       appBar: appBar,
       floatingActionButton: randomNavigationEnabled
           ? FloatingActionButton.small(

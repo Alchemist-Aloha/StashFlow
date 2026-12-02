@@ -106,6 +106,7 @@ abstract final class AndroidTvPlatform {
   );
 
   static final List<bool Function()> _longBackHandlers = [];
+  static final List<bool Function()> _backInterceptors = [];
   static bool _initialized = false;
 
   /// Detects whether the current host is an Android TV / Google TV device.
@@ -167,9 +168,31 @@ abstract final class AndroidTvPlatform {
     return false;
   }
 
+  /// Registers a LIFO short-Back interceptor (e.g. fullscreen player HUD
+  /// hiding itself before the shell exits fullscreen).
+  static VoidCallback registerBackInterceptor(bool Function() handler) {
+    _backInterceptors.add(handler);
+    return () {
+      _backInterceptors.remove(handler);
+    };
+  }
+
+  /// Dispatches a TV short-Back press to registered interceptors (LIFO).
+  ///
+  /// Returns `true` if an interceptor consumed the back press.
+  static bool dispatchBackInterceptor() {
+    for (var i = _backInterceptors.length - 1; i >= 0; i--) {
+      if (_backInterceptors[i]()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @visibleForTesting
   static void resetForTest() {
     _longBackHandlers.clear();
+    _backInterceptors.clear();
     _initialized = false;
   }
 }

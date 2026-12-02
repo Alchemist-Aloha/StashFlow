@@ -793,6 +793,8 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                         ],
                       ),
                     ),
+                  if (isAndroidTv && widget.stickyHeader != null)
+                    widget.stickyHeader!,
                   Expanded(
                     child: Stack(
                       children: [
