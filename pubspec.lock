@@ -326,10 +326,10 @@ packages:
     dependency: "direct main"
     description:
       name: dart_cast
-      sha256: "576aed48e050d8ca259fe7b41e0467638a30b1b9670d0a8de0db8e5c274c172d"
+      sha256: ba38e2f80738e6784849779db12efe39bcca0fa88082e697f64a1d49bdbbe01a
       url: "https://pub.dev"
     source: hosted
-    version: "0.7.4"
+    version: "0.8.1"
   dart_style:
     dependency: transitive
     description:
@@ -636,10 +636,10 @@ packages:
     dependency: "direct main"
     description:
       name: gal
-      sha256: f71e79840fe023a21f2f949771375444b6efcd34b9e625d5f4f5504971380a77
+      sha256: "5bd6542d6a387b76b50a803ad87573f3f505baea7c7153054f6d8fac7fc46d98"
       url: "https://pub.dev"
     source: hosted
-    version: "2.3.3"
+    version: "3.0.1"
   get_it:
     dependency: transitive
     description:

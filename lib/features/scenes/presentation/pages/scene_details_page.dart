@@ -687,11 +687,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         return;
       }
 
-      bool hasAccess = await Gal.hasAccess(toAlbum: true);
-      if (!hasAccess) {
-        hasAccess = await Gal.requestAccess(toAlbum: true);
+      bool hasPermission = await Gal.hasPermission(toAlbum: true);
+      if (!hasPermission) {
+        hasPermission = await Gal.requestPermission(toAlbum: true);
       }
-      if (!hasAccess) {
+      if (!hasPermission) {
         throw Exception('Gallery access denied');
       }
 

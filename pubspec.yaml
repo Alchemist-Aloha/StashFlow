@@ -59,8 +59,8 @@ dependencies:
   cookie_jar: ^4.0.9
   vector_math: ^2.2.0
   screen_brightness: ^2.1.11
-  dart_cast: ^0.7.3
-  gal: ^2.3.2
+  dart_cast: ^0.8.1
+  gal: ^3.0.1
   file_selector: ^1.1.0
   share_plus: ^13.0.0
   json_annotation: ^4.12.0

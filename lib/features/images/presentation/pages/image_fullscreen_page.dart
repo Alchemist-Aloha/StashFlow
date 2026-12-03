@@ -597,15 +597,15 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
         return;
       }
 
-      // Check for access (Android, iOS, Windows, macOS)
-      bool hasAccess = await Gal.hasAccess(toAlbum: true);
-      debugPrint('Gal.hasAccess(toAlbum: true): $hasAccess');
-      if (!hasAccess) {
-        hasAccess = await Gal.requestAccess(toAlbum: true);
-        debugPrint('Gal.requestAccess(toAlbum: true) result: $hasAccess');
+      // Check photo-library permission on platforms supported by Gal.
+      bool hasPermission = await Gal.hasPermission(toAlbum: true);
+      debugPrint('Gal.hasPermission(toAlbum: true): $hasPermission');
+      if (!hasPermission) {
+        hasPermission = await Gal.requestPermission(toAlbum: true);
+        debugPrint('Gal.requestPermission(toAlbum: true): $hasPermission');
       }
 
-      if (!hasAccess) {
+      if (!hasPermission) {
         throw Exception('Gallery access denied');
       }
 
