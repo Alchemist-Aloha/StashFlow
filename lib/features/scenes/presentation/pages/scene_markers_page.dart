@@ -208,6 +208,8 @@ class _SceneMarkersPageState extends ConsumerState<SceneMarkersPage> {
         _sortField != _MarkerSortField.createdAt || !_sortDescending;
 
     return ListPageScaffold<SceneMarkerSummary>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       leading: widget.leading,
       gridColumnSetting: GridColumnSetting.sceneMarker,
       scrollController: ref.watch(

@@ -14,6 +14,7 @@ import 'package:stash_app_flutter/features/scenes/presentation/providers/player_
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
+import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
 
 import '../../widgets/settings_page_shell.dart';
 
@@ -416,24 +417,27 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
                                 label: context
                                     .l10n
                                     .settings_interface_miniplayer_bottom_offset,
-                                child: Slider(
-                                  key: const Key(
-                                    'mini-player-bottom-offset-slider',
+                                child: TvDirectionalSlider(
+                                  child: Slider(
+                                    key: const Key(
+                                      'mini-player-bottom-offset-slider',
+                                    ),
+                                    value: bottomOffset,
+                                    min: 0,
+                                    max: MiniPlayerBottomOffset.maxValue,
+                                    divisions: 50,
+                                    label: context.l10n.common_px(
+                                      bottomOffset.round(),
+                                    ),
+                                    semanticFormatterCallback: (value) =>
+                                        context.l10n.common_px(value.round()),
+                                    onChanged: (value) => ref
+                                        .read(
+                                          miniPlayerBottomOffsetProvider
+                                              .notifier,
+                                        )
+                                        .set(value),
                                   ),
-                                  value: bottomOffset,
-                                  min: 0,
-                                  max: MiniPlayerBottomOffset.maxValue,
-                                  divisions: 50,
-                                  label: context.l10n.common_px(
-                                    bottomOffset.round(),
-                                  ),
-                                  semanticFormatterCallback: (value) =>
-                                      context.l10n.common_px(value.round()),
-                                  onChanged: (value) => ref
-                                      .read(
-                                        miniPlayerBottomOffsetProvider.notifier,
-                                      )
-                                      .set(value),
                                 ),
                               ),
                             ],
@@ -815,14 +819,16 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
             ),
           ],
         ),
-        Slider(
-          key: sliderKey,
-          value: displayValue,
-          min: 1.0,
-          max: 10.0,
-          divisions: 9,
-          label: value == null ? l10n.common_default : value.toString(),
-          onChanged: (val) => onChanged(val.toInt()),
+        TvDirectionalSlider(
+          child: Slider(
+            key: sliderKey,
+            value: displayValue,
+            min: 1.0,
+            max: 10.0,
+            divisions: 9,
+            label: value == null ? l10n.common_default : value.toString(),
+            onChanged: (val) => onChanged(val.toInt()),
+          ),
         ),
       ],
     );
@@ -852,15 +858,17 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
             ),
           ],
         ),
-        Slider(
-          value: value ?? 14.0,
-          min: 10.0,
-          max: 24.0,
-          divisions: 7,
-          label: value == null
-              ? context.l10n.common_default
-              : context.l10n.common_pt(value.toInt()),
-          onChanged: (val) => onChanged(val),
+        TvDirectionalSlider(
+          child: Slider(
+            value: value ?? 14.0,
+            min: 10.0,
+            max: 24.0,
+            divisions: 7,
+            label: value == null
+                ? context.l10n.common_default
+                : context.l10n.common_pt(value.toInt()),
+            onChanged: (val) => onChanged(val),
+          ),
         ),
       ],
     );
@@ -890,13 +898,15 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
             ),
           ],
         ),
-        Slider(
-          value: value,
-          min: 12.0,
-          max: 48.0,
-          divisions: 9,
-          label: context.l10n.common_px(value.toInt()),
-          onChanged: (val) => onChanged(val),
+        TvDirectionalSlider(
+          child: Slider(
+            value: value,
+            min: 12.0,
+            max: 48.0,
+            divisions: 9,
+            label: context.l10n.common_px(value.toInt()),
+            onChanged: (val) => onChanged(val),
+          ),
         ),
       ],
     );

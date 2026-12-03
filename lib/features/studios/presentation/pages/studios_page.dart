@@ -310,6 +310,8 @@ class _StudiosPageState extends ConsumerState<StudiosPage> {
         _sortOption != _StudioSortOption.name || _sortDescending;
 
     return ListPageScaffold<Studio>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       title: context.l10n.studios_title,
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,

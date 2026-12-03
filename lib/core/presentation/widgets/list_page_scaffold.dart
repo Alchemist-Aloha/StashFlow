@@ -111,10 +111,10 @@ class ListPageScaffold<T> extends ConsumerStatefulWidget {
   /// Optional storage key for search history. Defaults to a sanitized title if null.
   final String? searchHistoryKey;
 
-  /// Optional callback for the sort action in the AppBar.
+  /// Opens the sort panel from the TV Quick Menu.
   final VoidCallback? onSortPressed;
 
-  /// Optional callback for the filter action in the AppBar.
+  /// Opens the filter panel from the TV Quick Menu.
   final VoidCallback? onFilterPressed;
 
   /// The [AsyncValue] provider supplying the list of items [T].
@@ -550,18 +550,6 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
               icon: tvPromotedFab.child ?? const Icon(Icons.casino_outlined),
               onPressed: tvPromotedFab.onPressed,
               tooltip: tvPromotedFab.tooltip ?? context.l10n.random_scene,
-            ),
-          if (!widget.searchOnlyAppBar && widget.onSortPressed != null)
-            IconButton(
-              icon: const Icon(Icons.sort),
-              onPressed: widget.onSortPressed,
-              tooltip: context.l10n.common_sort,
-            ),
-          if (!widget.searchOnlyAppBar && widget.onFilterPressed != null)
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              onPressed: widget.onFilterPressed,
-              tooltip: context.l10n.common_filter,
             ),
           if (!widget.searchOnlyAppBar &&
               (isDesktop || isAndroidTv) &&

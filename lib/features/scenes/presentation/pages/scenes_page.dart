@@ -476,6 +476,8 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
     ];
 
     return ListPageScaffold<Scene>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       gridColumnSetting: GridColumnSetting.scene,
       title: context.l10n.appTitle,
       searchHint: context.l10n.scenes_search_hint,

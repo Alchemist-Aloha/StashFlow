@@ -259,8 +259,8 @@ class TvReadableBlock extends StatelessWidget {
   }
 }
 
-/// Keeps D-pad focus trapped inside a modal sheet or dialog on Android TV, and
-/// optionally binds Long-Press Confirm to quick-apply the sheet.
+/// Keeps D-pad focus inside an Android TV modal. If [onQuickApply] is set,
+/// short Confirm activates the focused control and holding Confirm applies.
 ///
 /// Outside Android TV, returns [child] directly.
 class TvModalFocusTrap extends StatefulWidget {
@@ -275,6 +275,51 @@ class TvModalFocusTrap extends StatefulWidget {
 
 class _TvModalFocusTrapState extends State<TvModalFocusTrap> {
   final TvKeyPressTracker _tracker = TvKeyPressTracker();
+  FocusNode? _confirmTarget;
+  late final _confirmBindings = {
+    TvRemoteButton.confirm: TvButtonBinding(
+      onShortPress: () {
+        final target = _confirmTarget;
+        final targetContext = target?.context;
+        if (target?.hasPrimaryFocus == true && targetContext != null) {
+          Actions.maybeInvoke(targetContext, const ActivateIntent());
+        }
+      },
+      // Apply on release so key repeats cannot reach the uncovered route.
+      onLongPressEnd: () {
+        if (_confirmTarget?.hasPrimaryFocus == true) {
+          widget.onQuickApply?.call();
+        }
+      },
+    ),
+  };
+
+  void _cancelConfirm() {
+    _tracker.cancelAll();
+    _confirmTarget = null;
+  }
+
+  KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
+    if (widget.onQuickApply == null ||
+        classifyTvRemoteKey(event.logicalKey) != TvRemoteButton.confirm) {
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyDownEvent) {
+      _cancelConfirm();
+      if (isTvEditingText()) return KeyEventResult.ignored;
+      _confirmTarget = FocusManager.instance.primaryFocus;
+    }
+    if (_confirmTarget == null) return KeyEventResult.ignored;
+    // The scope sees Confirm before the app's ActivateIntent shortcut. Replay
+    // that action on release only if the original control still holds focus.
+    final result = _tracker.handleKeyEvent(
+      event,
+      _confirmBindings,
+      ignoreWhileEditingText: false,
+    );
+    if (event is KeyUpEvent) _confirmTarget = null;
+    return result;
+  }
 
   @override
   void dispose() {
@@ -290,24 +335,10 @@ class _TvModalFocusTrapState extends State<TvModalFocusTrap> {
 
     return FocusScope(
       autofocus: true,
-      onKeyEvent: (node, event) {
-        if (widget.onQuickApply == null) return KeyEventResult.ignored;
-        // Only intercept long-press Confirm when not editing text and when a
-        // focused descendant didn't already consume it.
-        if (event is KeyDownEvent ||
-            event is KeyRepeatEvent ||
-            event is KeyUpEvent) {
-          final button = classifyTvRemoteKey(event.logicalKey);
-          if (button == TvRemoteButton.confirm) {
-            return _tracker.handleKeyEvent(event, {
-              TvRemoteButton.confirm: TvButtonBinding(
-                onLongPress: widget.onQuickApply,
-              ),
-            });
-          }
-        }
-        return KeyEventResult.ignored;
+      onFocusChange: (hasFocus) {
+        if (!hasFocus) _cancelConfirm();
       },
+      onKeyEvent: _handleKeyEvent,
       child: widget.child,
     );
   }

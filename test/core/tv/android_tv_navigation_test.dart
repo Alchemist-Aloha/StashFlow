@@ -366,6 +366,8 @@ void main() {
         SharedPreferences.setMockInitialValues({});
         final prefs = await SharedPreferences.getInstance();
         var randomPressed = 0;
+        var sortPressed = 0;
+        var filterPressed = 0;
 
         await tester.pumpWidget(
           _wrapTestApp(
@@ -377,6 +379,8 @@ void main() {
               onSearchChanged: (_) {},
               provider: const AsyncData(['A', 'B', 'C']),
               onRefresh: () async {},
+              onSortPressed: () => sortPressed++,
+              onFilterPressed: () => filterPressed++,
               actions: [
                 IconButton(
                   key: const Key('test_sort_action'),
@@ -410,6 +414,26 @@ void main() {
         expect(AndroidTvPlatform.dispatchLongBack(), isTrue);
         await tester.pumpAndSettle();
         expect(find.text('Quick Menu'), findsOneWidget);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(sortPressed, 1);
+        expect(filterPressed, 0);
+
+        expect(AndroidTvPlatform.dispatchLongBack(), isTrue);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(sortPressed, 1);
+        expect(filterPressed, 1);
+
+        expect(AndroidTvPlatform.dispatchLongBack(), isTrue);
+        await tester.pumpAndSettle();
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
 
@@ -578,12 +602,17 @@ void main() {
   });
 
   group('TvModalFocusTrap', () {
-    testWidgets('Long-Press Confirm triggers Quick-Apply on TV', (
+    testWidgets('Confirm activates controls, but holding it only applies', (
       tester,
     ) async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       var applied = 0;
+      var selected = false;
+      var organized = false;
+      var descending = true;
+      final switchFocus = FocusNode();
+      addTearDown(switchFocus.dispose);
 
       await tester.pumpWidget(
         _wrapTestApp(
@@ -593,9 +622,32 @@ void main() {
             body: TvModalFocusTrap(
               onQuickApply: () => applied++,
               child: Center(
-                child: Focus(
-                  autofocus: true,
-                  child: const Text('Filter Option'),
+                child: StatefulBuilder(
+                  builder: (context, setState) => Column(
+                    children: [
+                      ChoiceChip(
+                        autofocus: true,
+                        label: const Text('Sort by name'),
+                        selected: selected,
+                        onSelected: (value) => setState(() => selected = value),
+                      ),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(value: true, label: Text('Descending')),
+                          ButtonSegment(value: false, label: Text('Ascending')),
+                        ],
+                        selected: {descending},
+                        onSelectionChanged: (value) =>
+                            setState(() => descending = value.single),
+                      ),
+                      SwitchListTile(
+                        focusNode: switchFocus,
+                        title: const Text('Organized only'),
+                        value: organized,
+                        onChanged: (value) => setState(() => organized = value),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -604,11 +656,33 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(selected, isTrue);
+      expect(applied, 0);
+
+      Focus.of(tester.element(find.text('Ascending'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(descending, isFalse);
+
+      switchFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.gameButtonA);
+      await tester.pumpAndSettle();
+      expect(organized, isTrue);
+      expect(applied, 0);
+
       await tester.sendKeyDownEvent(LogicalKeyboardKey.select);
       await tester.pump(const Duration(milliseconds: 500));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.select);
+      expect(applied, 0);
+      expect(organized, isTrue);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.select);
       await tester.pump();
       expect(applied, 1);
+      expect(organized, isTrue);
     });
   });
 

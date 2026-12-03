@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/tv/tv_directional_slider.dart';
+
 class VideoProgressBar extends StatelessWidget {
   const VideoProgressBar({
     super.key,
@@ -53,13 +55,15 @@ class VideoProgressBar extends StatelessWidget {
                   ),
                   thumbColor: colorScheme.primary,
                 ),
-                child: Slider(
-                  min: 0,
-                  max: durationMs.toDouble(),
-                  value: positionMs.clamp(0, durationMs.toDouble()),
-                  onChangeStart: onChangeStart,
-                  onChanged: onChanged,
-                  onChangeEnd: onChangeEnd,
+                child: TvDirectionalSlider(
+                  child: Slider(
+                    min: 0,
+                    max: durationMs.toDouble(),
+                    value: positionMs.clamp(0, durationMs.toDouble()),
+                    onChangeStart: onChangeStart,
+                    onChanged: onChanged,
+                    onChangeEnd: onChangeEnd,
+                  ),
                 ),
               );
             },

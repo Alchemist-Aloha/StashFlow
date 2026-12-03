@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/tv_directional_slider.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
 /// Edits a temporary theme seed; the caller persists only the returned color.
@@ -176,7 +177,9 @@ class _ThemeColorPickerDialogState extends State<ThemeColorPickerDialog> {
                     overlayRadius: dims.spacingMedium,
                   ),
                 ),
-                child: Slider(value: value, onChanged: onChanged),
+                child: TvDirectionalSlider(
+                  child: Slider(value: value, onChanged: onChanged),
+                ),
               ),
             ),
           ],

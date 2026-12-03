@@ -12,6 +12,7 @@ import 'package:stash_app_flutter/core/presentation/theme/font_family_provider.d
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
+import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
 
 import '../../widgets/app_language_picker.dart';
 import '../../widgets/settings_page_shell.dart';
@@ -296,15 +297,17 @@ class _AppearanceSettingsPageState
             ),
           ],
         ),
-        Slider(
-          value: value,
-          min: 0.8,
-          max: 1.5,
-          divisions: 14,
-          label: context.l10n.common_percent((value * 100).toInt()),
-          onChanged: (val) {
-            unawaited(ref.read(appGlobalScaleProvider.notifier).set(val));
-          },
+        TvDirectionalSlider(
+          child: Slider(
+            value: value,
+            min: 0.8,
+            max: 1.5,
+            divisions: 14,
+            label: context.l10n.common_percent((value * 100).toInt()),
+            onChanged: (val) {
+              unawaited(ref.read(appGlobalScaleProvider.notifier).set(val));
+            },
+          ),
         ),
       ],
     );

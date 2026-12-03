@@ -278,6 +278,8 @@ class _TagsPageState extends ConsumerState<TagsPage> {
         _sortOption != _TagSortOption.name || _sortDescending;
 
     return ListPageScaffold<Tag>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       title: context.l10n.nav_tags,
       searchHint: context.l10n.tags_search_hint,
       onSearchChanged: _onSearchChanged,

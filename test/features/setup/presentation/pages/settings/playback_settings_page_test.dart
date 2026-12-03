@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
@@ -696,4 +698,78 @@ void main() {
     );
     expect(container.read(playerStateProvider).controlsAutoHideSeconds, 4);
   });
+
+  for (final scale in [0.5, 2.0]) {
+    testWidgets(
+      'TV slider exits vertically and adjusts horizontally at $scale',
+      (tester) async {
+        await pumpTestWidget(
+          tester,
+          prefs: prefs,
+          child: AndroidTvScope(
+            isAndroidTv: true,
+            child: Theme(
+              data: AppTheme.buildTheme(
+                Brightness.dark,
+                Colors.teal,
+                fontSizeFactor: scale,
+                isAndroidTv: true,
+              ),
+              child: const PlaybackSettingsPage(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final slider = find.byType(Slider).first;
+        final sliderControl = tester.widget<FocusableActionDetector>(
+          find.descendant(
+            of: slider,
+            matching: find.byType(FocusableActionDetector),
+          ),
+        );
+        sliderControl.focusNode!.requestFocus();
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+
+        Future<void> press(LogicalKeyboardKey key) async {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+        }
+
+        void expectFocusWithin(Finder control) {
+          expect(
+            find.ancestor(
+              of: find.byElementPredicate(
+                (e) => e == FocusManager.instance.primaryFocus?.context,
+              ),
+              matching: control,
+            ),
+            findsOneWidget,
+          );
+        }
+
+        const delayKey = PlayerSettingsStore.controlsAutoHideSecondsKey;
+        await press(LogicalKeyboardKey.arrowRight);
+        expect(find.text('3s'), findsOneWidget);
+        expect(prefs.getInt(delayKey), 3);
+
+        await press(LogicalKeyboardKey.arrowDown);
+        expectFocusWithin(find.byKey(const Key('player_controls_layout_tile')));
+        expect(prefs.getInt(delayKey), 3);
+
+        await press(LogicalKeyboardKey.arrowUp);
+        expectFocusWithin(slider);
+        await press(LogicalKeyboardKey.arrowLeft);
+        expect(find.text('2s'), findsOneWidget);
+        expect(prefs.getInt(delayKey), 2);
+
+        await press(LogicalKeyboardKey.arrowUp);
+        expectFocusWithin(
+          find.widgetWithText(ListTile, 'Default Stream Source'),
+        );
+        expect(prefs.getInt(delayKey), 2);
+      },
+    );
+  }
 }

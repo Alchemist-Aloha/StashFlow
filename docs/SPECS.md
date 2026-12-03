@@ -293,8 +293,10 @@ When Android TV mode is active:
     viewport (rather than overlaying content) so D-pad focus scrolling never
     obscures top items; Long-Press Confirm opens card details; Long-Press Left
     jumps focus to the navigation rail; holding and releasing Back opens the
-    contextual TV Quick Menu without dismissing it; root Back moves focus to
-    the rail before double-Back exit.
+    contextual TV Quick Menu, including Sort and Filter where available. Root
+    Back moves focus to the rail before double-Back exit.
+  - Settings sliders: Left/Right adjusts the value; Up/Down moves focus to
+    neighboring controls without changing the value.
   - Scene details: inline video focuses first (Confirm enters fullscreen;
     Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
     Quick Actions; all scene actions appear inline without touch drag handles.
@@ -317,10 +319,16 @@ When Android TV mode is active:
     selected; after the HUD auto-hides, revealing it again returns focus to the
     control that was selected (Play after a Back dismissal).
   - Fullscreen images: Left/Right page images, Long-Press Left/Right jump 5
-    images, Up/Down/Confirm show overlays, Long-Press Confirm or Long-Press
-    Back open the Image Quick Menu, and Long-Press Down toggles slideshow.
-  - Sort and filter sheets trap focus inside the modal and support Long-Press
-    Confirm as Quick-Apply.
+    images, Up focuses the header controls, and Down or Confirm focuses the
+    footer controls. While controls are visible, D-pad moves between them,
+    Confirm activates the focused control, and Back hides the controls before a
+    second Back closes the viewer. With controls hidden, Long-Press Up opens
+    image details and Long-Press Down toggles slideshow. Long-Press Back, or
+    Long-Press Confirm with controls hidden, opens the Image Quick Menu.
+    Slideshow and clip sliders use Left/Right to adjust and Up/Down to move
+    focus.
+  - Sort and filter sheets trap focus inside the modal. Confirm activates the
+    focused control; Long-Press Confirm applies without activating it.
 
 Canonical implementation:
 
