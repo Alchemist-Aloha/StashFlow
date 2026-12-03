@@ -17,7 +17,11 @@ class AppSecureStorage implements AppSecureStorageStore {
   AppSecureStorage({
     FlutterSecureStorage? secureStorage,
     this._sharedPreferences,
-  }) : _secureStorage = secureStorage ?? const FlutterSecureStorage();
+  }) : _secureStorage =
+           secureStorage ??
+           const FlutterSecureStorage(
+             mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+           );
 
   static const String _fallbackPrefix = 'secure_fallback_';
 
@@ -28,7 +32,10 @@ class AppSecureStorage implements AppSecureStorageStore {
   @override
   Future<String?> read({required String key}) async {
     try {
-      return await _secureStorage.read(key: key);
+      final value = await _secureStorage.read(key: key);
+      if (value != null) {
+        return value;
+      }
     } on PlatformException catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'read',
@@ -37,9 +44,9 @@ class AppSecureStorage implements AppSecureStorageStore {
         source: 'secure_storage_provider',
       );
       if (!_shouldFallback(e)) rethrow;
-      final prefs = await _resolvePrefs();
-      return prefs?.getString('$_fallbackPrefix$key');
     }
+    final prefs = await _resolvePrefs();
+    return prefs?.getString('$_fallbackPrefix$key');
   }
 
   @override
@@ -49,6 +56,8 @@ class AppSecureStorage implements AppSecureStorageStore {
     }
     try {
       await _secureStorage.write(key: key, value: value);
+      final prefs = await _resolvePrefs();
+      await prefs?.remove('$_fallbackPrefix$key');
       return;
     } on PlatformException catch (e, stackTrace) {
       AppLogStore.instance.addError(
@@ -81,9 +90,16 @@ class AppSecureStorage implements AppSecureStorageStore {
   }
 
   bool _shouldFallback(PlatformException e) {
-    if (e.code == '-34018') return true;
+    if (e.code == '-34018' || e.details == -34018 || e.details == '-34018') {
+      return true;
+    }
+    final code = e.code.toLowerCase();
+    if (code.contains('unexpected security result code')) {
+      return true;
+    }
     final message = (e.message ?? '').toLowerCase();
-    return message.contains('required entitlement') ||
+    return message.contains('-34018') ||
+        message.contains('required entitlement') ||
         message.contains('unexpected security result code');
   }
 
