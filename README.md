@@ -2,7 +2,7 @@
 
 # StashFlow
 
-A modern, multi-platform client for your [**Stash server**](https://github.com/stashapp/stash). Built for fast browsing, playback, and library management across **Android**, **Desktop** (Windows, macOS, Linux), **iOS**, and the [**Web**](https://alchemist-aloha.github.io/StashFlow/).
+A modern, multi-platform client for your [**Stash server**](https://github.com/stashapp/stash). Built for fast browsing, playback, and library management across **Android** (plus experimental **Android TV**), **Desktop** (Windows, macOS, Linux), **iOS**, and the [**Web**](https://alchemist-aloha.github.io/StashFlow/).
 
 The app is primarily tested on Android, Linux and Windows. The MacOS and iOS builds are offered as is. The hosted web page is a demo with API-key login only; for a fully functional web version, run the Stash Docker image with StashFlow built in (see [Web](#-web)). For the full feature set, use a native build.
 
@@ -45,6 +45,7 @@ The app is primarily tested on Android, Linux and Windows. The MacOS and iOS bui
 ## ✨ Key Features
 
 - 📱 **Cross-platform** support for Android, desktop, and web.
+- 📺 **Android TV (experimental)** with D-pad navigation, a TV navigation rail, and remote-friendly fullscreen video and image controls.
 - 🧭 **Flexible navigation** with customizable primary tabs and responsive layouts.
 - 🎬 **Playback tools** including queue continuity, autoplay next, PiP, background audio, cast support, and subtitle controls.
 - 💬 **On-device transcription and translation** to generate subtitles even when a scene has none. Choose **Transcribe** in the subtitle menu, then download compatible models in the dialog or **Settings → Playback**. Speech and text stay on-device; generation requires native playback and is unavailable on web or while casting. Speed and accuracy depend on your hardware and models.
@@ -58,7 +59,7 @@ The app is primarily tested on Android, Linux and Windows. The MacOS and iOS bui
 
 ### 📱 Android
 
-Grab the latest APK from the [Releases](https://github.com/Alchemist-Aloha/StashFlow/releases) page, or add StashFlow to [Obtainium](https://github.com/ImranR98/Obtainium) to receive updates automatically:
+Grab the latest APK from the [Releases](https://github.com/Alchemist-Aloha/StashFlow/releases) page, or add StashFlow to [Obtainium](https://github.com/ImranR98/Obtainium) to receive updates automatically. The same APK installs on Android TV, where support is experimental:
 
    [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Alchemist-Aloha/StashFlow)
 
