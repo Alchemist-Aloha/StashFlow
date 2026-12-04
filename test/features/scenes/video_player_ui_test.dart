@@ -1511,8 +1511,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(); // The panel re-measures the video after layout.
 
-    // The video shrinks so the panel's handle strip stays below it.
-    final video = tester.getRect(find.byType(AspectRatio).first);
+    // The video shrinks so the panel's handle strip stays below it, while the
+    // player box keeps the column width so controls are not squeezed.
+    final video = tester.getRect(find.byType(SceneVideoPlayer));
+    expect(video.width, greaterThan(video.height));
     final panel = tester.getRect(find.byKey(const Key('scene_details_panel')));
     expect(video.height, lessThan(900));
     expect(panel.top, closeTo(video.bottom, 0.5));

@@ -319,7 +319,12 @@ void main() {
 
       final back = find.byKey(const Key('inline_video_back_button'));
       expect(back, findsOneWidget);
-      final playerTopLeft = tester.getTopLeft(find.byType(SceneVideoPlayer));
+      final playerTopLeft = tester.getTopLeft(
+        find.descendant(
+          of: find.byType(SceneVideoPlayer),
+          matching: find.byType(AspectRatio),
+        ),
+      );
       final backTopLeft = tester.getTopLeft(back);
       expect(backTopLeft.dx - playerTopLeft.dx, 8);
       expect(backTopLeft.dy - playerTopLeft.dy, 8);

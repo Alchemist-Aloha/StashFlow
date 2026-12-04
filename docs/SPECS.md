@@ -865,7 +865,9 @@ Responsibilities:
 - `video_player_provider.dart` owns session lifecycle and global player state.
 - `SceneVideoPlayer` decides when an inline scene may acquire playback.
   Inline containers are no wider than 16:9, including placeholders and loading
-  states; narrower video ratios retain their existing sizing. Video and scene
+  states; narrower video ratios retain their existing sizing. When the layout
+  caps the inline height, the container keeps the full available width so
+  controls are not squeezed, and the video is letterboxed inside it. Video and scene
   screenshots use contain fit against black, so wider content fits the player
   width without cropping and has black bars above and below. Fullscreen, feed,
   and PiP sizing are unchanged.

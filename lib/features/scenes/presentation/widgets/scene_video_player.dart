@@ -399,15 +399,25 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     if (router != null && router.canPop()) router.pop();
   }
 
-  /// Caps placeholders at [SceneVideoPlayer.maxHeight], like the live surface.
-  Widget _constrainHeight(Widget child) {
-    final maxHeight = widget.maxHeight;
-    if (maxHeight == null) return child;
-    return Center(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: maxHeight),
-        child: child,
-      ),
+  /// Sizes inline content to [aspectRatio], capped at
+  /// [SceneVideoPlayer.maxHeight]. A capped box keeps the full available width
+  /// so controls are not squeezed; [PlayerSurface] letterboxes the video.
+  Widget _inlineBox(double aspectRatio, Widget child) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxHeight = widget.maxHeight;
+        if (maxHeight != null &&
+            constraints.maxWidth / aspectRatio > maxHeight) {
+          return SizedBox(
+            width: constraints.maxWidth,
+            height: maxHeight,
+            child: child,
+          );
+        }
+        return Center(
+          child: AspectRatio(aspectRatio: aspectRatio, child: child),
+        );
+      },
     );
   }
 
@@ -431,70 +441,67 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
       final keybinds = ref.watch(keybindsProvider);
       final playPauseBind = keybinds.binds[KeybindAction.playPause];
 
-      return _constrainHeight(
+      return _inlineBox(
+        aspectRatio,
         GestureDetector(
           onVerticalDragUpdate: widget.onVerticalDrag == null
               ? null
               : (details) => widget.onVerticalDrag!(details.delta.dy),
-          child: AspectRatio(
-            aspectRatio: aspectRatio,
-            child: CallbackShortcuts(
-              bindings: {
-                if (playPauseBind != null)
-                  playPauseBind.toActivator(): () =>
-                      _startPlaybackIfNeeded(force: true),
-              },
-              child: Focus(
-                autofocus: false,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    const ColoredBox(color: Colors.black),
-                    StashImage(
-                      imageUrl: widget.scene.paths.screenshot,
-                      fit: BoxFit.contain,
-                    ),
-                    const ColoredBox(color: Color(0x99000000)),
-                    Center(
-                      child: _isStarting
-                          ? const CircularProgressIndicator()
-                          : IconButton.filledTonal(
-                              tooltip: context.l10n.common_play,
-                              style: IconButton.styleFrom(
-                                backgroundColor: colorScheme
-                                    .surfaceContainerHigh
-                                    .withValues(alpha: 0.92),
-                                foregroundColor: colorScheme.onSurface,
-                                padding: const EdgeInsets.all(16),
-                              ),
-                              icon: const Icon(
-                                Icons.play_arrow_rounded,
-                                size: 32,
-                              ),
-                              onPressed: () =>
-                                  _startPlaybackIfNeeded(force: true),
+          child: CallbackShortcuts(
+            bindings: {
+              if (playPauseBind != null)
+                playPauseBind.toActivator(): () =>
+                    _startPlaybackIfNeeded(force: true),
+            },
+            child: Focus(
+              autofocus: false,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  const ColoredBox(color: Colors.black),
+                  StashImage(
+                    imageUrl: widget.scene.paths.screenshot,
+                    fit: BoxFit.contain,
+                  ),
+                  const ColoredBox(color: Color(0x99000000)),
+                  Center(
+                    child: _isStarting
+                        ? const CircularProgressIndicator()
+                        : IconButton.filledTonal(
+                            tooltip: context.l10n.common_play,
+                            style: IconButton.styleFrom(
+                              backgroundColor: colorScheme.surfaceContainerHigh
+                                  .withValues(alpha: 0.92),
+                              foregroundColor: colorScheme.onSurface,
+                              padding: const EdgeInsets.all(16),
                             ),
-                    ),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: SafeArea(
-                        child: IconButton(
-                          key: const Key('inline_video_back_button'),
-                          tooltip: context.l10n.common_back,
-                          style: IconButton.styleFrom(
-                            foregroundColor: Colors.white,
-                            backgroundColor: Colors.transparent,
-                            padding: const EdgeInsets.all(4),
-                            minimumSize: const Size(26, 26),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 32,
+                            ),
+                            onPressed: () =>
+                                _startPlaybackIfNeeded(force: true),
                           ),
-                          icon: const Icon(Icons.arrow_back_rounded),
-                          onPressed: _goBack,
+                  ),
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: SafeArea(
+                      child: IconButton(
+                        key: const Key('inline_video_back_button'),
+                        tooltip: context.l10n.common_back,
+                        style: IconButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          backgroundColor: Colors.transparent,
+                          padding: const EdgeInsets.all(4),
+                          minimumSize: const Size(26, 26),
                         ),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        onPressed: _goBack,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -504,52 +511,33 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
 
     // Show loading indicator while the global controller initializes.
     if (controller == null) {
-      return _constrainHeight(
+      return _inlineBox(
+        aspectRatio,
         GestureDetector(
           onVerticalDragUpdate: widget.onVerticalDrag == null
               ? null
               : (details) => widget.onVerticalDrag!(details.delta.dy),
-          child: AspectRatio(
-            aspectRatio: aspectRatio,
-            child: const Center(child: CircularProgressIndicator()),
-          ),
+          child: const Center(child: CircularProgressIndicator()),
         ),
       );
     }
 
     // Main playback surface.
-    return LayoutBuilder(
-      builder: (context, layoutConstraints) {
-        final availableWidth = layoutConstraints.maxWidth;
-        final intendedHeight = availableWidth / aspectRatio;
-
-        Widget player = AspectRatio(
-          aspectRatio: aspectRatio,
-          child: Hero(
-            tag: 'scene_player_${widget.scene.id}',
-            child: PlayerSurface(
-              scene: widget.scene,
-              controller: controller,
-              onFullScreenToggle: _toggleFullScreen,
-              onRandomScene: _openRandomScene,
-              onInlineBack: _goBack,
-              onInlineVerticalDrag: widget.onVerticalDrag,
-              fit: BoxFit.contain,
-              squareFit: BoxFit.contain,
-            ),
-          ),
-        );
-
-        if (widget.maxHeight != null && intendedHeight > widget.maxHeight!) {
-          player = SizedBox(
-            height: widget.maxHeight!,
-            width: widget.maxHeight! * aspectRatio,
-            child: player,
-          );
-        }
-
-        return Center(child: player);
-      },
+    return _inlineBox(
+      aspectRatio,
+      Hero(
+        tag: 'scene_player_${widget.scene.id}',
+        child: PlayerSurface(
+          scene: widget.scene,
+          controller: controller,
+          onFullScreenToggle: _toggleFullScreen,
+          onRandomScene: _openRandomScene,
+          onInlineBack: _goBack,
+          onInlineVerticalDrag: widget.onVerticalDrag,
+          fit: BoxFit.contain,
+          squareFit: BoxFit.contain,
+        ),
+      ),
     );
   }
 }
