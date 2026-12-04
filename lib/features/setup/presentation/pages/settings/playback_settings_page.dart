@@ -9,6 +9,7 @@ import '../../../../../core/utils/l10n_extensions.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
@@ -741,22 +742,24 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
-        Slider(
-          min: PlayerSettingsStore.minControlsAutoHideSeconds.toDouble(),
-          max: PlayerSettingsStore.maxControlsAutoHideSeconds.toDouble(),
-          divisions:
-              PlayerSettingsStore.maxControlsAutoHideSeconds -
-              PlayerSettingsStore.minControlsAutoHideSeconds,
-          value: _controlsAutoHideSeconds.toDouble(),
-          label: context.l10n.duration_seconds_format(
-            _controlsAutoHideSeconds.toString(),
+        TvDirectionalSlider(
+          child: Slider(
+            min: PlayerSettingsStore.minControlsAutoHideSeconds.toDouble(),
+            max: PlayerSettingsStore.maxControlsAutoHideSeconds.toDouble(),
+            divisions:
+                PlayerSettingsStore.maxControlsAutoHideSeconds -
+                PlayerSettingsStore.minControlsAutoHideSeconds,
+            value: _controlsAutoHideSeconds.toDouble(),
+            label: context.l10n.duration_seconds_format(
+              _controlsAutoHideSeconds.toString(),
+            ),
+            onChanged: (value) {
+              setState(() => _controlsAutoHideSeconds = value.round());
+            },
+            onChangeEnd: (value) async {
+              await _saveToggleSettings();
+            },
           ),
-          onChanged: (value) {
-            setState(() => _controlsAutoHideSeconds = value.round());
-          },
-          onChangeEnd: (value) async {
-            await _saveToggleSettings();
-          },
         ),
       ],
     );
@@ -805,17 +808,19 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             ),
           ],
         ),
-        Slider(
-          min: 12,
-          max: 32,
-          divisions: 20,
-          value: _subtitleFontSize,
-          onChanged: (value) {
-            setState(() => _subtitleFontSize = value);
-          },
-          onChangeEnd: (value) async {
-            await _saveToggleSettings();
-          },
+        TvDirectionalSlider(
+          child: Slider(
+            min: 12,
+            max: 32,
+            divisions: 20,
+            value: _subtitleFontSize,
+            onChanged: (value) {
+              setState(() => _subtitleFontSize = value);
+            },
+            onChangeEnd: (value) async {
+              await _saveToggleSettings();
+            },
+          ),
         ),
       ],
     );
@@ -843,17 +848,19 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             ),
           ],
         ),
-        Slider(
-          min: 0.05,
-          max: 0.40,
-          divisions: 35,
-          value: _subtitlePositionBottomRatio,
-          onChanged: (value) {
-            setState(() => _subtitlePositionBottomRatio = value);
-          },
-          onChangeEnd: (value) async {
-            await _saveToggleSettings();
-          },
+        TvDirectionalSlider(
+          child: Slider(
+            min: 0.05,
+            max: 0.40,
+            divisions: 35,
+            value: _subtitlePositionBottomRatio,
+            onChanged: (value) {
+              setState(() => _subtitlePositionBottomRatio = value);
+            },
+            onChangeEnd: (value) async {
+              await _saveToggleSettings();
+            },
+          ),
         ),
       ],
     );

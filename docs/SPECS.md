@@ -265,7 +265,80 @@ The keybinding UI must support capture cancellation, invalid-key feedback,
 conflict explanation, unbinding, reset confirmation, and keyboard focus
 traversal.
 
+### Android TV navigation and layout
+
+Android TV mode is detected at startup from Android's `UI_MODE_TYPE_TELEVISION`
+or `FEATURE_LEANBACK` and exposed through `androidTvModeProvider` and
+`AndroidTvScope`. On mobile phones, tablets, desktop, and web, this provider
+remains `false` and existing behavior is completely unchanged.
+
+When Android TV mode is active:
+
+- The layout builds on the Android tablet shell (`NavigationRail` + two-column
+  `SceneDetailsPage`), adding `24dp` horizontal and `16dp` vertical overscan
+  margins outside fullscreen media and keeping landscape orientation rather
+  than forcing portrait.
+- The left `TvNavigationRail` stays compact while browsing content, expands
+  with full labels when focused, and hosts a Now Playing entry when a scene is
+  active instead of floating `MiniPlayer` over lists.
+- `ListPageScaffold` pins its top app bar (auto-hide disabled), promotes the
+  bottom action-pill controls, Random button, and Refresh into the top toolbar,
+  and hides the floating bottom pill and FAB.
+- Media cards render high-contrast focus borders with subtle scaling and hide
+  the internal `⋮` action from D-pad traversal so one directional press moves
+  one card; long-pressing Confirm opens the card's details sheet.
+- All screens are navigable using only the 6 core TV remote buttons (D-pad
+  Up/Down/Left/Right, Confirm, Back) plus long-press actions:
+  - Library lists and entity details: top app bars dock above the scrollable
+    viewport (rather than overlaying content) so D-pad focus scrolling never
+    obscures top items; Long-Press Confirm opens card details; Long-Press Left
+    jumps focus to the navigation rail; holding and releasing Back opens the
+    contextual TV Quick Menu, including Sort and Filter where available. Root
+    Back moves focus to the rail before double-Back exit.
+  - Settings sliders: Left/Right adjusts the value; Up/Down moves focus to
+    neighboring controls without changing the value.
+  - Scene details: inline video focuses first (Confirm enters fullscreen;
+    Long-Press Confirm toggles inline play/pause); Long-Press Back opens Scene
+    Quick Actions; all scene actions appear inline without touch drag handles.
+    Down from the inline video reaches the action row; Right reaches related
+    content when present; Left returns to the navigation rail. Performer rows
+    and details text are D-pad reachable; Confirm on the details expands them,
+    and Up/Down scroll through text taller than the viewport before focus moves
+    on. Lists nested in a scrolling detail column
+    must not introduce their own `Scrollable`, because directional focus only
+    moves between nodes of the same scrollable while it can scroll.
+  - Fullscreen video: when controls are hidden, Confirm reveals the controls
+    HUD, Long-Press Confirm holds 2.0× fast-forward, Left/Right seek ±10s,
+    Long-Press Left/Right scrub with accelerating VTT preview, Up/Down show the
+    controls HUD, Long-Press Up opens Playlist, Long-Press Down opens Player
+    Quick Settings, and Long-Press Back exits straight to the scene grid. When
+    controls are visible, D-pad selects controls across the top bar, progress
+    bar, and bottom transport/utility bar; Left/Right seek when the progress bar
+    is selected, Confirm clicks the selected button, and Back dismisses the HUD
+    before a second Back exits fullscreen. Seeking keeps the progress bar
+    selected; after the HUD auto-hides, revealing it again returns focus to the
+    control that was selected (Play after a Back dismissal).
+  - Fullscreen images: Left/Right page images, Long-Press Left/Right jump 5
+    images, Up focuses the header controls, and Down or Confirm focuses the
+    footer controls. While controls are visible, D-pad moves between them,
+    Confirm activates the focused control, and Back hides the controls before a
+    second Back closes the viewer. With controls hidden, Long-Press Up opens
+    image details and Long-Press Down toggles slideshow. Long-Press Back, or
+    Long-Press Confirm with controls hidden, opens the Image Quick Menu.
+    Slideshow and clip sliders use Left/Right to adjust and Up/Down to move
+    focus.
+  - Sort and filter sheets trap focus inside the modal. Confirm activates the
+    focused control; Long-Press Confirm applies without activating it.
+
 Canonical implementation:
+
+- `lib/core/tv/android_tv_provider.dart`
+- `lib/core/tv/tv_key_handler.dart`
+- `lib/core/tv/tv_focus_widgets.dart`
+- `lib/core/tv/tv_quick_menu.dart`
+- `lib/features/navigation/presentation/widgets/tv_navigation_rail.dart`
+
+Canonical desktop keybind implementation:
 
 - `lib/core/presentation/providers/desktop_capabilities_provider.dart`
 - `lib/core/presentation/providers/desktop_settings_provider.dart`
@@ -1257,7 +1330,11 @@ seek restoration, and view handoffs must not undo that pause, even after foregro
 resume. A temporary interruption may resume only the same previously playing
 session, with no intervening manual pause/stop or session change, and only when
 lifecycle/PiP policy permits. Permanent loss or a denied/failed request requires
-explicit Play. Focus is released on pause, stop, casting, or disabling the setting.
+explicit Play or starting a scene (tapped or queue auto-advance), which clears the
+interruption. Focus is held across a `playScene` handoff from one scene to the
+next, so locked-screen auto-advance never re-requests it; it is released on pause,
+stop, casting, or disabling the setting. Denied requests and interruption events
+are written to the app log.
 Disabling it permits simultaneous playback but does not restart a paused video.
 Casting and preloaded/auxiliary players do not acquire global session focus.
 Android can still enforce interruptions regardless of this opt-out; background
@@ -1533,7 +1610,10 @@ contain the target architecture; embedded universal libraries are allowed.
   must remain compatible with the checked-in build configuration and CI.
 - Manifest permissions must be justified by current features; do not restore
   removed broad storage or obsolete permissions. `REQUEST_INSTALL_PACKAGES`
-  backs one-click updates.
+  backs one-click updates. Optional `android.software.leanback` and
+  `android.hardware.touchscreen` (`required="false"`), a `LEANBACK_LAUNCHER`
+  intent filter, and `tv_banner` allow the same APK to launch on Android TV
+  without restricting phones or tablets.
 - One-click updates: when the latest GitHub release has an APK for the device's
   primary ABI, the startup update dialog offers Download & Install. The APK
   downloads with visible progress and cancellation into the app cache
@@ -1668,7 +1748,11 @@ launcher resolves libraries relative to itself rather than CI build paths.
 
 ### Web and GitHub Pages
 
-Web builds use the correct `/StashFlow/` base href for GitHub Pages. Stable and
+Web builds use the correct `/StashFlow/` base href for GitHub Pages and compile
+to WebAssembly (`--wasm`), with the JavaScript build as the browser fallback.
+Web-only code is selected with `dart.library.js_interop` and written against
+`package:web`/`dart:js_interop`, never `dart:html`, which WebAssembly lacks;
+the media-kit fork's web backend follows the same rule. Stable and
 nightly workflows publish the built web artifact with the permissions and branch
 behavior defined in `.github/workflows/`.
 
@@ -1692,9 +1776,12 @@ interaction where browser security permits it.
   [stash-test-server](https://github.com/Alchemist-Aloha/stash-test-server).
   They skip unless `STASH_URL` is set, read expected values from the server's
   `fixtures/profile.json` (`STASH_FIXTURE`), and run in
-  `.github/workflows/e2e.yml`. The suite checks sorted scene pagination, exact
-  organized results, tagged marker media, and the two seeded duplicate files
-  in one group. It reads marker writes back before deleting them; mutations must
+  `.github/workflows/e2e.yml`, pinned to the server's `@v2` release. The
+  profile lists handcrafted entities; the server adds deterministic bulk
+  entities on top, so list assertions check the `expected` totals and that
+  every handcrafted entity is present rather than exact lists. The suite checks
+  sorted scene pagination, organized results, tagged marker media, and the two
+  seeded duplicate files in one group. It reads marker writes back before deleting them; mutations must
   restore fixture state.
 - The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
   setup, then rejects and corrects a password and switches to that profile. It
@@ -1721,7 +1808,8 @@ interaction where browser security permits it.
   and JPEG XL images that `scripts/e2e_seed_extra_images.sh` adds to the
   seeded server, then logs in with a password and queries through the session
   cookie. The dev server proxies Stash (`test_driver/web_dev_config.yaml`) so
-  the app and server share an origin. CI allows autoplay because synthetic
+  the app and server share an origin. CI builds it as WebAssembly and passes
+  `E2E_EXPECT_WASM`, so a JavaScript fallback fails. CI allows autoplay because synthetic
   taps are not user gestures. GUI e2e tests share
   `integration_test/e2e_helpers.dart`.
 - Shared helpers live under `test/helpers/`; feature-specific fakes stay near

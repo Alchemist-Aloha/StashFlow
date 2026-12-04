@@ -25,6 +25,7 @@ library;
 import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/foundation.dart' show kIsWasm;
 import 'package:flutter/rendering.dart' show RenderImage;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -46,6 +47,10 @@ import 'package:stash_app_flutter/main.dart' as app;
 
 import 'e2e_helpers.dart';
 
+/// Set when the test is built with `--wasm`, so a silent JavaScript fallback
+/// cannot pass for a WebAssembly run.
+const _expectWasm = bool.fromEnvironment('E2E_EXPECT_WASM');
+
 /// Image file names written by `scripts/e2e_seed_extra_images.sh`.
 const _extraImages = ['e2e-avif.avif', 'e2e-jxl.jxl'];
 
@@ -54,7 +59,8 @@ Future<void> _exercisePlayback(
   AppLocalizations l10n,
 ) async {
   final card = sceneCard(sceneTitle);
-  final id = tester.widget<SceneCard>(card).scene.id;
+  final scene = tester.widget<SceneCard>(card).scene;
+  final id = scene.id;
   final container = ProviderScope.containerOf(tester.element(card));
   final playerNotifier = container.read(playerStateProvider.notifier);
   final surface = find.byWidgetPredicate(
@@ -92,6 +98,26 @@ Future<void> _exercisePlayback(
       tester,
       () => !player.state.playing,
       'browser playback to pause',
+    );
+
+    // A resumed scene opens with Media.start; seeking before it must report
+    // the new position, not snap the progress bar back to the resume point.
+    await playerNotifier.playScene(
+      scene,
+      scene.paths.stream!,
+      initialPosition: const Duration(seconds: 10),
+    );
+    final resumed = container.read(playerStateProvider).player!;
+    await pumpUntilCondition(
+      tester,
+      () => resumed.state.position >= const Duration(seconds: 10),
+      'resumed playback to reach its start position',
+    );
+    await playerNotifier.seek(const Duration(seconds: 2));
+    await pumpUntilCondition(
+      tester,
+      () => resumed.state.position < const Duration(seconds: 6),
+      'a seek before the resume point to report that position',
     );
   } finally {
     playerNotifier.stop();
@@ -179,6 +205,7 @@ void main() {
     timeout: const Timeout(Duration(minutes: 10)),
     (tester) async {
       expect(stashApiKey, isNotEmpty, reason: 'pass STASH_API_KEY');
+      expect(kIsWasm, _expectWasm, reason: 'compiled as WebAssembly');
       FlutterSecureStorage.setMockInitialValues({});
       SharedPreferences.setMockInitialValues({
         'app_language': 'en',

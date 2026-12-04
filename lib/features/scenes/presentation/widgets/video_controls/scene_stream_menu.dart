@@ -7,6 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../../core/data/services/cast_service.dart';
 import '../../../../../core/presentation/theme/app_theme.dart';
+import '../../../../../core/tv/tv_focus_widgets.dart';
 import '../../../../../core/utils/app_log_store.dart';
 import '../../../../../core/utils/l10n_extensions.dart';
 import '../../../data/repositories/playback_media.dart';
@@ -91,32 +92,36 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
         ref.watch(sceneStreamsProvider(widget.scene.id)).value ?? const [];
     final casting = ref.watch(castServiceProvider.select((s) => s.isCasting));
     final theme = Theme.of(context).colorScheme;
-    return PopupMenuButton<StreamChoice>(
-      tooltip: context.l10n.player_stream_source,
-      enabled: streams.isNotEmpty && !casting,
-      color: theme.surfaceContainerHigh,
-      constraints: BoxConstraints(
-        maxWidth: 420 * context.dimensions.fontSizeFactor,
-      ),
-      onOpened: widget.onInteract,
-      onSelected: _commit,
-      onCanceled: () => _commit(_pending),
-      itemBuilder: (_) => [
-        _StreamPickerEntry(
-          streams: streams,
-          currentUrl: _currentUrl,
-          onChanged: (choice) => _pending = choice,
-        ),
-      ],
-      child: ConstrainedBox(
+    return TvFocusOutline(
+      borderRadius: BorderRadius.circular(999),
+      ensureVisible: false,
+      child: PopupMenuButton<StreamChoice>(
+        tooltip: context.l10n.player_stream_source,
+        enabled: streams.isNotEmpty && !casting,
+        color: theme.surfaceContainerHigh,
         constraints: BoxConstraints(
-          minWidth: context.dimensions.buttonHeight,
-          minHeight: context.dimensions.buttonHeight,
+          maxWidth: 420 * context.dimensions.fontSizeFactor,
         ),
-        child: Icon(
-          Icons.tune_rounded,
-          size: 24 * context.dimensions.fontSizeFactor,
-          color: streams.isEmpty || casting ? Colors.white54 : Colors.white,
+        onOpened: widget.onInteract,
+        onSelected: _commit,
+        onCanceled: () => _commit(_pending),
+        itemBuilder: (_) => [
+          _StreamPickerEntry(
+            streams: streams,
+            currentUrl: _currentUrl,
+            onChanged: (choice) => _pending = choice,
+          ),
+        ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: context.dimensions.buttonHeight,
+            minHeight: context.dimensions.buttonHeight,
+          ),
+          child: Icon(
+            Icons.tune_rounded,
+            size: 24 * context.dimensions.fontSizeFactor,
+            color: streams.isEmpty || casting ? Colors.white54 : Colors.white,
+          ),
         ),
       ),
     );

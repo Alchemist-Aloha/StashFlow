@@ -125,6 +125,12 @@ class _Fixture {
       (entry as Map<String, dynamic>)['name'] as String,
   ];
 
+  /// Titles of the handcrafted organized scenes; generated bulk scenes add more.
+  List<String> get organizedSceneTitles => [
+    for (final scene in scenes.values.cast<Map<String, Object?>>())
+      if (scene['organized'] == true) scene['title'] as String,
+  ];
+
   List<String> get sceneTitles => [
     for (final entry in scenes.values)
       if ((entry as Map<String, dynamic>)['title'] case final String title)
@@ -236,37 +242,56 @@ void main() {
       final page = await GraphQLSceneRepository(client)
           .findScenesPage(perPage: 100, organized: true);
       expect(page.totalCount, fixture.count('organized_scenes'));
+      expect(page.scenes, hasLength(fixture.count('organized_scenes')));
+      expect(
+        page.scenes,
+        everyElement(
+          isA<Scene>().having((s) => s.organized, 'organized', isTrue),
+        ),
+      );
       expect(
         page.scenes.map((scene) => scene.title),
-        unorderedEquals([
-          for (final scene
-              in fixture.scenes.values.cast<Map<String, Object?>>())
-            if (scene['organized'] == true) scene['title'] as String,
-        ]),
+        containsAll(fixture.organizedSceneTitles),
       );
     });
 
     test('pages through organized scenes in descending rating order', () async {
+      const perPage = 5;
+      final total = fixture.count('organized_scenes');
       final scenes = GraphQLSceneRepository(client);
+      // One page past the end, which must come back empty.
       final pages = [
-        for (var page = 1; page <= 3; page++)
+        for (var page = 1; page <= total ~/ perPage + 2; page++)
           await scenes.findScenesPage(
             page: page,
-            perPage: 2,
+            perPage: perPage,
             organized: true,
             sort: 'rating',
           ),
       ];
 
+      expect(pages.map((page) => page.totalCount), everyElement(total));
+      expect(pages.last.scenes, isEmpty);
       expect(
-        pages.map((page) => page.totalCount),
-        everyElement(fixture.count('organized_scenes')),
+        pages.map((page) => page.scenes.length).where((n) => n > 0),
+        everyElement(lessThanOrEqualTo(perPage)),
       );
-      expect(pages.map((page) => page.scenes.map((scene) => scene.title)), [
-        ['Coastal Drift', 'Pocket Garden'],
-        ['Harbor Lights'],
-        <String>[],
-      ]);
+      final paged = pages.expand((page) => page.scenes).toList();
+      expect(paged, hasLength(total));
+      expect(paged.map((scene) => scene.id).toSet(), hasLength(total));
+      // Descending rating; unrated scenes (null) sort last.
+      final ratings = [for (final scene in paged) scene.rating100 ?? -1];
+      for (var i = 1; i < ratings.length; i++) {
+        expect(
+          ratings[i],
+          lessThanOrEqualTo(ratings[i - 1]),
+          reason: 'rating order at index $i: $ratings',
+        );
+      }
+      expect(
+        paged.map((scene) => scene.title),
+        containsAll(fixture.organizedSceneTitles),
+      );
     });
 
     test(
@@ -345,9 +370,10 @@ void main() {
     test('lists performers, studios, tags and groups', () async {
       final performers = await GraphQLPerformerRepository(client)
           .findPerformers(perPage: 100);
+      expect(performers, hasLength(fixture.count('performers')));
       expect(
         performers.map((p) => p.name),
-        unorderedEquals(fixture.names('performers')),
+        containsAll(fixture.names('performers')),
       );
       final mara = performers.singleWhere((p) => p.name == 'Mara Quill');
       expect(mara.favorite, isTrue);
@@ -357,10 +383,8 @@ void main() {
 
       final studios = await GraphQLStudioRepository(client)
           .findStudios(perPage: 100);
-      expect(
-        studios.map((s) => s.name),
-        unorderedEquals(fixture.names('studios')),
-      );
+      expect(studios, hasLength(fixture.count('studios')));
+      expect(studios.map((s) => s.name), containsAll(fixture.names('studios')));
       // The list fragment omits parent_studio; only the detail query has it.
       final aurora = await GraphQLStudioRepository(client).getStudioById(
         studios.singleWhere((s) => s.name == 'Aurora Pictures').id,
@@ -369,7 +393,8 @@ void main() {
       expect(aurora.parentStudio?.name, 'Meridian Media Group');
 
       final tags = await GraphQLTagRepository(client).findTags(perPage: 100);
-      expect(tags.map((t) => t.name), unorderedEquals(fixture.names('tags')));
+      expect(tags, hasLength(fixture.count('tags')));
+      expect(tags.map((t) => t.name), containsAll(fixture.names('tags')));
       // Like studios, the tag list fragment omits the hierarchy.
       final fractal = await GraphQLTagRepository(client).getTagById(
         tags.singleWhere((t) => t.name == 'Fractal').id,
@@ -379,10 +404,8 @@ void main() {
 
       final groups = await GraphQLGroupRepository(client)
           .findGroups(perPage: 100);
-      expect(
-        groups.map((g) => g.name),
-        unorderedEquals(fixture.names('groups')),
-      );
+      expect(groups, hasLength(fixture.count('groups')));
+      expect(groups.map((g) => g.name), containsAll(fixture.names('groups')));
     });
 
     test('lists images and galleries', () async {
@@ -392,9 +415,10 @@ void main() {
 
       final galleries = await GraphQLGalleryRepository(client)
           .findGalleries(perPage: 100);
+      expect(galleries, hasLength(fixture.count('galleries')));
       expect(
         galleries.map((g) => g.title),
-        unorderedEquals([
+        containsAll([
           for (final g in fixture.json['galleries'] as List<dynamic>)
             (g as Map<String, dynamic>)['title'],
         ]),

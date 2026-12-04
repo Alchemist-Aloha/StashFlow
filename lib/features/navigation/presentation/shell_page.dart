@@ -16,6 +16,10 @@ import '../../../core/presentation/providers/desktop_capabilities_provider.dart'
 import '../../../core/presentation/providers/keybinds_provider.dart';
 import '../../../core/presentation/providers/list_scroll_controller_provider.dart';
 import '../../../core/presentation/providers/layout_settings_provider.dart';
+import '../../../core/tv/android_tv_provider.dart';
+import '../../../core/tv/tv_focus_widgets.dart';
+import '../../../core/tv/tv_key_handler.dart';
+import '../../../core/tv/tv_quick_menu.dart';
 import '../../../core/data/graphql/graphql_client.dart';
 import '../../scenes/presentation/providers/video_player_provider.dart';
 import '../../scenes/presentation/providers/scene_list_provider.dart';
@@ -29,6 +33,7 @@ import '../../../core/presentation/providers/app_language_provider.dart';
 import '../../setup/presentation/widgets/app_language_picker.dart';
 import '../../setup/presentation/widgets/app_update_dialog.dart';
 import 'widgets/mini_player.dart';
+import 'widgets/tv_navigation_rail.dart';
 import '../../scenes/presentation/widgets/global_fullscreen_overlay.dart';
 
 class ShellPage extends ConsumerStatefulWidget {
@@ -49,6 +54,17 @@ class _ShellPageState extends ConsumerState<ShellPage> {
   bool _enableDeferredStartupChecks = false;
   Timer? _deferredStartupTimer;
   Map<ShortcutActivator, VoidCallback> _globalKeyBindings = const {};
+  final GlobalKey<TvNavigationRailState> _tvRailKey =
+      GlobalKey<TvNavigationRailState>();
+  final FocusScopeNode _tvRailFocusScopeNode = FocusScopeNode(
+    debugLabel: 'tv_rail_scope',
+  );
+  final FocusScopeNode _tvContentFocusScopeNode = FocusScopeNode(
+    debugLabel: 'tv_content_scope',
+  );
+  final TvKeyPressTracker _tvBackFallbackTracker = TvKeyPressTracker();
+  VoidCallback? _unregisterTvLongBack;
+  DateTime? _lastTvRootBackTime;
 
   bool get _isDesktopPlatform =>
       !kIsWeb &&
@@ -64,7 +80,105 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
   KeyEventResult _handleGlobalKeyEvent(KeyEvent event) {
     if (_isEditingText) return KeyEventResult.ignored;
+
+    if (ref.read(androidTvModeProvider)) {
+      // Allow Escape/GoBack hold in Flutter tests or debug TV preview to fire
+      // the same Long-Press Back handler as MainActivity.kt.
+      final button = classifyTvRemoteKey(event.logicalKey);
+      if (button == TvRemoteButton.back &&
+          (kDebugMode ||
+              env.isTestMode ||
+              kIsWeb ||
+              defaultTargetPlatform != TargetPlatform.android)) {
+        final backResult = _tvBackFallbackTracker.handleKeyEvent(event, {
+          TvRemoteButton.back: TvButtonBinding(
+            onShortPress: () {
+              unawaited(
+                GoRouter.of(context).backButtonDispatcher
+                    .invokeCallback(Future<bool>.value(false)),
+              );
+            },
+            onLongPress: AndroidTvPlatform.dispatchLongBack,
+          ),
+        });
+        if (backResult == KeyEventResult.handled) return backResult;
+      }
+
+      // Dead-focus recovery on TV: if a directional D-pad press arrives when no
+      // widget inside the active shell holds focus (e.g. after refresh), focus
+      // the content pane or rail so the remote never feels stuck.
+      if (event is KeyDownEvent &&
+          (button == TvRemoteButton.up ||
+              button == TvRemoteButton.down ||
+              button == TvRemoteButton.left ||
+              button == TvRemoteButton.right)) {
+        final primary = FocusManager.instance.primaryFocus;
+        final isRootOnly =
+            primary == null || primary == FocusManager.instance.rootScope;
+        if (isRootOnly &&
+            mounted &&
+            (ModalRoute.of(context)?.isCurrent ?? true)) {
+          _focusTvContent();
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+
     return dispatchKeybindEvent(event, _globalKeyBindings);
+  }
+
+  void _focusTvRail() {
+    _tvRailKey.currentState?.focusSelectedDestination();
+  }
+
+  void _focusTvContent() {
+    if (_tvContentFocusScopeNode.canRequestFocus) {
+      _tvContentFocusScopeNode.requestFocus();
+    }
+  }
+
+  bool _handleShellTvLongBack() {
+    if (!mounted) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+
+    final activeSceneId = ref.read(
+      playerStateProvider.select((s) => s.activeScene?.id),
+    );
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: context.l10n.tv_quick_menu,
+        hintText: context.l10n.tv_quick_menu_hint,
+        actions: [
+          TvQuickAction(
+            icon: Icons.menu_rounded,
+            label: context.l10n.tv_navigation_menu,
+            onSelected: _focusTvRail,
+          ),
+          if (activeSceneId != null)
+            TvQuickAction(
+              icon: Icons.play_circle_outline_rounded,
+              label: context.l10n.tv_now_playing,
+              highlighted: true,
+              onSelected: () =>
+                  unawaited(context.push('/scenes/scene/$activeSceneId')),
+            ),
+          TvQuickAction(
+            icon: Icons.construction,
+            label: context.l10n.tools,
+            onSelected: () => unawaited(context.push('/tools')),
+          ),
+          TvQuickAction(
+            icon: Icons.settings,
+            label: context.l10n.common_settings,
+            onSelected: () => unawaited(context.push('/settings')),
+          ),
+        ],
+      ),
+    );
+    return true;
   }
 
   List<DeviceOrientation> _mainPageOrientations(bool allowGravity) {
@@ -82,8 +196,9 @@ class _ShellPageState extends ConsumerState<ShellPage> {
   void _syncMainPageOrientations({
     required bool allowGravity,
     required bool isVideoFullScreen,
+    required bool isAndroidTv,
   }) {
-    if (_isDesktopPlatform || kIsWeb) return;
+    if (_isDesktopPlatform || kIsWeb || isAndroidTv) return;
 
     if (isVideoFullScreen) {
       _wasVideoFullscreen = true;
@@ -112,6 +227,11 @@ class _ShellPageState extends ConsumerState<ShellPage> {
   void initState() {
     super.initState();
     FocusManager.instance.addEarlyKeyEventHandler(_handleGlobalKeyEvent);
+    if (ref.read(androidTvModeProvider)) {
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleShellTvLongBack,
+      );
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_checkServerConfiguration());
@@ -128,6 +248,10 @@ class _ShellPageState extends ConsumerState<ShellPage> {
   @override
   void dispose() {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleGlobalKeyEvent);
+    _unregisterTvLongBack?.call();
+    _tvBackFallbackTracker.dispose();
+    _tvRailFocusScopeNode.dispose();
+    _tvContentFocusScopeNode.dispose();
     _deferredStartupTimer?.cancel();
     super.dispose();
   }
@@ -157,18 +281,21 @@ class _ShellPageState extends ConsumerState<ShellPage> {
         showDialog<void>(
           context: context,
           barrierDismissible: false,
-          builder: (context) => AlertDialog(
-            title: Text(context.l10n.common_setup_required),
-            content: Text(context.l10n.to_get_started_configure_stash_server),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(context);
-                  unawaited(context.push('/settings/server'));
-                },
-                child: Text(context.l10n.common_configure_now),
-              ),
-            ],
+          builder: (context) => TvModalFocusTrap(
+            child: AlertDialog(
+              title: Text(context.l10n.common_setup_required),
+              content: Text(context.l10n.to_get_started_configure_stash_server),
+              actions: [
+                TextButton(
+                  autofocus: AndroidTvScope.of(context),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    unawaited(context.push('/settings/server'));
+                  },
+                  child: Text(context.l10n.common_configure_now),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -228,10 +355,25 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       mainPageGravityOrientationProvider,
     );
 
+    final isAndroidTv = ref.watch(androidTvModeProvider);
+    if (isAndroidTv) {
+      ref.listen<bool>(playerStateProvider.select((s) => s.isFullScreen), (
+        previous,
+        next,
+      ) {
+        if (previous == true && !next && mounted) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _focusTvContent();
+          });
+        }
+      });
+    }
+
     final isVideoFullScreen = isPlayerFullScreen || isTiktokFullScreen;
     _syncMainPageOrientations(
       allowGravity: allowMainPageGravityOrientation,
       isVideoFullScreen: isVideoFullScreen,
+      isAndroidTv: isAndroidTv,
     );
 
     // Consider we are in fullscreen if the provider says so, OR if we are on a known fullscreen path.
@@ -245,7 +387,7 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final isFullScreen =
         isPlayerFullScreen || isTiktokFullScreen || isFullscreenPath;
     final isTiktokLayout = ref.watch(sceneTiktokLayoutProvider);
-    final isMobile = Responsive.isMobile(context);
+    final isMobile = !isAndroidTv && Responsive.isMobile(context);
 
     final allTabs = ref.watch(navigationTabsProvider);
     final visibleTabs = allTabs.where((t) => t.visible).toList();
@@ -414,9 +556,15 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     // runs behind the frosted band (that is what its blur is for) and pages
     // reserve the band's height as bottom inset through the media query, so
     // nothing ends up permanently hidden under the glass.
-    final miniPlayerVisible = !hideMiniPlayer && activeSceneId != null;
+    final miniPlayerVisible =
+        !isAndroidTv && !hideMiniPlayer && activeSceneId != null;
+    final isPlaying = isAndroidTv
+        ? ref.watch(playerStateProvider.select((s) => s.isPlaying))
+        : false;
     final bottomOffset =
-        !isFullScreen && ref.watch(miniPlayerBottomSpacerEnabledProvider)
+        !isFullScreen &&
+            !isAndroidTv &&
+            ref.watch(miniPlayerBottomSpacerEnabledProvider)
         ? ref.watch(miniPlayerBottomOffsetProvider)
         : 0.0;
     // Keep all bottom actions clear of the taskbar, even without active playback.
@@ -467,7 +615,67 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       ),
     );
 
-    if (!isMobile && !isFullScreen) {
+    final openNowPlaying = activeSceneId == null
+        ? null
+        : () => unawaited(context.push('/scenes/scene/$activeSceneId'));
+
+    if (isAndroidTv && !isFullScreen) {
+      bodyContent = Padding(
+        key: const Key('tv_overscan_padding'),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Row(
+          children: [
+            TvNavigationRail(
+              key: _tvRailKey,
+              visibleTabs: visibleTabs,
+              selectedIndex: currentUiIndex,
+              focusScopeNode: _tvRailFocusScopeNode,
+              activeSceneId: activeSceneId,
+              isPlaying: isPlaying,
+              onOpenNowPlaying: openNowPlaying,
+              onDestinationSelected: (uiIndex) {
+                final switchingTab = uiIndex != currentUiIndex;
+                unawaited(
+                  onDestinationSelected(uiIndex).then((_) {
+                    if (mounted && switchingTab) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (mounted) _focusTvContent();
+                      });
+                    }
+                  }),
+                );
+              },
+              onLongConfirmSelected: () =>
+                  unawaited(onDestinationSelected(currentUiIndex)),
+              onMoveRight: _focusTvContent,
+            ),
+            const VerticalDivider(thickness: 1, width: 1),
+            Expanded(
+              child: FocusScope(
+                node: _tvContentFocusScopeNode,
+                autofocus: true,
+                onKeyEvent: (node, event) {
+                  if (isTvEditingText()) return KeyEventResult.ignored;
+                  if (event is KeyDownEvent &&
+                      classifyTvRemoteKey(event.logicalKey) ==
+                          TvRemoteButton.left) {
+                    final primary = FocusManager.instance.primaryFocus;
+                    if (primary != null &&
+                        !primary.focusInDirection(TraversalDirection.left)) {
+                      _focusTvRail();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.handled;
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: bodyContent,
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (!isMobile && !isFullScreen) {
       bodyContent = Row(
         children: [
           NavigationRail(
@@ -483,9 +691,23 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       );
     }
 
+    if (isAndroidTv) {
+      bodyContent = TvShellController(
+        focusNavigationRail: _focusTvRail,
+        focusContent: _focusTvContent,
+        openNowPlaying: openNowPlaying,
+        child: bodyContent,
+      );
+    }
+
     bodyContent = Stack(
       children: [
-        Positioned.fill(child: bodyContent),
+        Positioned.fill(
+          child: ExcludeFocus(
+            excluding: isAndroidTv && isPlayerFullScreen,
+            child: bodyContent,
+          ),
+        ),
         const Positioned.fill(child: GlobalFullscreenOverlay()),
       ],
     );
@@ -554,9 +776,12 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
 
     return PopScope(
-      canPop: !isFullScreen && hiddenListParent == null,
+      canPop: !isFullScreen && hiddenListParent == null && !isAndroidTv,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop && isFullScreen) {
+          if (isAndroidTv && AndroidTvPlatform.dispatchBackInterceptor()) {
+            return;
+          }
           // Back gesture was blocked because canPop=false in fullscreen mode.
           // Exit fullscreen instead of navigating back.
           if (isPlayerFullScreen) {
@@ -568,6 +793,31 @@ class _ShellPageState extends ConsumerState<ShellPage> {
           }
         } else if (!didPop && hiddenListParent != null) {
           context.go(hiddenListParent);
+        } else if (!didPop && isAndroidTv) {
+          if (context.canPop()) {
+            context.pop();
+            return;
+          }
+          if (!_tvRailFocusScopeNode.hasFocus) {
+            _focusTvRail();
+            return;
+          }
+          final now = DateTime.now();
+          if (_lastTvRootBackTime == null ||
+              now.difference(_lastTvRootBackTime!) >
+                  const Duration(seconds: 2)) {
+            _lastTvRootBackTime = now;
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text(context.l10n.tv_press_back_again_to_exit),
+                  duration: const Duration(seconds: 2),
+                ),
+              );
+          } else {
+            unawaited(SystemNavigator.pop());
+          }
         }
       },
       child: Scaffold(

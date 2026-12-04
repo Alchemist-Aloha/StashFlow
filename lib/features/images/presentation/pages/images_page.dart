@@ -419,6 +419,8 @@ class _ImagesPageState extends ConsumerState<ImagesPage> {
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
 
     return ListPageScaffold<entity.Image>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       // The scoped navigator cannot infer Back from the containing route stack.
       leading:
           widget.leading ??
@@ -502,6 +504,7 @@ class _ImagesPageState extends ConsumerState<ImagesPage> {
       ],
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(imageSearchQueryProvider),
       provider: imagesAsync,
       itemBuilder: (context, image, memCacheWidth, memCacheHeight) {
         final focused = image.id == _focusedImageId;

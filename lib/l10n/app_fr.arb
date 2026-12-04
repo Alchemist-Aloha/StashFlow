@@ -1392,5 +1392,15 @@
   "tools_job_eta": "Environ {seconds} secondes restantes",
   "tools_stop_job": "Arrêter la tâche",
   "tools_stop_all_jobs": "Arrêter toutes les tâches du serveur",
-  "tools_stop_failed": "Impossible d’arrêter la tâche. Vérifiez la file du serveur et réessayez."
+  "tools_stop_failed": "Impossible d’arrêter la tâche. Vérifiez la file du serveur et réessayez.",
+  "tv_quick_menu": "Menu rapide",
+  "tv_now_playing": "Lecture en cours",
+  "tv_scroll_to_top": "Revenir en haut",
+  "tv_press_back_again_to_exit": "Appuyez encore sur Retour pour quitter",
+  "tv_quick_menu_hint": "Maintenir OK : détails · Gauche : menu · Haut : barre supérieure · Retour : menu rapide",
+  "tv_watch_fullscreen": "Regarder en plein écran",
+  "tv_player_quick_settings": "Paramètres du lecteur",
+  "tv_image_zoom_toggle": "Basculer le zoom",
+  "tv_toggle_slideshow": "Basculer le diaporama",
+  "tv_navigation_menu": "Menu de navigation"
 }

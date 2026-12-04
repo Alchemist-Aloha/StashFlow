@@ -13,6 +13,8 @@ import '../../../../core/presentation/widgets/thumbnail_badge.dart';
 import '../../../../core/presentation/widgets/media_card_text.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
 import '../../domain/entities/gallery.dart';
 import 'gallery_details_bottom_sheet.dart';
 import '../../../scenes/presentation/widgets/scene_card.dart';
@@ -88,7 +90,11 @@ class GalleryCard extends ConsumerWidget {
     WidgetRef ref,
     double aspectRatio,
   ) {
-    return Skeletonizer(
+    final isAndroidTv = AndroidTvScope.of(context);
+    final openCallback = skeletonize
+        ? null
+        : onTap ?? () => _openDetails(context, ref);
+    final card = Skeletonizer(
       enabled: skeletonize,
       effect: const ShimmerEffect(duration: Duration(seconds: 2)),
       child: Material(
@@ -97,7 +103,8 @@ class GalleryCard extends ConsumerWidget {
         borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: skeletonize ? null : onTap ?? () => _openDetails(context, ref),
+          canRequestFocus: !isAndroidTv,
+          onTap: openCallback,
           onLongPress: () => GalleryDetailsBottomSheet.show(context, gallery),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -125,6 +132,14 @@ class GalleryCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+    if (!isAndroidTv) return card;
+    return TvFocusHighlight(
+      onTap: openCallback,
+      onLongPress: skeletonize
+          ? null
+          : () => GalleryDetailsBottomSheet.show(context, gallery),
+      child: card,
     );
   }
 

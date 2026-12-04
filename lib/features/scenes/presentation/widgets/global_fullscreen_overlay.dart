@@ -12,6 +12,7 @@ import '../providers/player_view_mode.dart';
 import '../providers/scene_list_provider.dart';
 import 'player_surface.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/web_helpers.dart';
@@ -40,6 +41,9 @@ class _GlobalFullscreenOverlayState
   bool _wasPlayingBeforeExit = false;
   VideoController? _currentListenedController;
   final List<StreamSubscription<dynamic>> _subscriptions = [];
+  final FocusScopeNode _tvFullscreenFocusScopeNode = FocusScopeNode(
+    debugLabel: 'tv_fullscreen_overlay_scope',
+  );
 
   @override
   void initState() {
@@ -74,6 +78,7 @@ class _GlobalFullscreenOverlayState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _animationController.dispose();
+    _tvFullscreenFocusScopeNode.dispose();
     for (final sub in _subscriptions) {
       unawaited(sub.cancel());
     }
@@ -113,7 +118,12 @@ class _GlobalFullscreenOverlayState
   }
 
   Future<void> _syncFullscreenOrientation() async {
-    if (!mounted || kIsWeb || _usesDesktopFullscreen) return;
+    if (!mounted ||
+        kIsWeb ||
+        _usesDesktopFullscreen ||
+        ref.read(androidTvModeProvider)) {
+      return;
+    }
 
     final state = ref.read(playerStateProvider);
     // Preparing the video-only PiP surface must not rotate the full activity.
@@ -203,6 +213,15 @@ class _GlobalFullscreenOverlayState
         _isVisible = true;
         _isAnimating = !_pipOnlyPresentation;
       });
+      if (ref.read(androidTvModeProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted &&
+              _isVisible &&
+              _tvFullscreenFocusScopeNode.canRequestFocus) {
+            _tvFullscreenFocusScopeNode.requestFocus();
+          }
+        });
+      }
       if (_pipOnlyPresentation) {
         // Android owns the PiP animation; don't stack a fullscreen slide on it.
         _animationController.value = 1;
@@ -319,7 +338,7 @@ class _GlobalFullscreenOverlayState
 
     if (_usesDesktopFullscreen) {
       await DesktopFullscreen.instance.exit();
-    } else {
+    } else if (!ref.read(androidTvModeProvider)) {
       final allowMainPageGravityOrientation = ref.read(
         mainPageGravityOrientationProvider,
       );
@@ -509,8 +528,12 @@ class _GlobalFullscreenOverlayState
         onRandomScene: () => _openRandomScene(scene.id),
         fit: BoxFit.contain,
         squareFit: BoxFit.fill,
+        isFullscreenSurface: true,
       );
     }
+
+    final isAndroidTv = AndroidTvScope.of(context);
+    final overlayMaterial = Material(color: Colors.black, child: content);
 
     return IgnorePointer(
       ignoring: false,
@@ -520,7 +543,13 @@ class _GlobalFullscreenOverlayState
         child: SlideTransition(
           key: const ValueKey('global_fullscreen_overlay_slide'),
           position: _offsetAnimation,
-          child: Material(color: Colors.black, child: content),
+          child: isAndroidTv
+              ? FocusScope(
+                  node: _tvFullscreenFocusScopeNode,
+                  autofocus: true,
+                  child: overlayMaterial,
+                )
+              : overlayMaterial,
         ),
       ),
     );

@@ -30,6 +30,7 @@ import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/app_log_store.dart';
 
@@ -120,7 +121,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
   /// Runs the first-run Scenes dialogs in order: the grid/feed choice (from
   /// the grid), then the gesture tip for whichever layout is showing.
   void _maybeShowOnboarding({required bool isTiktok}) {
-    if (_onboardingScheduled) return;
+    if (_onboardingScheduled || ref.read(androidTvModeProvider)) return;
     final prefs = ref.read(sharedPreferencesProvider);
     final pending = isTiktok
         ? OneTimeTip.sceneFeed.isPending(prefs)
@@ -475,10 +476,13 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
     ];
 
     return ListPageScaffold<Scene>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       gridColumnSetting: GridColumnSetting.scene,
       title: context.l10n.appTitle,
       searchHint: context.l10n.scenes_search_hint,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(sceneSearchQueryProvider),
       provider: scenesAsync,
       memCacheWidthBuilder: (context, isGrid) {
         final padding = AppTheme.spacingSmall * 2;

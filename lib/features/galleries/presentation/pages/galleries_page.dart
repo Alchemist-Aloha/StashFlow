@@ -229,6 +229,8 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
     );
 
     return ListPageScaffold<Gallery>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       gridColumnSetting: GridColumnSetting.gallery,
       title: context.l10n.galleries_title,
       scrollController: ref.watch(
@@ -305,6 +307,7 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
       ],
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(gallerySearchQueryProvider),
       provider: galleriesAsync,
       onRefresh: () => ref.read(galleryListProvider.notifier).refresh(),
       onFetchNextPage: () =>

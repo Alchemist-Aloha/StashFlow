@@ -279,6 +279,8 @@ class _EntityGalleryGridState extends ConsumerState<EntityGalleryGrid> {
         scopedFilter != baseFilter || organizedFilter != OrganizedFilter.all;
 
     return ListPageScaffold<Gallery>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       gridColumnSetting: widget.gridColumnSetting,
       title: widget.title,
       searchOnlyAppBar: true,

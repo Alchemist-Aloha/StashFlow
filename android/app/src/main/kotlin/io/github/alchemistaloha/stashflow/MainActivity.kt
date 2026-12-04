@@ -1,16 +1,22 @@
 package io.github.alchemistaloha.stashflow
 
 import android.app.PictureInPictureParams
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Rational
 import android.util.Log
+import android.view.KeyEvent
+import android.view.ViewConfiguration
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.FileProvider
 import io.flutter.embedding.engine.FlutterEngine
 import com.ryanheise.audioservice.AudioServiceFragmentActivity
@@ -22,14 +28,45 @@ open class MainActivity : AudioServiceFragmentActivity() {
 	private val pipChannel = "stash_app_flutter/pip"
 	private val appUpdateChannel = "stash_app_flutter/app_update"
 	private val volumeChannel = "stash_app_flutter/media_volume"
+	private val androidTvChannel = "stash_app_flutter/android_tv"
 	private var channel: MethodChannel? = null
+	private var tvChannel: MethodChannel? = null
 	private var pendingMediaVolumeSteps = 0.0
 	// Set by Dart while a scene plays locally and auto-PiP is on.
 	private var autoPipRatio: Rational? = null
+	private var tvBackDownTime: Long? = null
+	private var tvPlatformBackRegistered = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		applyRecentsScreenshotPolicy()
+	}
+
+	override fun onPostResume() {
+		super.onPostResume()
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+			!isAndroidTvDevice() || tvPlatformBackRegistered) return
+
+		// Install after Flutter's fragment attaches. Android can invoke Back
+		// before delivering a cancelled ACTION_UP to the activity.
+		tvPlatformBackRegistered = true
+		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+			override fun handleOnBackPressed() {
+				val downTime = tvBackDownTime
+				if (downTime != null) {
+					finishTvBackPress(downTime, SystemClock.uptimeMillis())
+				} else {
+					// Leave non-key Back and Flutter's SystemNavigator.pop
+					// to the normal dispatcher.
+					isEnabled = false
+					try {
+						onBackPressedDispatcher.onBackPressed()
+					} finally {
+						isEnabled = true
+					}
+				}
+			}
+		})
 	}
 
 	override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -90,6 +127,79 @@ open class MainActivity : AudioServiceFragmentActivity() {
 					else -> result.notImplemented()
 				}
 			}
+
+		tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, androidTvChannel)
+		tvChannel?.setMethodCallHandler { call, result ->
+			when (call.method) {
+				"isAndroidTv" -> result.success(isAndroidTvDevice())
+				else -> result.notImplemented()
+			}
+		}
+	}
+
+	internal open fun isAndroidTvDevice(): Boolean {
+		val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+		if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+			return true
+		}
+		if ((resources.configuration.uiMode and Configuration.UI_MODE_TYPE_MASK) ==
+			Configuration.UI_MODE_TYPE_TELEVISION
+		) {
+			return true
+		}
+		return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+	}
+
+	internal open fun onTvLongBack() {
+		tvChannel?.invokeMethod("onLongBack", null)
+	}
+
+	@Suppress("DEPRECATION")
+	internal open fun dispatchTvShortBack() {
+		// The activity already owns this TV key press. Send one popRoute to
+		// Flutter instead of re-entering the AndroidX Back gesture dispatcher.
+		super.onBackPressed()
+	}
+
+	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (!isAndroidTvDevice() || event.keyCode != KeyEvent.KEYCODE_BACK) {
+			return super.dispatchKeyEvent(event)
+		}
+		return handleTvBackKeyEvent(event)
+	}
+
+	private fun handleTvBackKeyEvent(event: KeyEvent): Boolean {
+		return when (event.action) {
+			KeyEvent.ACTION_DOWN -> {
+				if (event.repeatCount == 0) tvBackDownTime = event.downTime
+				true
+			}
+			KeyEvent.ACTION_UP -> {
+				val downTime = tvBackDownTime
+				if (downTime == event.downTime && !event.isCanceled) {
+					finishTvBackPress(event.downTime, event.eventTime)
+				} else {
+					tvBackDownTime = null
+				}
+				true
+			}
+			else -> super.dispatchKeyEvent(event)
+		}
+	}
+
+	private fun finishTvBackPress(downTime: Long, upTime: Long) {
+		tvBackDownTime = null
+		val timeoutMs = ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(400L)
+		if (upTime - downTime >= timeoutMs) {
+			onTvLongBack()
+		} else {
+			dispatchTvShortBack()
+		}
+	}
+
+	override fun onPause() {
+		tvBackDownTime = null
+		super.onPause()
 	}
 
 	internal fun canInstallPackages(): Boolean =

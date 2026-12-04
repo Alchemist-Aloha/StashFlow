@@ -22,7 +22,13 @@
   "local_captions_threshold_help": "Lower values include quieter speech; higher values reject more noise.",
   "local_captions_acceleration": "Hardware acceleration",
   "local_captions_acceleration_help": "Uses {accelerator} for speech models with non-quantized graphs. Quantized (int8) models use the CPU.",
-  "@local_captions_acceleration_help": {"placeholders":{"accelerator":{"type":"String"}}},
+  "@local_captions_acceleration_help": {
+    "placeholders": {
+      "accelerator": {
+        "type": "String"
+      }
+    }
+  },
   "local_captions_acceleration_unavailable": "This device has no supported speech accelerator; recognition uses the CPU.",
   "local_captions_delay": "Subtitle delay",
   "local_captions_bilingual": "Show original with translation",
@@ -30,9 +36,30 @@
   "local_captions_detected": "Detected language: {language}",
   "local_captions_model_missing": "Download a speech model to begin.",
   "local_captions_language_name": "{code, select, af {Afrikaans} am {Amharic} ar {Arabic} as {Assamese} az {Azerbaijani} ba {Bashkir} be {Belarusian} bg {Bulgarian} bn {Bangla} bo {Tibetan} br {Breton} bs {Bosnian} ca {Catalan} cs {Czech} cy {Welsh} da {Danish} de {German} el {Greek} en {English} es {Spanish} et {Estonian} eu {Basque} fa {Persian} fi {Finnish} fo {Faroese} fr {French} gl {Galician} gu {Gujarati} ha {Hausa} haw {Hawaiian} he {Hebrew} hi {Hindi} hr {Croatian} ht {Haitian Creole} hu {Hungarian} hy {Armenian} id {Indonesian} is {Icelandic} it {Italian} ja {Japanese} jw {Javanese} ka {Georgian} kk {Kazakh} km {Khmer} kn {Kannada} ko {Korean} la {Latin} lb {Luxembourgish} ln {Lingala} lo {Lao} lt {Lithuanian} lv {Latvian} mg {Malagasy} mi {Māori} mk {Macedonian} ml {Malayalam} mn {Mongolian} mr {Marathi} ms {Malay} mt {Maltese} my {Burmese} ne {Nepali} nl {Dutch} nn {Norwegian Nynorsk} no {Norwegian} oc {Occitan} pa {Punjabi} pl {Polish} ps {Pashto} pt {Portuguese} ro {Romanian} ru {Russian} sa {Sanskrit} sd {Sindhi} si {Sinhala} sk {Slovak} sl {Slovenian} sn {Shona} so {Somali} sq {Albanian} sr {Serbian} su {Sundanese} sv {Swedish} sw {Swahili} ta {Tamil} te {Telugu} tg {Tajik} th {Thai} tk {Turkmen} tl {Filipino} tr {Turkish} tt {Tatar} uk {Ukrainian} ur {Urdu} uz {Uzbek} vi {Vietnamese} yi {Yiddish} yo {Yoruba} zh {Chinese} yue {Cantonese} zh_Hant {Traditional Chinese} other {{code}}}",
-  "@local_captions_missing_pair": {"placeholders":{"source":{"type":"String"},"target":{"type":"String"}}},
-  "@local_captions_detected": {"placeholders":{"language":{"type":"String"}}},
-  "@local_captions_language_name": {"placeholders":{"code":{"type":"String"}}},
+  "@local_captions_missing_pair": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@local_captions_detected": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "@local_captions_language_name": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "local_captions_title": "On-device subtitles",
   "local_captions_help": "Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.",
   "local_captions_speech_models": "Speech models",
@@ -50,9 +77,36 @@
   "local_captions_failed": "Subtitles failed. Retry from the subtitle menu.",
   "local_captions_unsupported": "On-device subtitles require a native player. Web and casting are not supported.",
   "local_captions_manage": "Manage subtitle models",
-  "@local_captions_model": {"placeholders":{"model":{"type":"String"},"language":{"type":"String"}}},
-  "@local_captions_pair": {"placeholders":{"source":{"type":"String"},"target":{"type":"String"}}},
-  "@local_captions_size": {"placeholders":{"size":{"type":"String"},"license":{"type":"String"}}},
+  "@local_captions_model": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "@local_captions_pair": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "@local_captions_size": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "license": {
+        "type": "String"
+      }
+    }
+  },
   "video_debug_format": "MIME type",
   "video_debug_variant": "Variant",
   "video_debug_source": "Source",
@@ -210,7 +264,13 @@
   "common_details": "Details",
   "gallery_chapters_title": "Chapters",
   "gallery_chapter_image": "Image {index}",
-  "@gallery_chapter_image": {"placeholders": {"index": {"type": "int"}}},
+  "@gallery_chapter_image": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "gallery_code_title": "Code",
   "gallery_photographer_title": "Photographer",
   "studio_hierarchy_title": "Hierarchy",
@@ -1698,7 +1758,9 @@
   "settings_config_import_summary": "This file contains {profileCount} server profiles. Importing replaces all current user-facing settings and profiles.",
   "@settings_config_import_summary": {
     "placeholders": {
-      "profileCount": {"type": "int"}
+      "profileCount": {
+        "type": "int"
+      }
     }
   },
   "settings_config_import_confirm": "Replace configuration",
@@ -1824,5 +1886,15 @@
         "type": "int"
       }
     }
-  }
+  },
+  "tv_quick_menu": "Quick Menu",
+  "tv_now_playing": "Now Playing",
+  "tv_scroll_to_top": "Scroll to top",
+  "tv_press_back_again_to_exit": "Press Back again to exit",
+  "tv_quick_menu_hint": "Hold OK for details · Hold Left for menu · Hold Up for top bar · Hold Back for Quick Menu",
+  "tv_watch_fullscreen": "Watch fullscreen",
+  "tv_player_quick_settings": "Player settings",
+  "tv_image_zoom_toggle": "Toggle zoom",
+  "tv_toggle_slideshow": "Toggle slideshow",
+  "tv_navigation_menu": "Navigation menu"
 }

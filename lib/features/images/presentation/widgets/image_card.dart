@@ -5,6 +5,8 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/presentation/widgets/thumbnail_badge.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../domain/entities/image.dart' as entity;
 import 'image_details_bottom_sheet.dart';
@@ -50,17 +52,23 @@ class ImageCard extends StatelessWidget {
               image.files.first.height.toDouble()
         : 1.0;
 
-    return Skeletonizer(
+    final isAndroidTv = AndroidTvScope.of(context);
+    final openCallback =
+        onTap ?? () => context.push('/galleries/images/${image.id}');
+    final longPressCallback = image.id == 'skeleton'
+        ? null
+        : () => ImageDetailsBottomSheet.show(context, image);
+
+    final content = Skeletonizer(
       enabled: image.id == 'skeleton',
       effect: const ShimmerEffect(duration: Duration(seconds: 2)),
       child: Padding(
         padding: EdgeInsets.all(context.dimensions.spacingSmall / 2),
         child: InkWell(
-          focusNode: focusNode,
-          onTap: onTap ?? () => context.push('/galleries/images/${image.id}'),
-          onLongPress: image.id == 'skeleton'
-              ? null
-              : () => ImageDetailsBottomSheet.show(context, image),
+          focusNode: isAndroidTv ? null : focusNode,
+          canRequestFocus: !isAndroidTv,
+          onTap: openCallback,
+          onLongPress: longPressCallback,
           borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
           child: Card(
             margin: EdgeInsets.zero,
@@ -116,6 +124,13 @@ class ImageCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!isAndroidTv) return content;
+    return TvFocusHighlight(
+      focusNode: focusNode,
+      onTap: image.id == 'skeleton' ? null : openCallback,
+      onLongPress: longPressCallback,
+      child: content,
     );
   }
 }

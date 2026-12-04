@@ -19,8 +19,7 @@
 /// disposable support directory instead of the developer's app data.
 library;
 
-import 'dart:convert';
-import 'dart:io' show HttpClient, HttpHeaders, Platform;
+import 'dart:io' show HttpClient, Platform;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,10 +43,11 @@ import 'package:stash_app_flutter/main.dart' as app;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'e2e_helpers.dart';
+import 'stash_scene_fixture.dart';
 
 const _hostSupportDir = String.fromEnvironment('STASH_E2E_SUPPORT_DIR');
 
-// Values from stash-test-server fixtures/profile.json (pinned by tag v1).
+// Values from stash-test-server fixtures/profile.json (pinned by tag v2).
 const _excludedSceneTitle = 'Ember Field';
 const _tabs = <(IconData, Set<String>)>[
   (Icons.people, {'Mara Quill', 'Theo Vance', 'Iris Kade', 'June Ash'}),
@@ -122,102 +122,24 @@ Future<void> _exerciseSceneSearch(
   await tapWhenReady(tester, presets);
   await tapWhenReady(tester, topRated);
   await pumpUntil(tester, topRated, gone: true);
+  await pumpUntil(
+    tester,
+    find.text(l10n.common_searching_for(_excludedSceneTitle)),
+    gone: true,
+  );
+  List<int> visibleRatings() => [
+    for (final card in tester.widgetList<SceneCard>(find.byType(SceneCard)))
+      card.scene.rating100 ?? -1,
+  ];
   await pumpUntilCondition(tester, () {
-    final first = find.byType(SceneCard).evaluate().firstOrNull?.widget;
-    return first is SceneCard && first.scene.title == 'Coastal Drift';
-  }, 'Coastal Drift to become the first scene after applying Top rated');
+    final ratings = visibleRatings();
+    return ratings.length > 1 &&
+        [for (var i = 1; i < ratings.length; i++) ratings[i] <= ratings[i - 1]]
+            .every((ordered) => ordered);
+  }, 'unfiltered scenes in descending rating order after applying Top rated');
 
   await _search(tester, l10n, sceneTitle);
   await pumpUntil(tester, sceneCard(sceneTitle));
-}
-
-// Independent, uncached server reads distinguish real writes from UI state.
-Future<Map<String, dynamic>> _stash(
-  HttpClient client,
-  String query,
-  Map<String, Object?> variables,
-) async {
-  final request = await client.postUrl(Uri.parse(stashUrl).resolve('/graphql'));
-  request.headers.set('ApiKey', stashApiKey);
-  request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
-  request.write(jsonEncode({'query': query, 'variables': variables}));
-  final response = await request.close();
-  final body = await utf8.decoder.bind(response).join();
-  expect(response.statusCode, 200, reason: body);
-  final result = jsonDecode(body) as Map<String, dynamic>;
-  expect(result['errors'], isNull, reason: body);
-  return result['data'] as Map<String, dynamic>;
-}
-
-Future<Map<String, dynamic>> _readScene(HttpClient client, String id) async {
-  final data = await _stash(
-    client,
-    r'''
-    query SceneState($id: ID!) {
-      findScene(id: $id) { rating100 resume_time play_duration play_history }
-    }
-  ''',
-    {'id': id},
-  );
-  return data['findScene'] as Map<String, dynamic>;
-}
-
-Future<void> _restoreScene(
-  HttpClient client,
-  String id,
-  Map<String, dynamic> original,
-) async {
-  final current = await _readScene(client, id);
-  if (current['rating100'] != original['rating100']) {
-    await _stash(
-      client,
-      r'''
-      mutation RestoreRating($input: SceneUpdateInput!) {
-        sceneUpdate(input: $input) { rating100 }
-      }
-    ''',
-      {
-        'input': {'id': id, 'rating100': original['rating100']},
-      },
-    );
-  }
-  if (current['resume_time'] != original['resume_time'] ||
-      current['play_duration'] != original['play_duration']) {
-    await _stash(
-      client,
-      r'''
-      mutation RestoreActivity($id: ID!, $resume: Float, $duration: Float) {
-        sceneResetActivity(id: $id, reset_resume: true, reset_duration: true)
-        sceneSaveActivity(id: $id, resume_time: $resume, playDuration: $duration)
-      }
-    ''',
-      {
-        'id': id,
-        'resume': original['resume_time'],
-        'duration': original['play_duration'],
-      },
-    );
-  }
-  final originalPlays = (original['play_history'] as List).toSet();
-  final newPlays = (current['play_history'] as List)
-      .where((time) => !originalPlays.contains(time))
-      .toList();
-  if (newPlays.isNotEmpty) {
-    await _stash(
-      client,
-      r'''
-      mutation RestorePlays($id: ID!, $times: [Timestamp!]) {
-        sceneDeletePlay(id: $id, times: $times) { count }
-      }
-    ''',
-      {'id': id, 'times': newPlays},
-    );
-  }
-  expect(
-    await _readScene(client, id),
-    original,
-    reason: 'restore scene fixture',
-  );
 }
 
 Future<void> _exerciseScene(WidgetTester tester, AppLocalizations l10n) async {
@@ -225,8 +147,8 @@ Future<void> _exerciseScene(WidgetTester tester, AppLocalizations l10n) async {
   final id = tester.widget<SceneCard>(card).scene.id;
   final server = HttpClient();
   addTearDown(() => server.close(force: true));
-  final original = await _readScene(server, id);
-  addTearDown(() => _restoreScene(server, id, original));
+  final original = await readStashScene(server, id);
+  addTearDown(() => restoreStashScene(server, id, original));
   final container = ProviderScope.containerOf(tester.element(card));
   final playerNotifier = container.read(playerStateProvider.notifier);
   final surface = find.byWidgetPredicate(
@@ -351,7 +273,7 @@ Future<void> _exerciseScene(WidgetTester tester, AppLocalizations l10n) async {
     await pumpUntil(tester, oneStar);
     await stopScene();
 
-    final saved = await _readScene(server, id);
+    final saved = await readStashScene(server, id);
     expect(saved['rating100'], 20);
     expect(saved['resume_time'], closeTo(pausedAt.inMilliseconds / 1000, 1));
 
@@ -474,7 +396,12 @@ void main() {
         await cacheDir.create(recursive: true);
         final support = await cacheDir.createTemp('stashflow-e2e-support-');
         supportPath = support.path;
-        addTearDown(() => support.delete(recursive: true));
+        // Best-effort: late app writes can race the recursive delete (ENOTEMPTY).
+        addTearDown(
+          () => support
+              .delete(recursive: true)
+              .then<void>((_) {}, onError: (Object _) {}),
+        );
       }
       PathProviderPlatform.instance = _IsolatedSupportPath(
         platform,

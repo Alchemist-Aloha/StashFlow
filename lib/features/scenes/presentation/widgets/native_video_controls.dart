@@ -25,6 +25,10 @@ import '../../../../core/presentation/providers/desktop_settings_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/frosted_surface.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
+import '../../../../core/tv/tv_key_handler.dart';
+import '../../../../core/tv/tv_quick_menu.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
@@ -55,6 +59,7 @@ class NativeVideoControls extends ConsumerStatefulWidget {
     this.onTransformationDelta,
     this.onInlineVerticalDrag,
     this.showControls = true,
+    this.isFullscreenSurface = false,
     super.key,
   });
 
@@ -73,6 +78,9 @@ class NativeVideoControls extends ConsumerStatefulWidget {
   /// volume drags apply only in fullscreen.
   final ValueChanged<double>? onInlineVerticalDrag;
   final bool showControls;
+
+  /// Only the fullscreen surface owns TV playback focus and Back handlers.
+  final bool isFullscreenSurface;
 
   @override
   ConsumerState<NativeVideoControls> createState() =>
@@ -120,6 +128,25 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   Keybinds? _lastKeybinds;
   late Stream<int> _positionSecondsStream;
   late Stream<Duration> _throttledPositionStream;
+  final TvKeyPressTracker _tvKeyTracker = TvKeyPressTracker();
+  final FocusNode _tvPlayerFocusNode = FocusNode(debugLabel: 'tv_video_player');
+  final FocusNode _tvPlayPauseFocusNode = FocusNode(
+    debugLabel: 'tv_video_play_pause',
+  );
+  final FocusNode _tvProgressFocusNode = FocusNode(
+    debugLabel: 'tv_video_progress',
+  );
+  bool _tvProgressFocused = false;
+
+  /// HUD control that held focus when the HUD auto-hid; revealing the HUD
+  /// returns there (e.g. the progress bar after seeking) instead of Play.
+  FocusNode? _tvHudFocusToRestore;
+  bool _tvFastForwardActive = false;
+  Duration? _tvPendingSeekTarget;
+  int _tvAccumulatedSeekSeconds = 0;
+  Timer? _tvPendingSeekResetTimer;
+  VoidCallback? _unregisterTvLongBack;
+  VoidCallback? _unregisterTvBackInterceptor;
 
   static Stream<Duration> _createThrottledPositionStream(
     Stream<Duration> source,
@@ -183,6 +210,25 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
         },
       );
     }
+
+    if (widget.isFullscreenSurface && ref.read(androidTvModeProvider)) {
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleTvLongBack,
+      );
+      _unregisterTvBackInterceptor = AndroidTvPlatform.registerBackInterceptor(
+        _handleTvShortBack,
+      );
+      if (ref.read(playerStateProvider).isFullScreen) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_controlsVisible) {
+            _focusTvHudPrimaryControl();
+          } else if (_tvPlayerFocusNode.canRequestFocus) {
+            _tvPlayerFocusNode.requestFocus();
+          }
+        });
+      }
+    }
   }
 
   @override
@@ -210,11 +256,341 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     _cancelAutoHide();
     _seekFeedbackTimer?.cancel();
     _feedbackTimer?.cancel();
+    _tvPendingSeekResetTimer?.cancel();
     _desktopSettingsSubscription?.close();
+    _unregisterTvLongBack?.call();
+    _unregisterTvBackInterceptor?.call();
+    _tvKeyTracker.dispose();
+    _tvPlayerFocusNode.dispose();
+    _tvPlayPauseFocusNode.dispose();
+    _tvProgressFocusNode.dispose();
     for (final sub in _subscriptions) {
       unawaited(sub.cancel());
     }
     super.dispose();
+  }
+
+  bool _handleTvLongBack() {
+    if (!mounted || !ref.read(playerStateProvider).isFullScreen) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    // Exit fullscreen and pop straight back to the scene grid.
+    widget.onFullScreenToggle?.call();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && context.canPop()) {
+        context.pop();
+      }
+    });
+    return true;
+  }
+
+  void _focusTvHudPrimaryControl() {
+    if (!mounted || !_controlsVisible) return;
+    final restore = _tvHudFocusToRestore;
+    _tvHudFocusToRestore = null;
+    if (restore != null && restore.context != null && restore.canRequestFocus) {
+      restore.requestFocus();
+    } else if (_tvPlayPauseFocusNode.canRequestFocus) {
+      _tvPlayPauseFocusNode.requestFocus();
+    } else if (_tvProgressFocusNode.canRequestFocus) {
+      _tvProgressFocusNode.requestFocus();
+    }
+  }
+
+  bool _handleTvShortBack() {
+    if (!mounted || !ref.read(playerStateProvider).isFullScreen) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    if (_showSpeedSlider) {
+      setState(() => _showSpeedSlider = false);
+      _scheduleAutoHide();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _focusTvHudPrimaryControl();
+      });
+      return true;
+    }
+    if (_controlsVisible) {
+      _hideTvHud();
+      return true;
+    }
+    return false;
+  }
+
+  void _showTvHud() {
+    if (!mounted) return;
+    if (!_controlsVisible) {
+      setState(() => _controlsVisible = true);
+    }
+    _scheduleAutoHide();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _focusTvHudPrimaryControl();
+    });
+  }
+
+  void _hideTvHud() {
+    if (!mounted || !_controlsVisible) return;
+    _cancelAutoHide();
+    setState(() {
+      _controlsVisible = false;
+      _showSpeedSlider = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _tvPlayerFocusNode.canRequestFocus) {
+        _tvPlayerFocusNode.requestFocus();
+      }
+    });
+  }
+
+  void _tvSeekRelativeSeconds(int deltaSeconds, {required bool keepHudHidden}) {
+    final castState = ref.read(castServiceProvider);
+    final duration = widget.controller.player.state.duration;
+    if (duration <= Duration.zero) return;
+
+    final livePosition = castState.isCasting
+        ? castState.remotePosition
+        : widget.controller.player.state.position;
+    final basePosition = _tvPendingSeekTarget ?? livePosition;
+    final wasPlaying = castState.isCasting
+        ? castState.remoteIsPlaying
+        : widget.controller.player.state.playing;
+
+    var target = basePosition + Duration(seconds: deltaSeconds);
+    if (target < Duration.zero) target = Duration.zero;
+    if (target > duration) target = duration;
+
+    // Accumulate rapid presses in the same direction so sequential Left/Right
+    // clicks advance smoothly before async player seeks settle.
+    if ((_tvAccumulatedSeekSeconds > 0 && deltaSeconds < 0) ||
+        (_tvAccumulatedSeekSeconds < 0 && deltaSeconds > 0)) {
+      _tvAccumulatedSeekSeconds = deltaSeconds;
+    } else {
+      _tvAccumulatedSeekSeconds += deltaSeconds;
+    }
+    _tvPendingSeekTarget = target;
+    _tvPendingSeekResetTimer?.cancel();
+    _tvPendingSeekResetTimer = Timer(const Duration(milliseconds: 800), () {
+      _tvPendingSeekTarget = null;
+      _tvAccumulatedSeekSeconds = 0;
+    });
+
+    unawaited(_seekToKeepingPlayback(target, keepPlayingAfterSeek: wasPlaying));
+    _showSeekFeedback(_tvAccumulatedSeekSeconds, transient: true);
+    if (!keepHudHidden && _controlsVisible) {
+      _scheduleAutoHide();
+    }
+  }
+
+  void _startTvFastForward() {
+    if (_tvFastForwardActive) return;
+    _tvFastForwardActive = true;
+    _originalSpeed = widget.controller.player.state.rate;
+    _currentSpeed = 2.0;
+    unawaited(widget.controller.player.setRate(_currentSpeed));
+    _showFeedback(Icons.fast_forward, '2.0x');
+  }
+
+  void _endTvFastForward() {
+    if (!_tvFastForwardActive) return;
+    _tvFastForwardActive = false;
+    unawaited(widget.controller.player.setRate(_originalSpeed));
+    if (mounted) {
+      setState(() => _feedbackVisible = false);
+    }
+  }
+
+  void _startTvScrub(int direction) {
+    final durationMs = widget.controller.player.state.duration.inMilliseconds;
+    if (durationMs <= 0) return;
+    final castState = ref.read(castServiceProvider);
+    final currentPos = castState.isCasting
+        ? castState.remotePosition
+        : widget.controller.player.state.position;
+    _wasPlayingBeforeScrub = castState.isCasting
+        ? castState.remoteIsPlaying
+        : widget.controller.player.state.playing;
+    _cancelAutoHide();
+    final stepMs = direction * 10000;
+    final nextMs = (currentPos.inMilliseconds + stepMs)
+        .clamp(0, durationMs)
+        .toDouble();
+    setState(() {
+      _isScrubbing = true;
+      _scrubMs = nextMs;
+      _controlsVisible = true;
+    });
+    _showSeekFeedback(direction * 10);
+  }
+
+  void _tickTvScrub(int direction, int tickCount) {
+    if (!_isScrubbing) return;
+    final durationMs = widget.controller.player.state.duration.inMilliseconds;
+    if (durationMs <= 0) return;
+    final stepSeconds = tickCount <= 4
+        ? 10
+        : tickCount <= 10
+        ? 30
+        : 60;
+    final nextMs = (_scrubMs + direction * stepSeconds * 1000)
+        .clamp(0, durationMs.toDouble())
+        .toDouble();
+    setState(() => _scrubMs = nextMs);
+    _showSeekFeedback(direction * stepSeconds);
+  }
+
+  void _commitTvScrub() {
+    if (!_isScrubbing) return;
+    final target = Duration(milliseconds: _scrubMs.round());
+    final resume = _wasPlayingBeforeScrub;
+    setState(() {
+      _isScrubbing = false;
+      _scrubMs = 0;
+      _seekFeedbackSeconds = null;
+    });
+    _wasPlayingBeforeScrub = false;
+    unawaited(_seekToKeepingPlayback(target, keepPlayingAfterSeek: resume));
+    _scheduleAutoHide();
+  }
+
+  void _openTvPlayerQuickSettings() {
+    final castState = ref.read(castServiceProvider);
+    final isPlaying = castState.isCasting
+        ? castState.remoteIsPlaying
+        : widget.controller.player.state.playing;
+    final currentRate = widget.controller.player.state.rate;
+    final queueState = ref.read(playbackQueueProvider);
+    final hasPrev =
+        queueState.currentIndex > 0 &&
+        queueState.currentIndex < queueState.sequence.length;
+    final hasNext =
+        queueState.currentIndex >= 0 &&
+        queueState.currentIndex < queueState.sequence.length - 1;
+
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: context.l10n.tv_player_quick_settings,
+        actions: [
+          TvQuickAction(
+            icon: isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            label: isPlaying
+                ? context.l10n.common_pause
+                : context.l10n.common_play,
+            highlighted: true,
+            onSelected: _togglePlay,
+          ),
+          if (hasNext)
+            TvQuickAction(
+              icon: Icons.skip_next_rounded,
+              label: context.l10n.common_skip_next,
+              onSelected: () =>
+                  unawaited(ref.read(playerStateProvider.notifier).playNext()),
+            ),
+          if (hasPrev)
+            TvQuickAction(
+              icon: Icons.skip_previous_rounded,
+              label: context.l10n.common_skip_previous,
+              onSelected: () => unawaited(
+                ref.read(playerStateProvider.notifier).playPrevious(),
+              ),
+            ),
+          TvQuickAction(
+            icon: Icons.queue_music_rounded,
+            label: context.l10n.player_control_playlist,
+            onSelected: _openPlaylist,
+          ),
+          TvQuickAction(
+            icon: Icons.speed_rounded,
+            label:
+                '${context.l10n.common_playback_speed} (${currentRate.toStringAsFixed(2)}x)',
+            onSelected: () {
+              final nextRate = currentRate < 1.25
+                  ? 1.25
+                  : currentRate < 1.5
+                  ? 1.5
+                  : currentRate < 2.0
+                  ? 2.0
+                  : 1.0;
+              unawaited(widget.controller.player.setRate(nextRate));
+              _showFeedback(Icons.speed_rounded, '${nextRate}x');
+            },
+          ),
+          if (widget.onRandomScene != null)
+            TvQuickAction(
+              icon: Icons.casino_outlined,
+              label: context.l10n.random_scene,
+              onSelected: widget.onRandomScene!,
+            ),
+          if (widget.onFullScreenToggle != null)
+            TvQuickAction(
+              icon: Icons.fullscreen_exit_rounded,
+              label: context.l10n.common_exit_fullscreen,
+              onSelected: widget.onFullScreenToggle!,
+            ),
+        ],
+      ),
+    );
+  }
+
+  KeyEventResult _handleTvKeyEvent(FocusNode node, KeyEvent event) {
+    if (!ref.read(playerStateProvider).isFullScreen) {
+      return KeyEventResult.ignored;
+    }
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      return KeyEventResult.ignored;
+    }
+    final button = classifyTvRemoteKey(event.logicalKey);
+    if (button == null) {
+      return KeyEventResult.ignored;
+    }
+    if (button == TvRemoteButton.back) {
+      if (event is KeyDownEvent && _handleTvShortBack()) {
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+
+    if (_controlsVisible && !_isScrubbing) {
+      if (event is KeyDownEvent) {
+        _scheduleAutoHide();
+        // If the overlay container itself holds focus instead of a child
+        // control, move focus onto the primary HUD button so D-pad works
+        // immediately.
+        if (_tvPlayerFocusNode.hasPrimaryFocus) {
+          _focusTvHudPrimaryControl();
+          return KeyEventResult.handled;
+        }
+      }
+      return KeyEventResult.ignored;
+    }
+
+    return _tvKeyTracker.handleKeyEvent(event, {
+      TvRemoteButton.confirm: TvButtonBinding(
+        onShortPress: _showTvHud,
+        onLongPress: _startTvFastForward,
+        onLongPressEnd: _endTvFastForward,
+      ),
+      TvRemoteButton.left: TvButtonBinding(
+        onShortPress: () => _tvSeekRelativeSeconds(-10, keepHudHidden: true),
+        onLongPress: () => _startTvScrub(-1),
+        onLongPressTick: (tick) => _tickTvScrub(-1, tick),
+        onLongPressEnd: _commitTvScrub,
+      ),
+      TvRemoteButton.right: TvButtonBinding(
+        onShortPress: () => _tvSeekRelativeSeconds(10, keepHudHidden: true),
+        onLongPress: () => _startTvScrub(1),
+        onLongPressTick: (tick) => _tickTvScrub(1, tick),
+        onLongPressEnd: _commitTvScrub,
+      ),
+      TvRemoteButton.up: TvButtonBinding(
+        onShortPress: _showTvHud,
+        onLongPress: _openPlaylist,
+      ),
+      TvRemoteButton.down: TvButtonBinding(
+        onShortPress: _showTvHud,
+        onLongPress: _openTvPlayerQuickSettings,
+      ),
+    });
   }
 
   void _onVideoTick() {
@@ -251,14 +627,34 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     final isPlaying = widget.controller.player.state.playing;
     if (!isPlaying || _isScrubbing) return;
 
+    final configuredSeconds = ref
+        .read(playerStateProvider)
+        .controlsAutoHideSeconds;
     final delay = Duration(
-      seconds: ref.read(playerStateProvider).controlsAutoHideSeconds,
+      seconds: ref.read(androidTvModeProvider)
+          ? math.max(5, configuredSeconds)
+          : configuredSeconds,
     );
     _hideControlsTimer = Timer(delay, () {
       if (!mounted) return;
       final stillPlaying = widget.controller.player.state.playing;
       if (!stillPlaying || _isScrubbing || !_controlsVisible) return;
+      final focused = FocusManager.instance.primaryFocus;
+      if (focused != null && focused.ancestors.contains(_tvPlayerFocusNode)) {
+        _tvHudFocusToRestore = focused;
+      }
       setState(() => _controlsVisible = false);
+      if (widget.isFullscreenSurface &&
+          ref.read(androidTvModeProvider) &&
+          ref.read(playerStateProvider).isFullScreen) {
+        // After the frame that excludes the hidden controls; requested earlier,
+        // that exclusion drops focus to the overlay scope and keys go dead.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tvPlayerFocusNode.canRequestFocus) {
+            _tvPlayerFocusNode.requestFocus();
+          }
+        });
+      }
     });
   }
 
@@ -712,26 +1108,40 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           ),
           const SizedBox(width: 8),
           Expanded(
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 2,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-                activeTrackColor: colorScheme.primary,
-                inactiveTrackColor: colorScheme.onSurfaceVariant.withValues(
-                  alpha: 0.25,
+            child: TvSliderWrapper(
+              value: playbackSpeed.clamp(0.25, 3.0),
+              min: 0.25,
+              max: 3.0,
+              step: 0.25,
+              onChanged: (v) {
+                unawaited(widget.controller.player.setRate(v));
+                _showControlsTemporarily();
+              },
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 2,
+                  thumbShape: const RoundSliderThumbShape(
+                    enabledThumbRadius: 6,
+                  ),
+                  overlayShape: const RoundSliderOverlayShape(
+                    overlayRadius: 12,
+                  ),
+                  activeTrackColor: colorScheme.primary,
+                  inactiveTrackColor: colorScheme.onSurfaceVariant.withValues(
+                    alpha: 0.25,
+                  ),
+                  thumbColor: colorScheme.primary,
                 ),
-                thumbColor: colorScheme.primary,
-              ),
-              child: Slider(
-                value: playbackSpeed.clamp(0.25, 3.0),
-                min: 0.25,
-                max: 3.0,
-                divisions: 11,
-                onChanged: (v) {
-                  unawaited(widget.controller.player.setRate(v));
-                  _showControlsTemporarily();
-                },
+                child: Slider(
+                  value: playbackSpeed.clamp(0.25, 3.0),
+                  min: 0.25,
+                  max: 3.0,
+                  divisions: 11,
+                  onChanged: (v) {
+                    unawaited(widget.controller.player.setRate(v));
+                    _showControlsTemporarily();
+                  },
+                ),
               ),
             ),
           ),
@@ -947,14 +1357,17 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
             queueState.currentIndex < queueState.sequence.length)
         ? queueState.sequence[queueState.currentIndex - 1]
         : null;
-    final showTransportControls =
-        _controlsVisible &&
-        !_isScrubbing &&
-        _dragSeekTarget == null &&
-        _seekFeedbackSeconds == null &&
-        !_feedbackVisible;
-
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
+    final isAndroidTv = ref.watch(androidTvModeProvider);
+    final ownsTvInput = isAndroidTv && widget.isFullscreenSurface;
+    final showTransportControls = isAndroidTv
+        ? _controlsVisible && !_isScrubbing
+        : _controlsVisible &&
+              !_isScrubbing &&
+              _dragSeekTarget == null &&
+              _seekFeedbackSeconds == null &&
+              !_feedbackVisible;
+    final useBottomTransport = isDesktop || isAndroidTv;
     final transportControls = IgnorePointer(
       ignoring: !showTransportControls,
       child: ExcludeFocus(
@@ -963,6 +1376,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           opacity: showTransportControls ? 1 : 0,
           duration: const Duration(milliseconds: 180),
           child: VideoTransportControls(
+            playPauseFocusNode: isAndroidTv ? _tvPlayPauseFocusNode : null,
             isPlaying: effectivePlaying,
             isFullScreen: isFullScreen,
             previousScene: previousScene,
@@ -988,7 +1402,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     Widget utilityControls(PlayerControlPlacement placement) =>
         VideoPlaybackControls(
           transportControls:
-              isDesktop && placement == PlayerControlPlacement.bottom
+              useBottomTransport && placement == PlayerControlPlacement.bottom
               ? transportControls
               : null,
           placement: placement,
@@ -1037,9 +1451,13 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     return PopScope(
       canPop: !_isScrubbing,
       child: CallbackShortcuts(
-        bindings: bindings,
+        bindings: isAndroidTv ? const {} : bindings,
         child: Focus(
-          autofocus: true,
+          focusNode: isAndroidTv ? _tvPlayerFocusNode : null,
+          autofocus: !isAndroidTv || !_controlsVisible,
+          canRequestFocus: !isAndroidTv || !_controlsVisible,
+          skipTraversal: isAndroidTv && _controlsVisible,
+          onKeyEvent: ownsTvInput ? _handleTvKeyEvent : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
               return BackdropGroup(
@@ -1497,47 +1915,56 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                         top: 8,
                         left: 8,
                         right: 8,
-                        child: SafeArea(
-                          child: AnimatedOpacity(
-                            opacity: _controlsVisible ? 1 : 0,
-                            duration: const Duration(milliseconds: 180),
-                            child: Row(
-                              children: [
-                                IconButton(
-                                  tooltip: context.l10n.common_exit_fullscreen,
-                                  style: playerOverlayButtonStyle(context),
-                                  icon: const Icon(Icons.arrow_back_rounded),
-                                  onPressed: () {
-                                    widget.onFullScreenToggle?.call();
-                                    _showControlsTemporarily();
-                                  },
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    widget.scene.displayTitle,
-                                    style: context.textTheme.bodyMedium
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontSize: context.fontSizes.body,
-                                          fontWeight: FontWeight.bold,
-                                          shadows: [
-                                            const Shadow(
-                                              blurRadius: 4,
-                                              color: Colors.black54,
-                                              offset: Offset(0, 2),
+                        child: ExcludeFocus(
+                          excluding: isAndroidTv && !_controlsVisible,
+                          child: IgnorePointer(
+                            ignoring: !_controlsVisible,
+                            child: SafeArea(
+                              child: AnimatedOpacity(
+                                opacity: _controlsVisible ? 1 : 0,
+                                duration: const Duration(milliseconds: 180),
+                                child: Row(
+                                  children: [
+                                    IconButton(
+                                      tooltip:
+                                          context.l10n.common_exit_fullscreen,
+                                      style: playerOverlayButtonStyle(context),
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                      ),
+                                      onPressed: () {
+                                        widget.onFullScreenToggle?.call();
+                                        _showControlsTemporarily();
+                                      },
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        widget.scene.displayTitle,
+                                        style: context.textTheme.bodyMedium
+                                            ?.copyWith(
+                                              color: Colors.white,
+                                              fontSize: context.fontSizes.body,
+                                              fontWeight: FontWeight.bold,
+                                              shadows: [
+                                                const Shadow(
+                                                  blurRadius: 4,
+                                                  color: Colors.black54,
+                                                  offset: Offset(0, 2),
+                                                ),
+                                              ],
                                             ),
-                                          ],
-                                        ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    utilityControls(
+                                      PlayerControlPlacement.topRight,
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 8),
-                                utilityControls(
-                                  PlayerControlPlacement.topRight,
-                                ),
-                              ],
+                              ),
                             ),
                           ),
                         ),
@@ -1553,147 +1980,238 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                       ),
                     ),
 
-                    if (!isDesktop)
+                    if (!useBottomTransport)
                       Positioned.fill(child: Center(child: transportControls)),
 
                     // Bottom Control Bar
                     Align(
                       alignment: Alignment.bottomCenter,
-                      child: IgnorePointer(
-                        ignoring: !_controlsVisible,
-                        child: AnimatedSlide(
-                          offset: _controlsVisible
-                              ? Offset.zero
-                              : const Offset(0, 0.08),
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeOutCubic,
-                          child: AnimatedOpacity(
-                            opacity: _controlsVisible ? 1 : 0,
-                            duration: const Duration(milliseconds: 180),
-                            child: RepaintBoundary(
-                              child: GestureDetector(
-                                onTap: () {},
-                                behavior: HitTestBehavior.opaque,
-                                child: Container(
-                                  margin: EdgeInsets.fromLTRB(
-                                    compact ? 3 : 6,
-                                    0,
-                                    compact ? 3 : 6,
-                                    compact ? 3 : 6,
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: compact ? 4 : 6,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      _buildSpeedSliderPanel(
-                                        colorScheme,
-                                        playbackSpeed,
-                                      ),
-                                      StreamBuilder<int>(
-                                        stream: _positionSecondsStream,
-                                        builder: (context, snapshot) {
-                                          final streamedSeconds =
-                                              castState.isCasting
-                                              ? castState
-                                                    .remotePosition
-                                                    .inSeconds
-                                              : (snapshot.data ??
-                                                    widget
-                                                        .controller
-                                                        .player
-                                                        .state
-                                                        .position
-                                                        .inSeconds);
-                                          final positionSeconds = _isScrubbing
-                                              ? (_scrubMs / 1000).round()
-                                              : streamedSeconds;
-                                          final durationSeconds = widget
-                                              .controller
-                                              .player
-                                              .state
-                                              .duration
-                                              .inSeconds;
+                      child: ExcludeFocus(
+                        excluding: isAndroidTv && !_controlsVisible,
+                        child: IgnorePointer(
+                          ignoring: !_controlsVisible,
+                          child: AnimatedSlide(
+                            offset: _controlsVisible
+                                ? Offset.zero
+                                : const Offset(0, 0.08),
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOutCubic,
+                            child: AnimatedOpacity(
+                              opacity: _controlsVisible ? 1 : 0,
+                              duration: const Duration(milliseconds: 180),
+                              child: RepaintBoundary(
+                                child: GestureDetector(
+                                  onTap: () {},
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Container(
+                                    margin: EdgeInsets.fromLTRB(
+                                      compact ? 3 : 6,
+                                      0,
+                                      compact ? 3 : 6,
+                                      compact ? 3 : 6,
+                                    ),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: compact ? 4 : 6,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _buildSpeedSliderPanel(
+                                          colorScheme,
+                                          playbackSpeed,
+                                        ),
+                                        StreamBuilder<int>(
+                                          stream: _positionSecondsStream,
+                                          builder: (context, snapshot) {
+                                            final streamedSeconds =
+                                                castState.isCasting
+                                                ? castState
+                                                      .remotePosition
+                                                      .inSeconds
+                                                : (snapshot.data ??
+                                                      widget
+                                                          .controller
+                                                          .player
+                                                          .state
+                                                          .position
+                                                          .inSeconds);
+                                            final positionSeconds = _isScrubbing
+                                                ? (_scrubMs / 1000).round()
+                                                : streamedSeconds;
+                                            final durationSeconds = widget
+                                                .controller
+                                                .player
+                                                .state
+                                                .duration
+                                                .inSeconds;
 
-                                          return Row(
-                                            children: [
-                                              _buildTimePill(
-                                                context,
-                                                formatClockDuration(
-                                                  positionSeconds,
+                                            return Row(
+                                              children: [
+                                                _buildTimePill(
+                                                  context,
+                                                  formatClockDuration(
+                                                    positionSeconds,
+                                                  ),
+                                                  compact: compact,
+                                                  blur: _controlsVisible,
                                                 ),
-                                                compact: compact,
-                                                blur: _controlsVisible,
-                                              ),
-                                              const Spacer(),
-                                              _buildTimePill(
-                                                context,
-                                                formatClockDuration(
-                                                  durationSeconds,
+                                                const Spacer(),
+                                                _buildTimePill(
+                                                  context,
+                                                  formatClockDuration(
+                                                    durationSeconds,
+                                                  ),
+                                                  compact: compact,
+                                                  blur: _controlsVisible,
                                                 ),
-                                                compact: compact,
-                                                blur: _controlsVisible,
-                                              ),
-                                            ],
-                                          );
-                                        },
-                                      ),
-                                      SizedBox(height: compact ? 2 : 4),
-                                      Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: compact ? 1 : 2,
-                                        ),
-                                        child: VideoProgressBar(
-                                          durationMs: durationMs,
-                                          positionStream: castState.isCasting
-                                              ? Stream<Duration>.value(
-                                                  castState.remotePosition,
-                                                )
-                                              : _throttledPositionStream,
-                                          initialPositionMs: effectivePosition
-                                              .inMilliseconds
-                                              .toDouble(),
-                                          isScrubbing: _isScrubbing,
-                                          currentScrubValue: _scrubMs,
-                                          onChangeStart: (v) {
-                                            _wasPlayingBeforeScrub =
-                                                effectivePlaying;
-                                            _cancelAutoHide();
-                                            setState(() {
-                                              _isScrubbing = true;
-                                              _scrubMs = v;
-                                              _controlsVisible = true;
-                                            });
-                                          },
-                                          onChanged: (v) {
-                                            setState(() => _scrubMs = v);
-                                          },
-                                          onChangeEnd: (v) {
-                                            final target = Duration(
-                                              milliseconds: v.round(),
+                                              ],
                                             );
-                                            unawaited(() async {
-                                              await _seekToKeepingPlayback(
-                                                target,
-                                                keepPlayingAfterSeek:
-                                                    _wasPlayingBeforeScrub,
-                                              );
-                                            }());
-                                            setState(() {
-                                              _isScrubbing = false;
-                                              _scrubMs = 0;
-                                            });
-                                            _wasPlayingBeforeScrub = false;
-                                            _scheduleAutoHide();
                                           },
                                         ),
-                                      ),
-                                      SizedBox(height: compact ? 1 : 2),
-                                      utilityControls(
-                                        PlayerControlPlacement.bottom,
-                                      ),
-                                    ],
+                                        SizedBox(height: compact ? 2 : 4),
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: compact ? 1 : 2,
+                                          ),
+                                          child: () {
+                                            final progressBar = VideoProgressBar(
+                                              durationMs: durationMs,
+                                              positionStream:
+                                                  castState.isCasting
+                                                  ? Stream<Duration>.value(
+                                                      castState.remotePosition,
+                                                    )
+                                                  : _throttledPositionStream,
+                                              initialPositionMs:
+                                                  effectivePosition
+                                                      .inMilliseconds
+                                                      .toDouble(),
+                                              isScrubbing: _isScrubbing,
+                                              currentScrubValue: _scrubMs,
+                                              onChangeStart: (v) {
+                                                _wasPlayingBeforeScrub =
+                                                    effectivePlaying;
+                                                _cancelAutoHide();
+                                                setState(() {
+                                                  _isScrubbing = true;
+                                                  _scrubMs = v;
+                                                  _controlsVisible = true;
+                                                });
+                                              },
+                                              onChanged: (v) {
+                                                setState(() => _scrubMs = v);
+                                              },
+                                              onChangeEnd: (v) {
+                                                final target = Duration(
+                                                  milliseconds: v.round(),
+                                                );
+                                                unawaited(() async {
+                                                  await _seekToKeepingPlayback(
+                                                    target,
+                                                    keepPlayingAfterSeek:
+                                                        _wasPlayingBeforeScrub,
+                                                  );
+                                                }());
+                                                setState(() {
+                                                  _isScrubbing = false;
+                                                  _scrubMs = 0;
+                                                });
+                                                _wasPlayingBeforeScrub = false;
+                                                _scheduleAutoHide();
+                                              },
+                                            );
+                                            if (!isAndroidTv) {
+                                              return progressBar;
+                                            }
+                                            return Focus(
+                                              key: const Key(
+                                                'tv_video_progress_bar',
+                                              ),
+                                              focusNode: _tvProgressFocusNode,
+                                              onFocusChange: (focused) {
+                                                if (_tvProgressFocused !=
+                                                    focused) {
+                                                  setState(
+                                                    () => _tvProgressFocused =
+                                                        focused,
+                                                  );
+                                                }
+                                              },
+                                              onKeyEvent: (node, event) {
+                                                if (event is! KeyDownEvent &&
+                                                    event is! KeyRepeatEvent) {
+                                                  return KeyEventResult.ignored;
+                                                }
+                                                final button =
+                                                    classifyTvRemoteKey(
+                                                      event.logicalKey,
+                                                    );
+                                                if (button ==
+                                                    TvRemoteButton.left) {
+                                                  _tvSeekRelativeSeconds(
+                                                    -10,
+                                                    keepHudHidden: false,
+                                                  );
+                                                  return KeyEventResult.handled;
+                                                }
+                                                if (button ==
+                                                    TvRemoteButton.right) {
+                                                  _tvSeekRelativeSeconds(
+                                                    10,
+                                                    keepHudHidden: false,
+                                                  );
+                                                  return KeyEventResult.handled;
+                                                }
+                                                if (button ==
+                                                        TvRemoteButton
+                                                            .confirm &&
+                                                    event is KeyDownEvent) {
+                                                  _togglePlay();
+                                                  return KeyEventResult.handled;
+                                                }
+                                                return KeyEventResult.ignored;
+                                              },
+                                              child: AnimatedContainer(
+                                                duration: const Duration(
+                                                  milliseconds: 120,
+                                                ),
+                                                curve: Curves.easeOutCubic,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        AppTheme.radiusSmall,
+                                                      ),
+                                                  color: _tvProgressFocused
+                                                      ? colorScheme.primary
+                                                            .withValues(
+                                                              alpha: 0.16,
+                                                            )
+                                                      : null,
+                                                  border: _tvProgressFocused
+                                                      ? Border.all(
+                                                          color: colorScheme
+                                                              .primary,
+                                                          width: 2.5,
+                                                        )
+                                                      : null,
+                                                ),
+                                                child: ExcludeFocus(
+                                                  child: progressBar,
+                                                ),
+                                              ),
+                                            );
+                                          }(),
+                                        ),
+                                        SizedBox(height: compact ? 1 : 2),
+                                        utilityControls(
+                                          PlayerControlPlacement.bottom,
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),

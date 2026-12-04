@@ -7,6 +7,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_focus_widgets.dart';
 import '../../domain/entities/scene_marker.dart';
 import 'scene_card.dart';
 import '../../../../core/utils/format_duration.dart';
@@ -45,8 +47,9 @@ class SceneMarkerCard extends StatelessWidget {
         ? marker.screenshot
         : marker.preview;
     final colorScheme = Theme.of(context).colorScheme;
+    final isAndroidTv = AndroidTvScope.of(context);
 
-    return Card(
+    final card = Card(
       margin: EdgeInsets.zero,
       color: colorScheme.primaryContainer.withValues(alpha: 0.3),
       shape: RoundedRectangleBorder(
@@ -54,6 +57,7 @@ class SceneMarkerCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
+        canRequestFocus: !isAndroidTv,
         onTap: () => _openMarker(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -75,6 +79,8 @@ class SceneMarkerCard extends StatelessWidget {
         ),
       ),
     );
+    if (!isAndroidTv) return card;
+    return TvFocusHighlight(onTap: () => _openMarker(context), child: card);
   }
 }
 

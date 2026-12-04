@@ -7,12 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
+import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/utils/app_log_store.dart';
+import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart'
     as entity;
 import 'package:stash_app_flutter/features/images/presentation/pages/image_fullscreen_page.dart';
@@ -1137,6 +1142,156 @@ void main() {
       );
       expect(focus.focusNode!.hasFocus, isTrue);
     });
+
+    testWidgets(
+      'TV pages images, focuses controls, and handles Back in order',
+      (tester) async {
+        mockRepository.withData([
+          for (var i = 1; i <= 7; i++)
+            entity.Image(
+              id: '$i',
+              title: 'Image $i',
+              files: const [],
+              paths: const entity.ImagePaths(),
+            ),
+        ]);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = await SharedPreferences.getInstance();
+        final router = GoRouter(
+          routes: [
+            GoRoute(
+              path: '/',
+              builder: (context, _) => TextButton(
+                onPressed: () => context.push('/viewer'),
+                child: const Text('Open viewer'),
+              ),
+            ),
+            GoRoute(
+              path: '/viewer',
+              builder: (_, _) => const ImageFullscreenPage(imageId: '1'),
+            ),
+          ],
+        );
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              androidTvModeProvider.overrideWithValue(true),
+              imageRepositoryProvider.overrideWithValue(mockRepository),
+            ],
+            child: AndroidTvScope(
+              isAndroidTv: true,
+              child: MaterialApp.router(
+                routerConfig: router,
+                localizationsDelegates: appLocalizationsDelegates,
+                supportedLocales: supportedAppLocales,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Open viewer'));
+        await tester.pumpAndSettle();
+        mockRepository.withEmpty();
+
+        const confirm = LogicalKeyboardKey.select;
+        const right = LogicalKeyboardKey.arrowRight;
+        const left = LogicalKeyboardKey.arrowLeft;
+        final header = find.byKey(const Key('image_viewer_header'));
+        final footer = find.byKey(const Key('image_viewer_footer'));
+        final expand = find.byKey(const Key('image_header_expand_button'));
+        final next = find.byKey(const Key('image_next_button'));
+        final slideshow = find.byKey(const Key('image_slideshow_button'));
+        FocusNode? buttonFocus(Finder button) =>
+            tester.widget<IconButton>(button).focusNode;
+
+        Future<void> press(LogicalKeyboardKey key) async {
+          await tester.sendKeyEvent(key);
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> hold(LogicalKeyboardKey key) async {
+          await tester.sendKeyDownEvent(key);
+          await tester.pump(const Duration(milliseconds: 500));
+          await tester.sendKeyUpEvent(key);
+          await tester.pumpAndSettle();
+        }
+
+        Future<void> back() async {
+          await tester.binding.handlePopRoute();
+          await tester.pumpAndSettle();
+        }
+
+        expect(header, findsNothing);
+        await press(left);
+        expect(_currentImageId(tester), '1');
+        await press(right);
+        expect(_currentImageId(tester), '2');
+        await hold(right);
+        expect(_currentImageId(tester), '7');
+        await press(right);
+        expect(_currentImageId(tester), '7');
+        await hold(left);
+        expect(_currentImageId(tester), '2');
+
+        await press(LogicalKeyboardKey.arrowUp);
+        expect(buttonFocus(expand)?.hasPrimaryFocus, isTrue);
+        await press(confirm);
+        expect(find.byKey(const Key('image_info_button')), findsOneWidget);
+        await back();
+        expect(header, findsNothing);
+        expect(_currentImageId(tester), '2');
+
+        await press(LogicalKeyboardKey.arrowDown);
+        expect(buttonFocus(slideshow)?.hasPrimaryFocus, isTrue);
+        await press(right);
+        expect(
+          Focus.of(
+            tester.element(
+              find.descendant(
+                of: next,
+                matching: find.byIcon(Icons.chevron_right_rounded),
+              ),
+            ),
+          ).hasPrimaryFocus,
+          isTrue,
+        );
+        await press(confirm);
+        expect(_currentImageId(tester), '3');
+        await back();
+        expect(footer, findsNothing);
+
+        await tester.sendKeyDownEvent(confirm);
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.sendKeyRepeatEvent(confirm);
+        expect(find.text('Toggle slideshow'), findsNothing);
+        await tester.sendKeyUpEvent(confirm);
+        await tester.pumpAndSettle();
+        expect(find.text('Toggle slideshow'), findsOneWidget);
+        expect(footer, findsNothing);
+        await back();
+        await press(confirm);
+        expect(buttonFocus(slideshow)?.hasPrimaryFocus, isTrue);
+        await press(confirm);
+        expect(find.text('Start Slideshow'), findsOneWidget);
+        await press(LogicalKeyboardKey.arrowDown);
+        await press(right);
+        expect(find.text('Interval: 3.5s'), findsOneWidget);
+        await press(LogicalKeyboardKey.arrowDown);
+        await press(right);
+        expect(find.text('Interval: 3.5s'), findsOneWidget);
+        expect(
+          tester.widget<Slider>(find.byType(Slider).last).value,
+          greaterThan(380),
+        );
+        await back();
+        await back();
+        expect(footer, findsNothing);
+        await back();
+        expect(find.text('Open viewer'), findsOneWidget);
+      },
+    );
 
     testWidgets('rapid arrow presses advance once per input', (tester) async {
       await _pumpKeyboardGallery(tester, mockRepository, count: 5);

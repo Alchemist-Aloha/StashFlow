@@ -1413,5 +1413,15 @@
   "tools_job_eta": "Noch etwa {seconds} Sekunden",
   "tools_stop_job": "Aufgabe stoppen",
   "tools_stop_all_jobs": "Alle Serveraufgaben stoppen",
-  "tools_stop_failed": "Aufgabe konnte nicht gestoppt werden. Server-Warteschlange prüfen und erneut versuchen."
+  "tools_stop_failed": "Aufgabe konnte nicht gestoppt werden. Server-Warteschlange prüfen und erneut versuchen.",
+  "tv_quick_menu": "Schnellmenü",
+  "tv_now_playing": "Aktuelle Wiedergabe",
+  "tv_scroll_to_top": "Nach oben scrollen",
+  "tv_press_back_again_to_exit": "Zum Beenden erneut Zurück drücken",
+  "tv_quick_menu_hint": "OK halten für Details · Links halten für Menü · Oben halten für Kopfleiste · Zurück halten für Schnellmenü",
+  "tv_watch_fullscreen": "Im Vollbild ansehen",
+  "tv_player_quick_settings": "Player-Einstellungen",
+  "tv_image_zoom_toggle": "Zoom umschalten",
+  "tv_toggle_slideshow": "Diashow umschalten",
+  "tv_navigation_menu": "Navigationsmenü"
 }

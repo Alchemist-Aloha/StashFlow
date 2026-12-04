@@ -15,6 +15,9 @@ import '../theme/app_theme.dart';
 import '../../utils/responsive.dart';
 import '../providers/desktop_capabilities_provider.dart';
 import '../providers/layout_settings_provider.dart';
+import '../../tv/android_tv_provider.dart';
+import '../../tv/tv_key_handler.dart';
+import '../../tv/tv_quick_menu.dart';
 import 'error_state_view.dart';
 import 'pagination_feedback.dart';
 import 'frosted_app_bar.dart';
@@ -46,6 +49,7 @@ class ListPageScaffold<T> extends ConsumerStatefulWidget {
     this.searchOnlyAppBar = false,
     required this.searchHint,
     required this.onSearchChanged,
+    this.searchQuery,
     required this.provider,
     this.searchHistoryKey,
     this.itemBuilder,
@@ -98,13 +102,19 @@ class ListPageScaffold<T> extends ConsumerStatefulWidget {
   /// Callback triggered when the search query changes.
   final ValueChanged<String> onSearchChanged;
 
+  /// The page's current search query, when the page owns it.
+  ///
+  /// The search banner and field follow it, so a query set or cleared outside
+  /// the search field (for example by loading a saved filter) is shown as-is.
+  final String? searchQuery;
+
   /// Optional storage key for search history. Defaults to a sanitized title if null.
   final String? searchHistoryKey;
 
-  /// Optional callback for the sort action in the AppBar.
+  /// Opens the sort panel from the TV Quick Menu.
   final VoidCallback? onSortPressed;
 
-  /// Optional callback for the filter action in the AppBar.
+  /// Opens the filter panel from the TV Quick Menu.
   final VoidCallback? onFilterPressed;
 
   /// The [AsyncValue] provider supplying the list of items [T].
@@ -214,6 +224,13 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
 
   DateTime? _lastFetchTime;
   static const _fetchThreshold = Duration(milliseconds: 500);
+  final FocusNode _tvTopBarFocusNode = FocusNode(
+    debugLabel: 'tv_list_top_bar',
+    skipTraversal: true,
+    canRequestFocus: false,
+  );
+  Timer? _tvLeftHoldTimer;
+  VoidCallback? _unregisterTvLongBack;
 
   @override
   void initState() {
@@ -221,13 +238,170 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
     _historyKey =
         widget.searchHistoryKey ??
         'search_history_${widget.title.toLowerCase().replaceAll(' ', '_')}';
+    _syncSearchQuery(widget.searchQuery);
+    if (ref.read(androidTvModeProvider)) {
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleTvLongBack,
+      );
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ListPageScaffold<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchQuery != oldWidget.searchQuery) {
+      _syncSearchQuery(widget.searchQuery);
+    }
+  }
+
+  void _syncSearchQuery(String? query) {
+    if (query == null) return;
+    final text = query.trim();
+    _currentQuery = text.isEmpty ? null : text;
+    _lastSubmittedText = text;
+    // The controller notifies other widgets, so it must not change mid-build.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _searchController.text != text) {
+        _searchController.text = text;
+      }
+    });
   }
 
   @override
   void dispose() {
+    _tvLeftHoldTimer?.cancel();
+    _unregisterTvLongBack?.call();
+    _tvTopBarFocusNode.dispose();
     _searchController.dispose();
     _topAppBarVisible.dispose();
     super.dispose();
+  }
+
+  bool _handleTvLongBack() {
+    if (!mounted) return false;
+    if (!TickerMode.valuesOf(context).enabled) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+
+    final shell = TvShellController.maybeRead(context);
+    final fab = widget.floatingActionButton;
+    final randomFab = fab is FloatingActionButton && fab.onPressed != null
+        ? fab
+        : null;
+    final canScrollToTop =
+        widget.scrollController != null &&
+        widget.scrollController!.hasClients &&
+        widget.scrollController!.offset > 16;
+
+    final quickActions = <TvQuickAction>[
+      if (canScrollToTop)
+        TvQuickAction(
+          icon: Icons.vertical_align_top_rounded,
+          label: context.l10n.tv_scroll_to_top,
+          onSelected: () {
+            unawaited(
+              widget.scrollController!.animateTo(
+                0,
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              ),
+            );
+            final firstTopAction = _tvTopBarFocusNode.traversalDescendants
+                .cast<FocusNode?>()
+                .firstWhere(
+                  (node) => node != null && node.canRequestFocus,
+                  orElse: () => null,
+                );
+            firstTopAction?.requestFocus();
+          },
+        ),
+      TvQuickAction(
+        icon: Icons.search,
+        label: context.l10n.common_search,
+        onSelected: () {
+          _lastSubmittedText = _searchController.text;
+          _searchController.openView();
+        },
+      ),
+      if (widget.onSortPressed != null)
+        TvQuickAction(
+          icon: Icons.sort,
+          label: context.l10n.common_sort,
+          onSelected: widget.onSortPressed!,
+        ),
+      if (widget.onFilterPressed != null)
+        TvQuickAction(
+          icon: Icons.filter_list,
+          label: context.l10n.common_filter,
+          onSelected: widget.onFilterPressed!,
+        ),
+      if (randomFab != null)
+        TvQuickAction(
+          icon: Icons.casino_outlined,
+          label: randomFab.tooltip ?? context.l10n.random_scene,
+          onSelected: randomFab.onPressed!,
+        ),
+      if (widget.onRefresh != null)
+        TvQuickAction(
+          icon: Icons.refresh_rounded,
+          label: context.l10n.common_refresh,
+          onSelected: () => unawaited(widget.onRefresh!()),
+        ),
+      if (shell != null)
+        TvQuickAction(
+          icon: Icons.menu_rounded,
+          label: context.l10n.tv_navigation_menu,
+          onSelected: shell.focusNavigationRail,
+        ),
+      if (shell?.openNowPlaying != null)
+        TvQuickAction(
+          icon: Icons.play_circle_outline_rounded,
+          label: context.l10n.tv_now_playing,
+          highlighted: true,
+          onSelected: shell!.openNowPlaying!,
+        ),
+      if (!widget.searchOnlyAppBar) ...[
+        TvQuickAction(
+          icon: Icons.construction,
+          label: context.l10n.tools,
+          onSelected: () => unawaited(context.push('/tools')),
+        ),
+        TvQuickAction(
+          icon: Icons.settings,
+          label: context.l10n.common_settings,
+          onSelected: () => unawaited(context.push('/settings')),
+        ),
+      ],
+    ];
+
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: context.l10n.tv_quick_menu,
+        hintText: context.l10n.tv_quick_menu_hint,
+        actions: quickActions,
+      ),
+    );
+    return true;
+  }
+
+  KeyEventResult _handleTvBodyKeyEvent(FocusNode node, KeyEvent event) {
+    if (isTvEditingText()) return KeyEventResult.ignored;
+    final button = classifyTvRemoteKey(event.logicalKey);
+    if (button != TvRemoteButton.left) return KeyEventResult.ignored;
+
+    if (event is KeyDownEvent && _tvLeftHoldTimer == null) {
+      _tvLeftHoldTimer = Timer(const Duration(milliseconds: 450), () {
+        _tvLeftHoldTimer = null;
+        if (!mounted) return;
+        TvShellController.maybeRead(context)?.focusNavigationRail();
+      });
+    } else if (event is KeyUpEvent) {
+      _tvLeftHoldTimer?.cancel();
+      _tvLeftHoldTimer = null;
+    }
+    // Always return ignored so normal single-press Left traversal has 0 latency.
+    return KeyEventResult.ignored;
   }
 
   void _fetchNextPage() {
@@ -294,12 +468,24 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
   @override
   Widget build(BuildContext context) {
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
+    final isAndroidTv = ref.watch(androidTvModeProvider);
     // Custom bodies (the scene feed) page with their own vertical swipes,
-    // which must not toggle the bar.
+    // which must not toggle the bar. On TV, keep the bar pinned so D-pad Up
+    // can always reach it.
     final autoHideTopAppBar =
-        ref.watch(autoHideTopAppBarProvider) && widget.customBody == null;
-    if (widget.actions.isNotEmpty) _measureActionPill();
+        !isAndroidTv &&
+        ref.watch(autoHideTopAppBarProvider) &&
+        widget.customBody == null;
+    final showFloatingActionPill = !isAndroidTv && widget.actions.isNotEmpty;
+    if (showFloatingActionPill) _measureActionPill();
     final actionPillGap = context.dimensions.spacingMedium;
+    final tvPromotedFab =
+        isAndroidTv &&
+            widget.floatingActionButton is FloatingActionButton &&
+            (widget.floatingActionButton as FloatingActionButton).onPressed !=
+                null
+        ? widget.floatingActionButton as FloatingActionButton
+        : null;
 
     // Hoist layout values out of the build sub-trees.
     // Why: Previously, MediaQuery.sizeOf and _getResponsiveGridDelegate were queried repeatedly
@@ -332,6 +518,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                   clipBehavior: Clip.antiAlias,
                   borderRadius: BorderRadius.circular(AppTheme.radiusSmall),
                   child: InkWell(
+                    canRequestFocus: !isAndroidTv,
                     onLongPress: () {
                       unawaited(HapticFeedback.lightImpact());
                       StatsFloatingPanel.show(context);
@@ -356,19 +543,17 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
               )
             : null,
         actions: [
-          if (!widget.searchOnlyAppBar && widget.onSortPressed != null)
+          if (isAndroidTv && widget.actions.isNotEmpty) ...widget.actions,
+          if (tvPromotedFab != null)
             IconButton(
-              icon: const Icon(Icons.sort),
-              onPressed: widget.onSortPressed,
-              tooltip: context.l10n.common_sort,
+              key: const Key('tv_toolbar_random'),
+              icon: tvPromotedFab.child ?? const Icon(Icons.casino_outlined),
+              onPressed: tvPromotedFab.onPressed,
+              tooltip: tvPromotedFab.tooltip ?? context.l10n.random_scene,
             ),
-          if (!widget.searchOnlyAppBar && widget.onFilterPressed != null)
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              onPressed: widget.onFilterPressed,
-              tooltip: context.l10n.common_filter,
-            ),
-          if (!widget.searchOnlyAppBar && isDesktop && widget.onRefresh != null)
+          if (!widget.searchOnlyAppBar &&
+              (isDesktop || isAndroidTv) &&
+              widget.onRefresh != null)
             IconButton(
               key: const Key('list_page_refresh'),
               icon: const Icon(Icons.refresh_rounded),
@@ -491,7 +676,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
       final hasLeadingBar = _currentQuery != null || widget.sortBar != null;
       final bottomInset = MediaQuery.paddingOf(context).bottom;
       // The shell reserves the mini player; reserve the pill above it separately.
-      final actionPillInset = widget.actions.isEmpty
+      final actionPillInset = !showFloatingActionPill
           ? 0.0
           : _actionPillHeight + actionPillGap;
       final listPadding = (widget.padding ?? EdgeInsets.zero)
@@ -625,6 +810,8 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                         ],
                       ),
                     ),
+                  if (isAndroidTv && widget.stickyHeader != null)
+                    widget.stickyHeader!,
                   Expanded(
                     child: Stack(
                       children: [
@@ -976,7 +1163,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                                   ),
                           ),
                         ),
-                        if (widget.stickyHeader != null)
+                        if (!isAndroidTv && widget.stickyHeader != null)
                           Positioned(
                             top: hasLeadingBar ? 0.0 : topInset,
                             left: 0,
@@ -988,7 +1175,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                   ),
                 ],
               ),
-              if (widget.actions.isNotEmpty)
+              if (showFloatingActionPill)
                 Positioned(
                   bottom: bottomInset + actionPillGap,
                   left: 0,
@@ -1033,10 +1220,20 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
       );
     }
 
+    Widget wrapTvBody(Widget child) {
+      if (!isAndroidTv) return child;
+      return Focus(
+        skipTraversal: true,
+        canRequestFocus: false,
+        onKeyEvent: _handleTvBodyKeyEvent,
+        child: child,
+      );
+    }
+
     if (widget.hideAppBar) {
       return Scaffold(
-        body: buildContent(0),
-        floatingActionButton: widget.floatingActionButton,
+        body: wrapTvBody(buildContent(0)),
+        floatingActionButton: isAndroidTv ? null : widget.floatingActionButton,
       );
     }
 
@@ -1044,23 +1241,41 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
     // glass; the content reserves the bar's full height as fixed scroll
     // padding. With auto-hide the bar slides away, and the inset stays fixed
     // because animating it re-laid out the whole list on every frame.
-    final scaffoldBody = Stack(
-      children: [
-        buildContent(appBar.topInset(context)),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: ValueListenableBuilder<bool>(
-            valueListenable: _topAppBarVisible,
-            builder: (context, visible, _) => _AutoHideAppBar(
-              bar: appBar.bar,
-              visible: visible || !autoHideTopAppBar,
-            ),
-          ),
-        ),
-      ],
+    final Widget topBarWidget = ValueListenableBuilder<bool>(
+      valueListenable: _topAppBarVisible,
+      builder: (context, visible, _) => _AutoHideAppBar(
+        bar: appBar.bar,
+        visible: visible || !autoHideTopAppBar,
+      ),
     );
+
+    // On Android TV, dock the top bar above the scrollable viewport instead of
+    // overlaying it in a Stack so D-pad focus scrolling (`ensureVisible`) never
+    // tucks the top row of cards behind the app bar.
+    final scaffoldBody = isAndroidTv
+        ? Column(
+            children: [
+              Focus(
+                focusNode: _tvTopBarFocusNode,
+                canRequestFocus: false,
+                skipTraversal: true,
+                child: topBarWidget,
+              ),
+              Expanded(
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: wrapTvBody(buildContent(0)),
+                ),
+              ),
+            ],
+          )
+        : Stack(
+            children: [
+              wrapTvBody(buildContent(appBar.topInset(context))),
+              Positioned(top: 0, left: 0, right: 0, child: topBarWidget),
+            ],
+          );
     final hasBackdropGroup =
         context.findAncestorWidgetOfExactType<BackdropGroup>() != null;
 
@@ -1070,7 +1285,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
       body: hasBackdropGroup
           ? scaffoldBody
           : BackdropGroup(child: scaffoldBody),
-      floatingActionButton: widget.floatingActionButton,
+      floatingActionButton: isAndroidTv ? null : widget.floatingActionButton,
     );
   }
 }

@@ -1392,5 +1392,15 @@
   "tools_job_eta": "Circa {seconds} secondi rimanenti",
   "tools_stop_job": "Interrompi attività",
   "tools_stop_all_jobs": "Interrompi tutte le attività del server",
-  "tools_stop_failed": "Impossibile interrompere l'attività. Controlla la coda del server e riprova."
+  "tools_stop_failed": "Impossibile interrompere l'attività. Controlla la coda del server e riprova.",
+  "tv_quick_menu": "Menu rapido",
+  "tv_now_playing": "In riproduzione",
+  "tv_scroll_to_top": "Torna in cima",
+  "tv_press_back_again_to_exit": "Premi di nuovo Indietro per uscire",
+  "tv_quick_menu_hint": "Tieni OK per dettagli · Sinistra per menu · Su per barra superiore · Indietro per menu rapido",
+  "tv_watch_fullscreen": "Guarda a schermo intero",
+  "tv_player_quick_settings": "Impostazioni lettore",
+  "tv_image_zoom_toggle": "Attiva/disattiva zoom",
+  "tv_toggle_slideshow": "Attiva/disattiva presentazione",
+  "tv_navigation_menu": "Menu di navigazione"
 }

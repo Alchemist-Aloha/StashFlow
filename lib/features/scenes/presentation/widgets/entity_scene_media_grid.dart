@@ -231,6 +231,8 @@ class _EntitySceneMediaGridState extends ConsumerState<EntitySceneMediaGrid> {
     final scenes = widget.mediaAsync.value ?? const <Scene>[];
 
     return ListPageScaffold<Scene>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       gridColumnSetting: widget.gridColumnSetting,
       title: widget.title,
       searchOnlyAppBar: true,

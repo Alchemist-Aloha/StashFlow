@@ -17,6 +17,7 @@ import '../../../../core/presentation/widgets/frosted_app_bar.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import '../../../scenes/presentation/providers/playback_queue_provider.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
@@ -37,17 +38,20 @@ class GroupDetailsPage extends ConsumerWidget {
       entityMediaPreviewProvider(EntityMediaFilterKind.group, groupId),
     );
 
-    // Content scrolls under the frosted bar from a fixed top inset.
+    final isAndroidTv = AndroidTvScope.of(context);
+    // Content scrolls under the frosted bar from a fixed top inset on non-TV;
+    // on Android TV the bar docks above the viewport so D-pad focus scrolling
+    // never hides focused controls behind it.
     final appBar = FrostedAppBar(
       bar: AppBar(
         title: Text(context.l10n.details_group),
         backgroundColor: Colors.transparent,
       ),
     );
-    final topInset = appBar.topInset(context);
+    final topInset = isAndroidTv ? 0.0 : appBar.topInset(context);
 
     return Scaffold(
-      extendBodyBehindAppBar: true,
+      extendBodyBehindAppBar: !isAndroidTv,
       appBar: appBar,
       body: groupAsync.when(
         data: (group) => RefreshIndicator(

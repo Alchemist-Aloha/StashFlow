@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../tv/tv_focus_widgets.dart';
 import '../../utils/l10n_extensions.dart';
 import '../theme/app_theme.dart';
 
@@ -99,14 +100,21 @@ class RatingPicker extends StatelessWidget {
             );
           }),
         ),
-        Slider(
+        TvSliderWrapper(
           value: rating.toDouble(),
+          min: 0,
           max: 100,
-          divisions: 20,
-          label: (rating / 20).toStringAsFixed(2),
-          semanticFormatterCallback: (value) =>
-              context.l10n.images_rating((value / 20).toStringAsFixed(2)),
+          step: 5,
           onChanged: (value) => onChanged(value.round()),
+          child: Slider(
+            value: rating.toDouble(),
+            max: 100,
+            divisions: 20,
+            label: (rating / 20).toStringAsFixed(2),
+            semanticFormatterCallback: (value) =>
+                context.l10n.images_rating((value / 20).toStringAsFixed(2)),
+            onChanged: (value) => onChanged(value.round()),
+          ),
         ),
         TextButton(
           onPressed: () => onChanged(0),

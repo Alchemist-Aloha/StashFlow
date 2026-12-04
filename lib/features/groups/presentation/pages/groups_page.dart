@@ -263,9 +263,12 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
         _sortOption != _GroupSortOption.name || _sortDescending;
 
     return ListPageScaffold<Group>(
+      onSortPressed: _showSortPanel,
+      onFilterPressed: _showFilterPanel,
       title: context.l10n.groups_title,
       searchHint: context.l10n.common_search_placeholder,
       onSearchChanged: _onSearchChanged,
+      searchQuery: ref.watch(groupSearchQueryProvider),
       provider: groupsAsync,
       scrollController: scrollController,
       onRefresh: () => ref.read(groupListProvider.notifier).refresh(),

@@ -4162,4 +4162,35 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get tools_stop_failed => '작업을 중지하지 못했습니다. 서버 대기열을 확인하고 다시 시도하세요.';
+
+  @override
+  String get tv_quick_menu => '빠른 메뉴';
+
+  @override
+  String get tv_now_playing => '지금 재생 중';
+
+  @override
+  String get tv_scroll_to_top => '맨 위로 이동';
+
+  @override
+  String get tv_press_back_again_to_exit => '종료하려면 뒤로 버튼을 한 번 더 누르세요';
+
+  @override
+  String get tv_quick_menu_hint =>
+      '확인 길게: 정보 · 왼쪽 길게: 메뉴 · 위 길게: 상단 바 · 뒤로 길게: 빠른 메뉴';
+
+  @override
+  String get tv_watch_fullscreen => '전체 화면으로 보기';
+
+  @override
+  String get tv_player_quick_settings => '플레이어 설정';
+
+  @override
+  String get tv_image_zoom_toggle => '확대/축소 전환';
+
+  @override
+  String get tv_toggle_slideshow => '슬라이드쇼 전환';
+
+  @override
+  String get tv_navigation_menu => '탐색 메뉴';
 }

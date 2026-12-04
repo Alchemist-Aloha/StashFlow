@@ -4310,4 +4310,36 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get tools_stop_failed =>
       'Не удалось остановить задачу. Проверьте очередь сервера и повторите попытку.';
+
+  @override
+  String get tv_quick_menu => 'Быстрое меню';
+
+  @override
+  String get tv_now_playing => 'Сейчас воспроизводится';
+
+  @override
+  String get tv_scroll_to_top => 'В начало';
+
+  @override
+  String get tv_press_back_again_to_exit =>
+      'Нажмите «Назад» ещё раз для выхода';
+
+  @override
+  String get tv_quick_menu_hint =>
+      'Удерживайте OK: инфо · Влево: меню · Вверх: верхняя панель · Назад: быстрое меню';
+
+  @override
+  String get tv_watch_fullscreen => 'На весь экран';
+
+  @override
+  String get tv_player_quick_settings => 'Настройки плеера';
+
+  @override
+  String get tv_image_zoom_toggle => 'Переключить масштаб';
+
+  @override
+  String get tv_toggle_slideshow => 'Переключить слайд-шоу';
+
+  @override
+  String get tv_navigation_menu => 'Меню навигации';
 }

@@ -21,6 +21,10 @@ import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/pagination_feedback.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../../core/presentation/widgets/frosted_surface.dart';
+import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/tv/tv_directional_slider.dart';
+import '../../../../core/tv/tv_key_handler.dart';
+import '../../../../core/tv/tv_quick_menu.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/l10n_extensions.dart';
@@ -63,6 +67,8 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   final Map<String, int> _imageRetries = {};
   Timer? _slideshowTimer;
   final _keyboardFocusNode = FocusNode(debugLabel: 'image_keyboard_shortcuts');
+  FocusNode? _tvHeaderFocusNode;
+  FocusNode? _tvFooterFocusNode;
   Map<ShortcutActivator, VoidCallback> _keyBindings = const {};
   int _currentIndex = 0;
   String? _currentImageId;
@@ -87,6 +93,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   final _headerKey = GlobalKey();
   final _footerKey = GlobalKey();
   EdgeInsets _chromeInsets = EdgeInsets.zero;
+  final TvKeyPressTracker _tvKeyTracker = TvKeyPressTracker();
+  VoidCallback? _unregisterTvLongBack;
+  entity.Image? _tvCurrentImage;
+  int _tvItemCount = 0;
 
   void _measureChrome() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -112,7 +122,16 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   @override
   void initState() {
     super.initState();
-    FocusManager.instance.addEarlyKeyEventHandler(_handleKeyEvent);
+    if (ref.read(androidTvModeProvider)) {
+      _showOverlays = false;
+      _tvHeaderFocusNode = FocusNode(debugLabel: 'image_header_expand');
+      _tvFooterFocusNode = FocusNode(debugLabel: 'image_slideshow');
+      _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
+        _handleTvLongBack,
+      );
+    } else {
+      FocusManager.instance.addEarlyKeyEventHandler(_handleKeyboardShortcuts);
+    }
     _pageController = PageController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Mobile stays non-immersive; desktop waits for the header toggle.
@@ -123,6 +142,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
   /// Asks for the swipe direction the first time the viewer opens.
   Future<void> _maybeAskSwipeDirection() async {
+    if (ref.read(androidTvModeProvider)) return;
     final prefs = ref.read(sharedPreferencesProvider);
     if (!mounted || !OneTimeTip.imageViewer.consume(prefs)) return;
     final vertical = await showImageSwipeDirectionDialog(context);
@@ -133,16 +153,122 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
   @override
   void dispose() {
-    FocusManager.instance.removeEarlyKeyEventHandler(_handleKeyEvent);
+    FocusManager.instance.removeEarlyKeyEventHandler(_handleKeyboardShortcuts);
+    _unregisterTvLongBack?.call();
+    _tvKeyTracker.dispose();
     _stopSlideshow();
     _keyboardFocusNode.dispose();
+    _tvHeaderFocusNode?.dispose();
+    _tvFooterFocusNode?.dispose();
     _pageController.dispose();
     _exitFullScreen();
     super.dispose();
   }
 
-  KeyEventResult _handleKeyEvent(KeyEvent event) =>
+  void _jumpRelativeImages(int delta) {
+    if (!_pageController.hasClients || _tvItemCount <= 0) return;
+    final current = _manualNavigationTarget ?? _currentIndex;
+    final target = (current + delta).clamp(0, _tvItemCount - 1);
+    if (target == current) return;
+    unawaited(_animateManualNavigation(target));
+  }
+
+  bool _handleTvLongBack() {
+    if (!mounted || !_keyboardFocusNode.hasFocus) return false;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return false;
+    _openTvImageQuickMenu();
+    return true;
+  }
+
+  void _openTvImageQuickMenu() {
+    _tvKeyTracker.cancelAll();
+    final image = _tvCurrentImage;
+    final itemCount = _tvItemCount;
+    unawaited(
+      showTvQuickMenu(
+        context,
+        title: image == null
+            ? context.l10n.tv_quick_menu
+            : ImageDetailsContent.displayTitle(image),
+        actions: [
+          TvQuickAction(
+            icon: _isSlideshowPlaying
+                ? Icons.stop_rounded
+                : Icons.slideshow_rounded,
+            label: context.l10n.tv_toggle_slideshow,
+            highlighted: _isSlideshowPlaying,
+            onSelected: () => unawaited(_toggleSlideshow(itemCount)),
+          ),
+          if (image != null) ...[
+            TvQuickAction(
+              icon: Icons.star_rounded,
+              label: context.l10n.common_rate,
+              onSelected: () => unawaited(_showRatingDialog(image)),
+            ),
+            TvQuickAction(
+              icon: Icons.water_drop_outlined,
+              label: '${context.l10n.sort_o_count} (${image.oCounter})',
+              onSelected: () => unawaited(_incrementOCount(image)),
+            ),
+            TvQuickAction(
+              icon: Icons.info_outline_rounded,
+              label: context.l10n.common_details,
+              onSelected: () =>
+                  unawaited(ImageDetailsBottomSheet.show(context, image)),
+            ),
+          ],
+          TvQuickAction(
+            icon: Icons.close_rounded,
+            label: context.l10n.common_close,
+            onSelected: () {
+              if (context.canPop()) context.pop();
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  KeyEventResult _handleKeyboardShortcuts(KeyEvent event) =>
       dispatchKeybindEvent(event, _keyBindings);
+
+  late final _tvBindings = {
+    TvRemoteButton.left: TvButtonBinding(
+      onShortPress: _goToPreviousImage,
+      onLongPress: () => _jumpRelativeImages(-5),
+      onLongPressTick: (_) => _jumpRelativeImages(-5),
+    ),
+    TvRemoteButton.right: TvButtonBinding(
+      onShortPress: () => _goToNextImage(_tvItemCount),
+      onLongPress: () => _jumpRelativeImages(5),
+      onLongPressTick: (_) => _jumpRelativeImages(5),
+    ),
+    TvRemoteButton.up: TvButtonBinding(
+      onShortPress: () => _setOverlaysVisible(true, focusHeader: true),
+      onLongPressEnd: () {
+        final image = _tvCurrentImage;
+        if (image != null) {
+          _tvKeyTracker.cancelAll();
+          unawaited(ImageDetailsBottomSheet.show(context, image));
+        }
+      },
+    ),
+    TvRemoteButton.down: TvButtonBinding(
+      onShortPress: () => _setOverlaysVisible(true),
+      onLongPressEnd: () => unawaited(_toggleSlideshow(_tvItemCount)),
+    ),
+    TvRemoteButton.confirm: TvButtonBinding(
+      onShortPress: () => _setOverlaysVisible(true),
+      // Release before moving focus to the menu so repeats cannot select it.
+      onLongPressEnd: _openTvImageQuickMenu,
+    ),
+  };
+
+  KeyEventResult _handleTvKeyEvent(FocusNode node, KeyEvent event) {
+    if (_showOverlays) return KeyEventResult.ignored;
+    return _tvKeyTracker.handleKeyEvent(event, _tvBindings);
+  }
 
   static bool get _isDesktop =>
       !kIsWeb &&
@@ -210,12 +336,26 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     }
   }
 
-  void _toggleOverlays() {
-    setState(() => _showOverlays = !_showOverlays);
+  void _toggleOverlays() => _setOverlaysVisible(!_showOverlays);
+
+  void _setOverlaysVisible(bool visible, {bool focusHeader = false}) {
+    setState(() => _showOverlays = visible);
+    if (_tvFooterFocusNode == null) return;
+
+    _tvKeyTracker.cancelAll();
+    final target = !visible
+        ? _keyboardFocusNode
+        : focusHeader
+        ? _tvHeaderFocusNode
+        : _tvFooterFocusNode;
+    // FocusNode defers the request until the newly shown control is attached.
+    target?.requestFocus();
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    _keyboardFocusNode.requestFocus();
+    if (_tvFooterFocusNode == null || !_showOverlays) {
+      _keyboardFocusNode.requestFocus();
+    }
     _pointerDownPosition = event.position;
     _pointerDownTime = DateTime.now();
   }
@@ -457,15 +597,15 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
         return;
       }
 
-      // Check for access (Android, iOS, Windows, macOS)
-      bool hasAccess = await Gal.hasAccess(toAlbum: true);
-      debugPrint('Gal.hasAccess(toAlbum: true): $hasAccess');
-      if (!hasAccess) {
-        hasAccess = await Gal.requestAccess(toAlbum: true);
-        debugPrint('Gal.requestAccess(toAlbum: true) result: $hasAccess');
+      // Check photo-library permission on platforms supported by Gal.
+      bool hasPermission = await Gal.hasPermission(toAlbum: true);
+      debugPrint('Gal.hasPermission(toAlbum: true): $hasPermission');
+      if (!hasPermission) {
+        hasPermission = await Gal.requestPermission(toAlbum: true);
+        debugPrint('Gal.requestPermission(toAlbum: true): $hasPermission');
       }
 
-      if (!hasAccess) {
+      if (!hasPermission) {
         throw Exception('Gallery access denied');
       }
 
@@ -551,17 +691,19 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                     Text(
                       context.l10n.images_slideshow_interval(intervalSeconds),
                     ),
-                    Slider(
-                      value: intervalSeconds,
-                      min: 1,
-                      max: 15,
-                      divisions: 28,
-                      label: context.l10n.images_slideshow_interval(
-                        intervalSeconds,
+                    TvDirectionalSlider(
+                      child: Slider(
+                        value: intervalSeconds,
+                        min: 1,
+                        max: 15,
+                        divisions: 28,
+                        label: context.l10n.images_slideshow_interval(
+                          intervalSeconds,
+                        ),
+                        onChanged: (v) {
+                          setDialogState(() => intervalSeconds = v);
+                        },
                       ),
-                      onChanged: (v) {
-                        setDialogState(() => intervalSeconds = v);
-                      },
                     ),
                     SizedBox(height: context.dimensions.spacingSmall),
                     Text(
@@ -569,17 +711,19 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                         transitionMs.round(),
                       ),
                     ),
-                    Slider(
-                      value: transitionMs,
-                      min: 120,
-                      max: 1400,
-                      divisions: 32,
-                      label: context.l10n.images_slideshow_transition_ms(
-                        transitionMs.round(),
+                    TvDirectionalSlider(
+                      child: Slider(
+                        value: transitionMs,
+                        min: 120,
+                        max: 1400,
+                        divisions: 32,
+                        label: context.l10n.images_slideshow_transition_ms(
+                          transitionMs.round(),
+                        ),
+                        onChanged: (v) {
+                          setDialogState(() => transitionMs = v);
+                        },
                       ),
-                      onChanged: (v) {
-                        setDialogState(() => transitionMs = v);
-                      },
                     ),
                     SizedBox(height: context.dimensions.spacingSmall),
                     SegmentedButton<_SlideshowDirection>(
@@ -995,6 +1139,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                             expanded: _headerExpanded,
                             child: IconButton.filledTonal(
                               key: const Key('image_header_expand_button'),
+                              focusNode: _tvHeaderFocusNode,
                               style: buttonStyle,
                               icon: Icon(
                                 _headerExpanded
@@ -1177,6 +1322,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                           ),
                           IconButton.filledTonal(
                             key: const Key('image_slideshow_button'),
+                            focusNode: _tvFooterFocusNode,
                             style: buttonStyle,
                             icon: Icon(
                               _isSlideshowPlaying
@@ -1353,7 +1499,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
         _keyBindings = bindings;
 
+        final isAndroidTv = ref.watch(androidTvModeProvider);
         final currentImage = items.isNotEmpty ? items[_currentIndex] : null;
+        _tvCurrentImage = currentImage;
+        _tvItemCount = items.length;
         final displayTitle = currentImage == null
             ? ''
             : ImageDetailsContent.displayTitle(currentImage);
@@ -1364,12 +1513,20 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
             ) ??
             items.length;
 
-        return Scaffold(
+        final scaffold = Scaffold(
           backgroundColor: Colors.black,
           body: Focus(
             key: const Key('image_keyboard_shortcuts'),
             focusNode: _keyboardFocusNode,
             autofocus: true,
+            skipTraversal: isAndroidTv,
+            descendantsAreTraversable: !isAndroidTv || _showOverlays,
+            onKeyEvent: isAndroidTv ? _handleTvKeyEvent : null,
+            onFocusChange: isAndroidTv
+                ? (hasFocus) {
+                    if (!hasFocus) _tvKeyTracker.cancelAll();
+                  }
+                : null,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWideLayout =
@@ -1562,6 +1719,16 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
               },
             ),
           ),
+        );
+        if (!isAndroidTv) return scaffold;
+        return PopScope(
+          canPop: !_showOverlays,
+          onPopInvokedWithResult: (didPop, result) {
+            if (!didPop && _showOverlays) {
+              _setOverlaysVisible(false);
+            }
+          },
+          child: scaffold,
         );
       },
     );
