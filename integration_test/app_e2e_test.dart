@@ -396,7 +396,12 @@ void main() {
         await cacheDir.create(recursive: true);
         final support = await cacheDir.createTemp('stashflow-e2e-support-');
         supportPath = support.path;
-        addTearDown(() => support.delete(recursive: true));
+        // Best-effort: late app writes can race the recursive delete (ENOTEMPTY).
+        addTearDown(
+          () => support
+              .delete(recursive: true)
+              .then<void>((_) {}, onError: (Object _) {}),
+        );
       }
       PathProviderPlatform.instance = _IsolatedSupportPath(
         platform,
