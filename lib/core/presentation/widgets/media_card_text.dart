@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
+import 'middle_ellipsis_text.dart';
 import '../../tv/android_tv_provider.dart';
 import '../../utils/l10n_extensions.dart';
 
@@ -38,11 +39,11 @@ class MediaCardMetadata extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                // Keeps a file stem's suffix visible, not just its start.
+                MiddleEllipsisText(
                   title,
                   style: MediaCardText.title(context),
                   maxLines: MediaCardText.titleMaxLines,
-                  overflow: TextOverflow.ellipsis,
                 ),
                 SizedBox(height: MediaCardText._titleGap(context)),
                 Text(

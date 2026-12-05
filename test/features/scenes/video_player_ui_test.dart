@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/middle_ellipsis_text.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:go_router/go_router.dart';
@@ -1617,7 +1618,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      final sceneTitle = find.text(scene.title);
+      // Card titles may be middle-elided, so match the source title.
+      final sceneTitle = find.byWidgetPredicate(
+        (w) => w is MiddleEllipsisText && w.text == scene.title,
+      );
       await tester.longPress(sceneTitle);
       await checkAndCloseSceneSheet();
 

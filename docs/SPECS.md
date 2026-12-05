@@ -67,6 +67,9 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   the theme; the action keeps a minimum 48-logical-pixel touch target. Horizontal
   strips measure this same recipe, including action height, rather than keeping
   a separate set of fixed row dimensions.
+- Scene and gallery card titles that overflow their two lines keep their start
+  and end: earlier lines wrap naturally and the last line elides its middle, so
+  file-stem suffixes stay visible.
 - Scene tagger and deduplicator share `SceneToolLayout`. Its spacing, panel
   widths, and manual icon sizes follow the UI scale; the side-column breakpoint
   reserves the corresponding scaled width. Pagination labels wrap within the
