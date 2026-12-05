@@ -68,6 +68,9 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   String? _zoomedImageId;
   // Bumped by a failed image's retry so its provider and widget reload.
   final Map<String, int> _imageRetries = {};
+  // Listeners pin the previous and next images decoded, beyond the image
+  // cache's byte budget, so paging either way shows them without a decode.
+  final Map<String, (ImageStream, ImageStreamListener)> _decodedNeighbours = {};
   Timer? _slideshowTimer;
   final _keyboardFocusNode = FocusNode(debugLabel: 'image_keyboard_shortcuts');
   FocusNode? _tvHeaderFocusNode;
@@ -164,6 +167,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     _tvHeaderFocusNode?.dispose();
     _tvFooterFocusNode?.dispose();
     _pageController.dispose();
+    _releaseDecodedNeighbours((_) => true);
     _exitFullScreen();
     super.dispose();
   }
@@ -1001,9 +1005,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     int index,
     Map<String, String> headers,
   ) {
+    _keepNeighboursDecoded(items, index, headers);
     if (kIsWeb) return;
 
-    // Warm raw files on disk without decoding full-resolution images.
+    // Warm raw files on disk; only the direct neighbours are decoded.
     for (final i in [index + 1, index + 2, index - 1]) {
       if (i < 0 || i >= items.length || items[i].isClip) continue;
       final url = items[i].paths.image ?? items[i].paths.preview;
@@ -1013,6 +1018,44 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
           .drain<void>()
           .ignore();
     }
+  }
+
+  void _keepNeighboursDecoded(
+    List<entity.Image> items,
+    int index,
+    Map<String, String> headers,
+  ) {
+    final wanted = <String>{
+      for (final i in [index - 1, index + 1])
+        if (i >= 0 && i < items.length && !items[i].isClip)
+          if (items[i].paths.image ?? items[i].paths.preview case final url?
+              when url.isNotEmpty)
+            url,
+    };
+    // Pin new neighbours before releasing old ones: the page just left is
+    // still mounted, so its decoded image is reused as the new previous.
+    final configuration = createLocalImageConfiguration(context);
+    for (final url in wanted) {
+      if (_decodedNeighbours.containsKey(url)) continue;
+      final stream = StashImage.provider(
+        ref,
+        url,
+        headers: headers,
+      ).resolve(configuration);
+      // The visible page reports load errors; this listener only pins.
+      final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+      stream.addListener(listener);
+      _decodedNeighbours[url] = (stream, listener);
+    }
+    _releaseDecodedNeighbours((url) => !wanted.contains(url));
+  }
+
+  void _releaseDecodedNeighbours(bool Function(String url) test) {
+    _decodedNeighbours.removeWhere((url, entry) {
+      if (!test(url)) return false;
+      entry.$1.removeListener(entry.$2);
+      return true;
+    });
   }
 
   Future<void> _retryImage(

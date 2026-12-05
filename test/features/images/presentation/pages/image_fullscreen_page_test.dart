@@ -461,6 +461,38 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('pins previous and next images decoded until closed', (
+      tester,
+    ) async {
+      // Earlier tests leave pending loads in the shared cache.
+      final imageCache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      mockRepository.withData([
+        for (final id in ['1', '2', '3'])
+          entity.Image(
+            id: id,
+            files: const [],
+            paths: entity.ImagePaths(image: 'http://stash.test/$id.png'),
+          ),
+      ]);
+      await pumpTestWidget(
+        tester,
+        child: const ImageFullscreenPage(imageId: '2'),
+        overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
+      );
+      await _pumpFrames(tester);
+      // Current page plus both neighbours; PageView builds only the current.
+      expect(imageCache.liveImageCount, 3);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpFrames(tester);
+      // Test downloads never finish; drop their pending holds so only the
+      // viewer's own pins could keep an image live.
+      imageCache.clear();
+      expect(imageCache.liveImageCount, 0);
+    });
+
     testWidgets('adjacent clips are not decoded or prefetched as images', (
       tester,
     ) async {
@@ -632,7 +664,7 @@ void main() {
       },
     );
 
-    test('warms adjacent files without decoding them', () {
+    test('warms adjacent files and decodes only direct neighbours', () {
       final source = File(
         'lib/features/images/presentation/pages/image_fullscreen_page.dart',
       ).readAsStringSync();
@@ -644,6 +676,7 @@ void main() {
       expect(source, contains('StashImage.cacheManager'));
       expect(source, contains('.drain<void>()'));
       expect(source, isNot(contains('precacheImage(')));
+      expect(source, contains('for (final i in [index - 1, index + 1])'));
     });
 
     test('delegates desktop fullscreen transitions to DesktopFullscreen', () {

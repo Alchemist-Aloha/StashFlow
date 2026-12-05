@@ -789,6 +789,9 @@ The fullscreen image viewer supports:
   previous/slideshow/next leading and download (outside web), details, and
   desktop fullscreen trailing; short, wide viewports fold pills, slider, and
   buttons into one row;
+- original-file warming for the next two and previous image (outside web),
+  with the next and previous images kept decoded in memory until they stop
+  being neighbours or the viewer closes; clips are never prefetched as images;
 - responsive manual transitions independent of slideshow timing, with repeated
   keyboard input advancing from the intended destination and touch swipes
   resynchronizing navigation to the displayed page;
