@@ -14,6 +14,13 @@ import '../../data/android_update_installer.dart';
 import '../../domain/entities/update_info.dart';
 import '../providers/update_provider.dart';
 
+/// Whether [info] ships an APK this Android device can download and install
+/// in-app, instead of only linking to the release page.
+bool canInstallUpdateInApp(UpdateInfo info) =>
+    !kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.android &&
+    (info.androidApkUrl?.isNotEmpty ?? false);
+
 enum _UpdatePhase { idle, downloading, ready, permissionRequired, failed }
 
 /// Startup prompt for a newer release.
@@ -40,10 +47,7 @@ class _AppUpdateDialogState extends ConsumerState<AppUpdateDialog> {
   bool _installing = false;
   late final AppLifecycleListener _lifecycleListener;
 
-  bool get _canInstallInApp =>
-      !kIsWeb &&
-      defaultTargetPlatform == TargetPlatform.android &&
-      (widget.updateInfo.androidApkUrl?.isNotEmpty ?? false);
+  bool get _canInstallInApp => canInstallUpdateInApp(widget.updateInfo);
 
   AndroidUpdateInstaller get _installer =>
       ref.read(androidUpdateInstallerProvider);

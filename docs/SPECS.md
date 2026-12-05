@@ -1622,7 +1622,8 @@ contain the target architecture; embedded universal libraries are allowed.
   intent filter, and `tv_banner` allow the same APK to launch on Android TV
   without restricting phones or tablets.
 - One-click updates: when the latest GitHub release has an APK for the device's
-  primary ABI, the startup update dialog offers Download & Install. The APK
+  primary ABI, the startup update dialog offers Download & Install; the Support
+  settings update card opens the same dialog instead of the release page. The APK
   downloads with visible progress and cancellation into the app cache
   `app_update/` folder (the only path `AppUpdateFileProvider` exposes),
   replacing earlier downloads; it must match the release asset's SHA-256
