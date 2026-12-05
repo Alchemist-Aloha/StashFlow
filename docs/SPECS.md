@@ -1257,8 +1257,13 @@ presentation that was active before entering.
   requests are also compositor-dependent on Wayland. The Linux runner removes
   PiP-only GTK decoration margins so the window dimensions describe the video
   client area. On Wayland, video-ratio changes briefly request equal minimum
-  and maximum dimensions, wait for native resize confirmation, then restore
-  free resizing and the ratio lock. Hyprland's `keep_aspect_ratio` rule preserves
+  and maximum dimensions, wait up to two seconds for native resize
+  confirmation, then restore free resizing and the ratio lock. A compositor
+  that vetoes the size (for example umbriel's `default_floating_size_px`) keeps
+  its size and PiP playback continues; if PiP opening fails after its window
+  appears, that window is closed rather than left empty. Because the Linux PiP
+  window is frameless, thin edge and corner strips start compositor resize
+  drags. Hyprland's `keep_aspect_ratio` rule preserves
   those proportions during edge dragging without a forced initial `size`.
 
 The Windows PiP runtime smoke uses a local video of at least 30 seconds to check

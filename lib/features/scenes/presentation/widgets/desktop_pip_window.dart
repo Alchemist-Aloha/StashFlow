@@ -69,7 +69,12 @@ Future<void> applyDesktopPipWindowAspectRatio(
         throw StateError('Could not resize Wayland PiP window');
       }
       observer.didChangeMetrics();
-      await observer.resized.future.timeout(const Duration(seconds: 2));
+      // Compositor size rules (e.g. umbriel's default_floating_size_px) can
+      // veto the request; Wayland geometry is compositor-owned, so keep theirs.
+      await observer.resized.future.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () {},
+      );
     } finally {
       WidgetsBinding.instance.removeObserver(observer);
       window.setMinimumSize(minimum);
@@ -235,7 +240,12 @@ class DesktopPipWindowSession {
         source: 'desktop_pip_window',
       );
       // Playback recovery must also handle non-Exception plugin failures.
+      // Close a window that did open so no sourceless black view lingers.
+      final orphan = _viewId;
       _viewId = null;
+      if (orphan != null) {
+        unawaited(MultiViewDesktop.fromId(orphan).closeWindow());
+      }
       _stopWatchingVideoParams();
       _source.value = null;
       return false;
@@ -435,6 +445,91 @@ class _DesktopPipPlayerWindowState extends State<_DesktopPipPlayerWindow> {
                 ),
               ],
             ),
+          ),
+        ),
+        // The Linux window is frameless, so it has no native resize borders.
+        if (Platform.isLinux) const _PipResizeEdges(),
+      ],
+    );
+  }
+}
+
+/// Edge and corner strips that start a compositor resize drag.
+class _PipResizeEdges extends StatelessWidget {
+  const _PipResizeEdges();
+
+  static const double _edge = 6;
+  static const double _corner = 16;
+
+  Widget _area(ResizeEdge edge, MouseCursor cursor) => DragToResizeArea(
+    resizeEdge: edge,
+    child: MouseRegion(cursor: cursor, child: const SizedBox.expand()),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          height: _edge,
+          child: _area(ResizeEdge.top, SystemMouseCursors.resizeUp),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: _edge,
+          child: _area(ResizeEdge.bottom, SystemMouseCursors.resizeDown),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: _edge,
+          child: _area(ResizeEdge.left, SystemMouseCursors.resizeLeft),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: _edge,
+          child: _area(ResizeEdge.right, SystemMouseCursors.resizeRight),
+        ),
+        Positioned(
+          left: 0,
+          top: 0,
+          width: _corner,
+          height: _corner,
+          child: _area(ResizeEdge.topLeft, SystemMouseCursors.resizeUpLeft),
+        ),
+        Positioned(
+          right: 0,
+          top: 0,
+          width: _corner,
+          height: _corner,
+          child: _area(ResizeEdge.topRight, SystemMouseCursors.resizeUpRight),
+        ),
+        Positioned(
+          left: 0,
+          bottom: 0,
+          width: _corner,
+          height: _corner,
+          child: _area(
+            ResizeEdge.bottomLeft,
+            SystemMouseCursors.resizeDownLeft,
+          ),
+        ),
+        Positioned(
+          right: 0,
+          bottom: 0,
+          width: _corner,
+          height: _corner,
+          child: _area(
+            ResizeEdge.bottomRight,
+            SystemMouseCursors.resizeDownRight,
           ),
         ),
       ],
