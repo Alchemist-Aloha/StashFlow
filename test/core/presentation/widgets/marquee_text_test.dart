@@ -6,9 +6,8 @@ import 'package:stash_app_flutter/core/presentation/widgets/marquee_text.dart';
 
 void main() {
   test('MarqueeText does not keep an unused timer field', () {
-    final source = File(
-      'lib/core/presentation/widgets/marquee_text.dart',
-    ).readAsStringSync();
+    final source = File('lib/core/presentation/widgets/marquee_text.dart')
+        .readAsStringSync();
 
     expect(source, isNot(contains('Timer? _timer')));
   });

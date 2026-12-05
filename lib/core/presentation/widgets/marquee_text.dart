@@ -23,6 +23,8 @@ class MarqueeText extends StatefulWidget {
 class _MarqueeTextState extends State<MarqueeText> {
   late ScrollController _scrollController;
   int _scrollGeneration = 0;
+  // Cancellable, unlike Future.delayed, so no timer outlives the widget.
+  Timer? _pauseTimer;
 
   @override
   void initState() {
@@ -41,6 +43,7 @@ class _MarqueeTextState extends State<MarqueeText> {
         oldWidget.scrollDuration != widget.scrollDuration ||
         oldWidget.pauseDuration != widget.pauseDuration) {
       _scrollGeneration++;
+      _pauseTimer?.cancel();
       if (_scrollController.hasClients) {
         _scrollController.jumpTo(0);
       }
@@ -59,7 +62,7 @@ class _MarqueeTextState extends State<MarqueeText> {
     final maxScrollExtent = _scrollController.position.maxScrollExtent;
     if (maxScrollExtent <= 0) return;
 
-    await Future<void>.delayed(widget.pauseDuration);
+    await _pause();
     if (!_isCurrentGeneration(generation) || !_scrollController.hasClients) {
       return;
     }
@@ -72,7 +75,7 @@ class _MarqueeTextState extends State<MarqueeText> {
 
     if (!_isCurrentGeneration(generation)) return;
 
-    await Future<void>.delayed(widget.pauseDuration);
+    await _pause();
     if (!_isCurrentGeneration(generation) || !_scrollController.hasClients) {
       return;
     }
@@ -81,12 +84,20 @@ class _MarqueeTextState extends State<MarqueeText> {
     unawaited(_startScrolling(generation));
   }
 
+  /// Completes after [MarqueeText.pauseDuration]; never completes if cancelled.
+  Future<void> _pause() {
+    final completer = Completer<void>();
+    _pauseTimer = Timer(widget.pauseDuration, completer.complete);
+    return completer.future;
+  }
+
   bool _isCurrentGeneration(int generation) =>
       mounted && generation == _scrollGeneration;
 
   @override
   void dispose() {
     _scrollGeneration++;
+    _pauseTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
