@@ -916,16 +916,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           ),
           height: isFullScreen ? 124 : 88,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: atBottom ? Alignment.bottomCenter : Alignment.topCenter,
-              end: atBottom ? Alignment.topCenter : Alignment.bottomCenter,
-              colors: [
-                Colors.grey.shade900.withAlpha(235),
-                Colors.grey.shade800.withAlpha(150),
-                Colors.grey.shade700.withAlpha(36),
-                Colors.transparent,
-              ],
-            ),
+            gradient: playerEdgeGradient(atBottom: atBottom),
           ),
         ),
       ),
@@ -1173,34 +1164,6 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
         setState(() => _feedbackVisible = false);
       }
     });
-  }
-
-  Widget _buildTimePill(
-    BuildContext context,
-    String label, {
-    bool compact = false,
-    bool blur = true,
-  }) {
-    return FrostedSurface(
-      blurSigma: blur ? AppTheme.frostedBlurSigma : 0,
-      constraints: BoxConstraints(minWidth: compact ? 48 : 54),
-      padding: EdgeInsets.symmetric(
-        horizontal: compact ? 7 : 8,
-        vertical: compact ? 3 : 4,
-      ),
-      borderRadius: BorderRadius.circular(999),
-      tint: Colors.black.withValues(alpha: 0.55),
-      border: Border.all(color: Colors.white.withAlpha(24)),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: context.textTheme.bodyMedium?.copyWith(
-          color: Colors.white,
-          fontSize: compact ? context.fontSizes.tiny : context.fontSizes.small,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
   }
 
   Map<ShortcutActivator, VoidCallback> _getBindings(Keybinds keybinds) {
@@ -2047,8 +2010,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
 
                                             return Row(
                                               children: [
-                                                _buildTimePill(
-                                                  context,
+                                                PlayerCounterPill(
                                                   formatClockDuration(
                                                     positionSeconds,
                                                   ),
@@ -2056,8 +2018,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                                   blur: _controlsVisible,
                                                 ),
                                                 const Spacer(),
-                                                _buildTimePill(
-                                                  context,
+                                                PlayerCounterPill(
                                                   formatClockDuration(
                                                     durationSeconds,
                                                   ),

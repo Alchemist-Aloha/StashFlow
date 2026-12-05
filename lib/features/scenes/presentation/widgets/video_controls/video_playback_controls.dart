@@ -22,6 +22,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/data/services/cast_service.dart';
 import '../../../../../core/utils/pip_mode.dart';
 
+/// Scrim that keeps fullscreen media chrome legible over any frame.
+LinearGradient playerEdgeGradient({required bool atBottom}) => LinearGradient(
+  begin: atBottom ? Alignment.bottomCenter : Alignment.topCenter,
+  end: atBottom ? Alignment.topCenter : Alignment.bottomCenter,
+  colors: [
+    Colors.grey.shade900.withAlpha(235),
+    Colors.grey.shade800.withAlpha(150),
+    Colors.grey.shade700.withAlpha(36),
+    Colors.transparent,
+  ],
+);
+
 /// Shared button treatment for controls over the video image.
 ButtonStyle playerOverlayButtonStyle(BuildContext context) {
   final dimensions = context.dimensions;

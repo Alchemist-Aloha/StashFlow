@@ -777,16 +777,18 @@ The fullscreen image viewer supports:
   fullscreen keybind (default F) toggles fullscreen,
   leaving fullscreen on close only when the viewer entered it; web keeps
   requesting immersive system UI on open;
-- a collapsible title action row with the shared rating control, O-count
-  increment (icon and number only, styled like the rating button), download
-  (outside web), and details, spread across the available width with scrolling
-  when needed; expansion survives manual navigation, slideshow advances, and
-  hiding/showing viewer overlays;
+- fullscreen-player chrome shared with the video player (edge scrim,
+  transparent white overlay buttons, counter pills, slim progress slider): the
+  header holds Back, the title, and top-right rating and O-count (icon and
+  number only, styled like the rating button);
 - server-confirmed O-count updates patch every live image browser without
   refetching, reordering, or reseeding; pending increments are disabled per image,
   and failed requests leave the displayed count unchanged;
-- an evenly spaced bottom previous/slideshow/next row with correct endpoint
-  behavior, with desktop fullscreen next to slideshow;
+- a footer with current-position and total-count pills above a progress
+  slider that scrubs to an image (clamped to loaded items), then
+  previous/slideshow/next leading and download (outside web), details, and
+  desktop fullscreen trailing; short, wide viewports fold pills, slider, and
+  buttons into one row;
 - responsive manual transitions independent of slideshow timing, with repeated
   keyboard input advancing from the intended destination and touch swipes
   resynchronizing navigation to the displayed page;
