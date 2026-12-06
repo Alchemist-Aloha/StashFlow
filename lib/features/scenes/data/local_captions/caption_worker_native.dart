@@ -2,9 +2,9 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:marian_native/marian_native.dart';
 import 'package:path/path.dart' as p;
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
-import 'package:stashflow_translation/stashflow_translation.dart';
 
 import 'caption_cue.dart';
 import 'caption_options.dart';

@@ -1016,7 +1016,7 @@ height permits and join its scroll area on short viewports. Model catalogs
 scroll their loading/error/retry states as well as results.
 The dialog stages speech-model, source/output-language, preferred downloaded
 translation-model, ASR-thread (1–8, also used by translation), audio-window
-(4–12 seconds), VAD-threshold (0.2–0.8), subtitle-delay (±5 seconds),
+(4–12 seconds), Silero VAD threshold (0.2–0.8, default 0.5), subtitle-delay (±5 seconds),
 hardware-acceleration and bilingual-display settings. Cancel
 changes neither preferences nor active inference; Apply commits one configuration.
 The next dialog restores the last applied models and inference options, including
@@ -1076,9 +1076,11 @@ the segment closes. Native errors
 are replaced with localized recovery messages, never authenticated URLs or
 transcript logs. Model removal first stops inference and releases its resources.
 
-The local `packages/stashflow_translation` package builds pinned CTranslate2
-and SentencePiece sources using CMake and Dart code assets, with a CPU Ruy
-backend, no Python runtime and no bundled weights. x86_64 targets compile
+The standalone Dart package [`marian_native`](https://github.com/Alchemist-Aloha/marian_native) builds
+pinned CTranslate2 and SentencePiece sources using CMake and Dart code assets,
+with a CPU Ruy backend, no Python runtime and no bundled weights. It takes a
+local model directory; StashFlow owns discovery, downloads and language routing.
+x86_64 targets compile
 AVX/AVX2/AVX-512 kernels with runtime dispatch when CMake's processor agrees
 with the target; Apple targets add Accelerate for float32 GEMM (int8 stays on
 Ruy). CTranslate2 offers no non-CUDA GPU backend. Android retains all three
@@ -1679,9 +1681,9 @@ dependencies use the same static MSVC runtime. Windows ARM64 uses Ruy's fallback
 CPU detection because the pinned cpuinfo does not support that platform; other
 targets retain CPU detection.
 
-The translation hook places Windows CMake intermediates under the repository's
-`build/tr/<hook-cache-key>/` directory. This preserves configuration isolation
-while avoiding MSBuild tracking-file path limits in nested Ruy targets.
+The translation hook builds in a short, per-run Windows temporary directory to
+avoid MSBuild tracking-file path limits in nested Ruy targets. The completed DLL
+is stored in the Dart hook output, not in the consuming repository.
 
 Windows builds require the Visual Studio C++ desktop toolchain and C++ ATL
 for the active MSVC toolset and target architecture (x86/x64 or ARM64).

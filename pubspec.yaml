@@ -66,8 +66,7 @@ dependencies:
   json_annotation: ^4.12.0
   sherpa_onnx: ^2.0.1
   crypto: ^3.0.8
-  stashflow_translation:
-    path: packages/stashflow_translation
+  marian_native: ^0.1.0
   local_auth: ^3.0.2
   material_ui: ^1.11.0
   flutter_svg: ^2.4.0

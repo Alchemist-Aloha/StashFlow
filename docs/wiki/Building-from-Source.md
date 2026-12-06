@@ -25,12 +25,12 @@ check every native dependency listed below.
 
 ### On-device subtitle build dependencies
 
-The local `packages/stashflow_translation` build hook compiles pinned CTranslate2 and SentencePiece
+The `marian_native` build hook compiles pinned CTranslate2 and SentencePiece
 sources. Install **CMake 3.22+**, **Git**, and a **C++17 compiler** on the build host. The first native
 build fetches upstream sources and submodules, so it requires network access. Android uses Flutter's
 configured NDK. Speech and translation inference are CPU-only; model weights are downloaded by the
 app, not bundled during the build. See the package's
-[build requirements](https://github.com/Alchemist-Aloha/StashFlow/blob/dev/packages/stashflow_translation/README.md).
+[build requirements](https://github.com/Alchemist-Aloha/marian_native#build-requirements).
 
 ### Windows build dependencies
 
