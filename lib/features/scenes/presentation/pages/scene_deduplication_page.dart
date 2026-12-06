@@ -5,6 +5,7 @@ import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 
 import '../../domain/entities/scene_deduplication.dart';
 import '../providers/scene_list_provider.dart';
+import '../providers/video_player_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/format_bytes.dart';
@@ -148,6 +149,7 @@ class _SceneDeduplicationPageState
       _deleting = true;
     });
     final deletedIds = <String>{};
+    final player = ref.read(playerStateProvider.notifier);
     try {
       final repository = ref.read(sceneRepositoryProvider);
       for (final id in requestedIds) {
@@ -159,7 +161,6 @@ class _SceneDeduplicationPageState
         deletedIds.add(id);
       }
       if (!mounted) return;
-      _reconcileDeletedScenes(deletedIds);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.l10n.deleted_n_scenes(requestedIds.length)),
@@ -173,13 +174,16 @@ class _SceneDeduplicationPageState
         source: 'scene_deduplication_page',
       );
       if (!mounted) return;
-      if (deletedIds.isNotEmpty) _reconcileDeletedScenes(deletedIds);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.l10n.delete_failed_error(error.toString())),
         ),
       );
     } finally {
+      if (deletedIds.isNotEmpty) {
+        await player.reconcileDeletedScenes(deletedIds);
+        if (mounted) _reconcileDeletedScenes(deletedIds);
+      }
       if (mounted) {
         setState(() {
           _deleting = false;

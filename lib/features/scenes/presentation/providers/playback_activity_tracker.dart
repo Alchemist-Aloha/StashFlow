@@ -35,6 +35,7 @@ class PlaybackActivityTracker {
   ResumePositionProvider? _resumePositionProvider;
 
   void resetForSceneChange() {
+    dispose();
     _playCountIncremented = false;
     _accumulatedDuration = 0;
     _playStartTime = null;

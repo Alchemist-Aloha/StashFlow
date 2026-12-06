@@ -31,8 +31,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/player_surface.dart';
@@ -46,6 +48,9 @@ import 'e2e_helpers.dart';
 import 'stash_scene_fixture.dart';
 
 const _hostSupportDir = String.fromEnvironment('STASH_E2E_SUPPORT_DIR');
+
+// Only enable against a disposable database and copy of the media files.
+const _deleteFixtureFiles = bool.fromEnvironment('STASH_E2E_DELETE_FILES');
 
 // Values from stash-test-server fixtures/profile.json (pinned by tag v2).
 const _excludedSceneTitle = 'Ember Field';
@@ -140,6 +145,100 @@ Future<void> _exerciseSceneSearch(
 
   await _search(tester, l10n, sceneTitle);
   await pumpUntil(tester, sceneCard(sceneTitle));
+}
+
+Future<void> _exerciseExpandedPanelHeights(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  final panel = find.descendant(
+    of: find.byType(BottomSheet),
+    matching: find.byType(FrostedPanel),
+  );
+  await tapWhenReady(tester, find.byTooltip(l10n.common_filter));
+  await pumpUntil(tester, panel);
+  await tester.pump(const Duration(milliseconds: 350));
+  final filterBounds = tester.getRect(panel);
+  await tester.binding.handlePopRoute();
+  await pumpUntil(tester, panel, gone: true);
+
+  await tapWhenReady(tester, find.byTooltip(l10n.common_saved_filters));
+  await pumpUntil(tester, find.text('Top rated'));
+  await tester.pump(const Duration(milliseconds: 350));
+  expect(tester.getRect(panel), filterBounds);
+  expect(find.text(l10n.save_preset).hitTestable(), findsOneWidget);
+  await tapWhenReady(tester, find.text(l10n.common_close));
+  await pumpUntil(tester, panel, gone: true);
+}
+
+Future<void> _exerciseDeletePlayingScene(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  // Fixtures without linked performers or studios keep the test focused on
+  // playback instead of the optional More From preview strips.
+  const deletedTitle = 'Cinder Passage';
+  const nextTitle = 'Pulse Lab';
+  await _search(tester, l10n, nextTitle);
+  await pumpUntil(tester, sceneCard(nextTitle));
+  final next = tester.widget<SceneCard>(sceneCard(nextTitle)).scene;
+  await _search(tester, l10n, deletedTitle);
+  final card = sceneCard(deletedTitle);
+  await pumpUntil(tester, card);
+  final deleted = tester.widget<SceneCard>(card).scene;
+  final container = ProviderScope.containerOf(tester.element(card));
+  final queue = container.read(playbackQueueProvider.notifier);
+  final player = container.read(playerStateProvider.notifier);
+  final client = HttpClient();
+  addTearDown(() => client.close(force: true));
+  expect(await stashSceneExists(client, deleted.id), isTrue);
+
+  Future<void> waitForPlayback(String id) => pumpUntilCondition(tester, () {
+    final state = container.read(playerStateProvider);
+    final media = state.player?.state;
+    return state.activeScene?.id == id &&
+        media != null &&
+        media.playing &&
+        (media.width ?? 0) > 0 &&
+        media.position > const Duration(milliseconds: 500);
+  }, 'scene $id to decode and play');
+
+  try {
+    await tapWhenReady(tester, card);
+    await waitForPlayback(deleted.id);
+    final oldPlayer = container.read(playerStateProvider).player;
+    queue.setSequence([deleted, next], 0, queueId: 'e2e-deletion');
+
+    final handle = find.byKey(const Key('scene_panel_handle')).hitTestable();
+    if (handle.evaluate().isNotEmpty) {
+      await tester.drag(handle, Offset(0, -tester.getCenter(handle).dy));
+    }
+    await pumpUntil(tester, find.byKey(const Key('scene_action_buttons')));
+
+    final more = find.byKey(const Key('scene_action_more'));
+    if (more.evaluate().isNotEmpty) await tapWhenReady(tester, more);
+    await tapWhenReady(tester, find.byKey(const Key('scene_action_delete')));
+    await tapWhenReady(tester, find.widgetWithText(ChoiceChip, l10n.files));
+    await tapWhenReady(
+      tester,
+      find.widgetWithText(FilledButton, l10n.common_delete),
+    );
+
+    await waitForPlayback(next.id);
+    expect(container.read(playerStateProvider).player, isNot(same(oldPlayer)));
+    expect(queue.state.sequence.single.id, next.id);
+    expect(queue.state.currentIndex, 0);
+    expect(location(tester), '/scenes/scene/${next.id}');
+    expect(await stashSceneExists(client, deleted.id), isFalse);
+    await backTo(tester, '/scenes');
+  } finally {
+    player.stop();
+    await pumpUntilCondition(
+      tester,
+      () => player.currentVideoController == null,
+      'native playback to release after the deletion test',
+    );
+  }
 }
 
 Future<void> _exerciseScene(WidgetTester tester, AppLocalizations l10n) async {
@@ -376,7 +475,9 @@ void main() {
       LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
 
   testWidgets(
-    'connects with both auth modes, filters the library, and plays and edits a scene',
+    _deleteFixtureFiles
+        ? 'matches library panel heights and advances after deleting the playing file'
+        : 'connects with both auth modes, filters the library, and plays and edits a scene',
     skip: stashUrl.isEmpty,
     timeout: const Timeout(Duration(minutes: 10)),
     (tester) async {
@@ -452,8 +553,13 @@ void main() {
       await testAndSaveProfile(tester, l10n, apiProfile);
 
       await backTo(tester, '/scenes');
-      await pumpUntil(tester, sceneCard(sceneTitle));
+      await pumpUntil(tester, find.byType(SceneCard));
+      await _exerciseExpandedPanelHeights(tester, l10n);
       await switchToPasswordProfile(tester, l10n);
+      if (_deleteFixtureFiles) {
+        await _exerciseDeletePlayingScene(tester, l10n);
+        return;
+      }
       await _exerciseSceneSearch(tester, l10n);
       await _exerciseScene(tester, l10n);
 

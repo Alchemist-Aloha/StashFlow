@@ -335,6 +335,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   }
 
   Future<void> _showDeleteSceneDialog(Scene scene) async {
+    final player = ref.read(playerStateProvider.notifier);
     var mode = _SceneDeleteMode.metadataOnly;
     var isDeleting = false;
 
@@ -469,13 +470,16 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       },
     );
 
-    if (deleted != true || !mounted) return;
-
-    ref.read(playbackQueueProvider.notifier).removeScene(scene.id);
+    if (deleted != true) return;
+    final advanced = await player.reconcileDeletedScenes({
+      scene.id,
+    }, replaceDetails: true);
+    if (!mounted) return;
     ref.invalidate(sceneDetailsProvider(scene.id));
     _invalidateSceneListUnlessRandom();
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.scene_deleted)));
+    if (advanced || ModalRoute.of(context)?.isCurrent != true) return;
 
     final router = GoRouter.of(context);
     if (router.canPop()) {

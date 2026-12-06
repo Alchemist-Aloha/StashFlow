@@ -163,7 +163,7 @@ class _SavedFilterDialogState<T extends SavedFilterConfig<dynamic>>
     return SafeArea(
       top: false,
       child: FractionallySizedBox(
-        heightFactor: 0.75,
+        heightFactor: libraryPanelHeightFactor,
         child: FrostedPanel(
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(AppTheme.radiusExtraLarge),
@@ -173,56 +173,68 @@ class _SavedFilterDialogState<T extends SavedFilterConfig<dynamic>>
             builder: (context, snapshot) {
               final savedFilters = snapshot.data ?? const [];
               return Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   BottomSheetPanelHeader(title: context.l10n.saved_presets),
                   const Divider(height: 1),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.all(context.dimensions.spacingLarge),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            context.l10n.current_settings,
-                            style: context.textTheme.labelLarge,
+                  Expanded(
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.all(
+                            context.dimensions.spacingLarge,
                           ),
-                          SizedBox(height: context.dimensions.spacingSmall),
-                          _ActiveSettingsSummary(
-                            searchQuery: widget.searchQuery,
-                            sort: widget.sort,
-                            descending: widget.descending,
-                            activeFilterCount: widget.activeFilterCount,
-                            defaultSortLabel: widget.defaultSortLabel,
+                          sliver: SliverMainAxisGroup(
+                            slivers: [
+                              SliverToBoxAdapter(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      context.l10n.current_settings,
+                                      style: context.textTheme.labelLarge,
+                                    ),
+                                    SizedBox(
+                                      height: context.dimensions.spacingSmall,
+                                    ),
+                                    _ActiveSettingsSummary(
+                                      searchQuery: widget.searchQuery,
+                                      sort: widget.sort,
+                                      descending: widget.descending,
+                                      activeFilterCount:
+                                          widget.activeFilterCount,
+                                      defaultSortLabel: widget.defaultSortLabel,
+                                    ),
+                                    SizedBox(
+                                      height: context.dimensions.spacingSmall,
+                                    ),
+                                    Text(
+                                      context.l10n.available_presets,
+                                      style: context.textTheme.labelLarge,
+                                    ),
+                                    SizedBox(
+                                      height: context.dimensions.spacingSmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _SavedFilterList<T>(
+                                snapshot: snapshot,
+                                defaultSortLabel: widget.defaultSortLabel,
+                                busy: _saving || _deleting,
+                                deletingId: _deletingId,
+                                onRetry: () {
+                                  setState(() {
+                                    _savedFiltersFuture = widget.loadPresets();
+                                  });
+                                },
+                                onDelete: _promptDelete,
+                                onLoad: _load,
+                              ),
+                            ],
                           ),
-                          SizedBox(height: context.dimensions.spacingSmall),
-                          Text(
-                            context.l10n.available_presets,
-                            style: context.textTheme.labelLarge,
-                          ),
-                          SizedBox(height: context.dimensions.spacingSmall),
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight:
-                                  MediaQuery.sizeOf(context).height * 0.22,
-                            ),
-                            child: _SavedFilterList<T>(
-                              snapshot: snapshot,
-                              defaultSortLabel: widget.defaultSortLabel,
-                              busy: _saving || _deleting,
-                              deletingId: _deletingId,
-                              onRetry: () {
-                                setState(() {
-                                  _savedFiltersFuture = widget.loadPresets();
-                                });
-                              },
-                              onDelete: _promptDelete,
-                              onLoad: _load,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                   const Divider(height: 1),
@@ -399,37 +411,42 @@ class _SavedFilterList<T extends SavedFilterConfig<dynamic>>
   @override
   Widget build(BuildContext context) {
     if (snapshot.connectionState == ConnectionState.waiting) {
-      return const Center(child: CircularProgressIndicator());
+      return const SliverToBoxAdapter(
+        child: Center(child: CircularProgressIndicator()),
+      );
     }
 
     if (snapshot.hasError) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              context.l10n.failed_to_load_presets(snapshot.error.toString()),
-            ),
-            SizedBox(height: context.dimensions.spacingSmall),
-            OutlinedButton(
-              onPressed: onRetry,
-              child: Text(context.l10n.common_retry),
-            ),
-          ],
+      return SliverToBoxAdapter(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                context.l10n.failed_to_load_presets(snapshot.error.toString()),
+              ),
+              SizedBox(height: context.dimensions.spacingSmall),
+              OutlinedButton(
+                onPressed: onRetry,
+                child: Text(context.l10n.common_retry),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     final filters = snapshot.data ?? const [];
     if (filters.isEmpty) {
-      return Center(child: Text(context.l10n.no_saved_presets));
+      return SliverToBoxAdapter(
+        child: Center(child: Text(context.l10n.no_saved_presets)),
+      );
     }
 
     final sorted = [...filters]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    return ListView.separated(
-      shrinkWrap: true,
+    return SliverList.separated(
       itemCount: sorted.length,
       separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {

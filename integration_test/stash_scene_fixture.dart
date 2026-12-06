@@ -22,6 +22,16 @@ Future<Map<String, dynamic>> _stash(
   return result['data'] as Map<String, dynamic>;
 }
 
+/// Checks whether the server still returns the scene by ID.
+Future<bool> stashSceneExists(HttpClient client, String id) async {
+  final data = await _stash(
+    client,
+    r'query($id: ID!) { findScene(id: $id) { id } }',
+    {'id': id},
+  );
+  return data['findScene'] != null;
+}
+
 /// Reads the mutable fields touched by the native scene E2E tests.
 Future<Map<String, dynamic>> readStashScene(
   HttpClient client,

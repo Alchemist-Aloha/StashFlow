@@ -424,6 +424,8 @@ Sort/filter sheets must:
   options expand and collapse, up to 88% of the modal route's available height
   rather than the full `MediaQuery` screen height; overflow scrolls inside the
   panel while actions and the outside dismiss area remain reachable;
+- give filter and saved preset panels that same expanded height, leaving their
+  actions visible while the contents scroll;
 - show the active-filter count accurately;
 - support reset and persisted defaults where offered;
 - preserve search, sort direction, and feature-specific criteria together;
@@ -1169,6 +1171,9 @@ Queue invariants:
 - A failed stream resolution/open must not leave the active scene and queue
   index disagreeing. Successful navigation commits the target scene by ID to
   the queue that supplied it, without overwriting a newly selected queue.
+- Deleting a scene removes it from playback queues. If it is the active scene,
+  play the next surviving scene in that queue, or stop if there is no playable
+  successor. Deleting a different scene does not interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
 - Best-effort prewarming probes the scene after the active video, not the queue
@@ -1808,6 +1813,9 @@ interaction where browser security permits it.
   the library tabs. A fresh server read checks the scene rating and playback
   checkpoint; teardown restores both rating and activity. Run it only against
   a seeded test server.
+- `STASH_E2E_DELETE_FILES=true` selects the GUI deletion check. Run it only on
+  a disposable seeded server with its own copy of the media: it deletes a file
+  during playback and verifies that the next queued scene plays.
 - The GUI test takes `STASH_URL`, `STASH_API_KEY`, `STASH_USERNAME`, and
   `STASH_PASSWORD` via `--dart-define`. It keeps profiles in memory and writes
   session cookies to a disposable support directory. The same workflow runs it

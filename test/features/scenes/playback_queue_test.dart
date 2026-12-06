@@ -277,7 +277,7 @@ void main() {
       },
     );
 
-    test('removeScene removes deleted scene from every retained queue', () {
+    test('removes deleted scenes from every retained queue', () {
       final container = createContainer();
       final deleted = mockScene(id: 'deleted', title: 'Deleted');
       final main1 = mockScene(id: 'main-1', title: 'Main 1');
@@ -293,7 +293,7 @@ void main() {
       queue.setSequence([deleted, local2], 0, queueId: 'studio:s1:strip');
       queue.activateQueue(PlaybackQueueIds.main);
 
-      queue.removeScene('deleted');
+      queue.removeScenes({'deleted'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['main-1', 'main-3']);
@@ -304,21 +304,21 @@ void main() {
       expect(localQueue.currentIndex, 0);
     });
 
-    test('removeScene clears current index when queue becomes empty', () {
+    test('clears current index when deletion empties the queue', () {
       final container = createContainer();
       final deleted = mockScene(id: 'deleted', title: 'Deleted');
 
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([deleted], 0);
 
-      queue.removeScene('deleted');
+      queue.removeScenes({'deleted'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence, isEmpty);
       expect(state.currentIndex, -1);
     });
 
-    test('removeScene is a no-op when scene id is not queued', () {
+    test('ignores deletions of unqueued scenes', () {
       final container = createContainer();
       final scene1 = mockScene(id: '1', title: 'S1');
       final scene2 = mockScene(id: '2', title: 'S2');
@@ -326,14 +326,14 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([scene1, scene2], 1);
 
-      queue.removeScene('missing');
+      queue.removeScenes({'missing'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['1', '2']);
       expect(state.currentIndex, 1);
     });
 
-    test('removeScene shifts current index when deleting before current', () {
+    test('shifts current index when deleting before current', () {
       final container = createContainer();
       final scene1 = mockScene(id: '1', title: 'S1');
       final scene2 = mockScene(id: '2', title: 'S2');
@@ -342,14 +342,14 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([scene1, scene2, scene3], 2);
 
-      queue.removeScene('1');
+      queue.removeScenes({'1'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['2', '3']);
       expect(state.currentIndex, 1);
     });
 
-    test('removeScene preserves current index when deleting after current', () {
+    test('preserves current index when deleting after current', () {
       final container = createContainer();
       final scene1 = mockScene(id: '1', title: 'S1');
       final scene2 = mockScene(id: '2', title: 'S2');
@@ -358,14 +358,14 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([scene1, scene2, scene3], 0);
 
-      queue.removeScene('3');
+      queue.removeScenes({'3'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['1', '2']);
       expect(state.currentIndex, 0);
     });
 
-    test('removeScene selects next scene when deleting first current item', () {
+    test('selects the first survivor when deleting the first current item', () {
       final container = createContainer();
       final scene1 = mockScene(id: '1', title: 'S1');
       final scene2 = mockScene(id: '2', title: 'S2');
@@ -374,14 +374,14 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([scene1, scene2, scene3], 0);
 
-      queue.removeScene('1');
+      queue.removeScenes({'1'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['2', '3']);
       expect(state.currentIndex, 0);
     });
 
-    test('removeScene keeps index valid when duplicate ids are removed', () {
+    test('keeps index valid when duplicate ids are removed', () {
       final container = createContainer();
       final duplicate1 = mockScene(id: 'duplicate', title: 'Duplicate 1');
       final other = mockScene(id: 'other', title: 'Other');
@@ -390,14 +390,14 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([duplicate1, other, duplicate2], 2);
 
-      queue.removeScene('duplicate');
+      queue.removeScenes({'duplicate'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['other']);
       expect(state.currentIndex, 0);
     });
 
-    test('removeScene preserves invalid current index for non-empty queue', () {
+    test('preserves invalid current index for a non-empty queue', () {
       final container = createContainer();
       final deleted = mockScene(id: 'deleted', title: 'Deleted');
       final remaining = mockScene(id: 'remaining', title: 'Remaining');
@@ -405,7 +405,7 @@ void main() {
       final queue = container.read(playbackQueueProvider.notifier);
       queue.setSequence([deleted, remaining], -1);
 
-      queue.removeScene('deleted');
+      queue.removeScenes({'deleted'});
 
       final state = container.read(playbackQueueProvider);
       expect(state.sequence.map((scene) => scene.id), ['remaining']);

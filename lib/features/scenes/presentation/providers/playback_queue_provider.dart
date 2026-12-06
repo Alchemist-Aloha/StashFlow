@@ -269,27 +269,26 @@ class PlaybackQueue extends _$PlaybackQueue {
     }
   }
 
-  /// Removes a scene from every retained playback queue.
+  /// Removes confirmed deletions from every retained playback queue.
   ///
-  /// If the removed scene was the current item, prefer the previous item so
-  /// back-navigation to the previous details page keeps queue state aligned.
-  void removeScene(String sceneId) {
-    if (sceneId.isEmpty) return;
+  /// If the current item was removed, keep the nearest surviving previous
+  /// item selected until playback explicitly commits a successor.
+  void removeScenes(Set<String> sceneIds) {
+    if (sceneIds.isEmpty) return;
 
     final nextQueues = <String, PlaybackQueueSnapshot>{};
     var changed = false;
 
     for (final entry in state.queues.entries) {
       final queue = entry.value;
-      final removedIndex = queue.sequence.indexWhere((s) => s.id == sceneId);
-      if (removedIndex == -1) {
+      if (!queue.sequence.any((scene) => sceneIds.contains(scene.id))) {
         nextQueues[entry.key] = queue;
         continue;
       }
 
       changed = true;
       final nextSequence = queue.sequence
-          .where((scene) => scene.id != sceneId)
+          .where((scene) => !sceneIds.contains(scene.id))
           .toList(growable: false);
 
       var nextIndex = queue.currentIndex;
@@ -300,10 +299,10 @@ class PlaybackQueue extends _$PlaybackQueue {
       } else {
         final currentSceneWasRemoved =
             queue.currentIndex < queue.sequence.length &&
-            queue.sequence[queue.currentIndex].id == sceneId;
+            sceneIds.contains(queue.sequence[queue.currentIndex].id);
         final remainingBeforeCurrent = queue.sequence
             .take(queue.currentIndex)
-            .where((scene) => scene.id != sceneId)
+            .where((scene) => !sceneIds.contains(scene.id))
             .length;
 
         if (currentSceneWasRemoved) {
@@ -317,7 +316,7 @@ class PlaybackQueue extends _$PlaybackQueue {
       }
 
       AppLogStore.instance.add(
-        'PlaybackQueue removeScene: queue=${entry.key} scene=$sceneId removedIndex=$removedIndex nextIndex=$nextIndex nextLen=${nextSequence.length}',
+        'PlaybackQueue removeScenes: queue=${entry.key} scenes=$sceneIds nextIndex=$nextIndex nextLen=${nextSequence.length}',
         source: 'playback_queue',
       );
       nextQueues[entry.key] = PlaybackQueueSnapshot(

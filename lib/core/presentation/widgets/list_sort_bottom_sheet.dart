@@ -109,11 +109,13 @@ class _ListSortBottomSheetState<T> extends State<ListSortBottomSheet<T>> {
               .toList();
     return TvModalFocusTrap(
       onQuickApply: _apply,
-      child: LayoutBuilder(
-        builder: (context, constraints) => ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.88),
-          child: SafeArea(
-            top: false,
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) => ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: constraints.maxHeight * libraryPanelHeightFactor,
+            ),
             child: FrostedPanel(
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(AppTheme.radiusExtraLarge),

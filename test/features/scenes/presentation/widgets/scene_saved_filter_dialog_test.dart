@@ -91,7 +91,7 @@ void main() {
     final dialogSize = tester.getSize(find.byType(SceneSavedFilterDialog));
     final screenHeight =
         tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    expect(dialogSize.height, lessThan(screenHeight * 0.8));
+    expect(dialogSize.height, closeTo(screenHeight * 0.88, 0.01));
 
     expect(find.text('Enter preset name'), findsNothing);
 
