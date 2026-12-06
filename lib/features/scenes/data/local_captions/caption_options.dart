@@ -5,9 +5,9 @@ class CaptionOptions {
   const CaptionOptions({
     this.sourceLanguage = 'auto',
     this.outputLanguage = 'en',
-    this.threads = 2,
-    this.windowSeconds = 6,
-    this.speechThreshold = 0.5,
+    this.threads = 4,
+    this.windowSeconds = 8,
+    this.speechThreshold = 0.4,
     this.delayMilliseconds = 0,
     this.bilingual = false,
     this.translate = false,
@@ -251,6 +251,22 @@ const captionLanguageCodes = [
   'yue',
 ];
 const captionOutputLanguages = [...captionLanguageCodes, 'zh-Hant'];
+
+/// Normalizes ALL-CAPS Latin ASR output (such as English Zipformer) to sentence
+/// case before Marian translation so OPUS-MT models do not hallucinate or loop.
+String captionNormalizeForTranslation(String text) {
+  final trimmed = text.trim();
+  if (trimmed.length < 4) return trimmed;
+  final hasUpper = RegExp(r'[A-Z]').hasMatch(trimmed);
+  final hasLower = RegExp(r'[a-z]').hasMatch(trimmed);
+  if (!hasUpper || hasLower) return trimmed;
+  final lower = trimmed.toLowerCase();
+  final firstLetter = RegExp(r'[a-z]').firstMatch(lower);
+  if (firstLetter == null) return lower;
+  return '${lower.substring(0, firstLetter.start)}'
+      '${lower[firstLetter.start].toUpperCase()}'
+      '${lower.substring(firstLetter.start + 1)}';
+}
 
 /// Auto-detected speech must never be silently fed into a different language pair.
 class CaptionTranslationUnavailable implements Exception {

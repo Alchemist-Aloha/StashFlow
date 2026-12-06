@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:marian_native/marian_native.dart';
@@ -66,13 +67,15 @@ class CaptionWorker {
     Float32List samples,
     Duration audioStart,
     Duration windowStart,
-    Duration windowEnd,
-  ) async {
+    Duration windowEnd, {
+    bool flush = true,
+  }) async {
     final response = await _request((
       samples,
       audioStart,
       windowStart,
       windowEnd,
+      flush,
     ));
     if (response is CaptionTranslationUnavailable) throw response;
     if (response is! List<CaptionCue>) {
@@ -134,6 +137,7 @@ const _offlineEngines = [
                 ? sherpa.OfflineSenseVoiceModelConfig(
                     model: p.join(directory, model.files[0].name),
                     language: source == 'auto' ? 'auto' : source,
+                    useInverseTextNormalization: true,
                   )
                 : const sherpa.OfflineSenseVoiceModelConfig(),
             paraformer: model.engine == 'paraformer'
@@ -195,12 +199,35 @@ Future<void> _worker(
       ? model.sourceLanguages.first
       : options.sourceLanguage;
   sherpa.OnlineRecognizer? online;
+  sherpa.OnlineStream? onlineStream;
+  Duration? onlineOrigin;
+  Duration? onlineLastEmitted;
+  int onlineSamplesFed = 0;
   sherpa.OfflineRecognizer? offline;
   sherpa.VoiceActivityDetector? vad;
+  Duration? vadOrigin;
+  int vadSamplesFed = 0;
+  var vadCarry = Float32List(0);
+  var hasMatchedLanguage = false;
   // Map literals keep insertion order, which is recency order here: the first
   // entry is evicted first.
   final translators = <String, MarianTranslator>{};
   final commands = ReceivePort();
+
+  void resetOnlineStream() {
+    onlineStream?.free();
+    onlineStream = null;
+    onlineOrigin = null;
+    onlineLastEmitted = null;
+    onlineSamplesFed = 0;
+  }
+
+  void resetVad(Duration? origin) {
+    vad?.reset();
+    vadOrigin = origin;
+    vadSamplesFed = 0;
+    vadCarry = Float32List(0);
+  }
 
   MarianTranslator translatorFor(LocalCaptionModel pair, String path) {
     final cached = translators.remove(pair.id);
@@ -216,6 +243,7 @@ Future<void> _worker(
   }
 
   void release() {
+    resetOnlineStream();
     online?.free();
     online = null;
     offline?.free();
@@ -264,14 +292,14 @@ Future<void> _worker(
           sileroVad: sherpa.SileroVadModelConfig(
             model: p.join(directory, 'silero_vad.onnx'),
             threshold: options.speechThreshold,
-            minSilenceDuration: 0.3,
+            minSilenceDuration: 0.5,
             maxSpeechDuration: (options.windowSeconds - 1)
-                .clamp(2, 5)
+                .clamp(4, 8)
                 .toDouble(),
           ),
           debug: false,
         ),
-        bufferSizeInSeconds: options.windowSeconds + 4,
+        bufferSizeInSeconds: options.windowSeconds + 8,
       );
     }
     ready.send((commands.sendPort, provider));
@@ -283,13 +311,35 @@ Future<void> _worker(
         break;
       }
       try {
-        final (samples, audioStart, windowStart, windowEnd) =
-            input as (Float32List, Duration, Duration, Duration);
+        final (samples, audioStart, windowStart, windowEnd, flush) =
+            input as (Float32List, Duration, Duration, Duration, bool);
         final cues = <CaptionCue>[];
         final streaming = online;
         if (streaming != null) {
-          final stream = streaming.createStream();
-          try {
+          final expectedOnlineStart = onlineOrigin == null
+              ? null
+              : onlineOrigin! +
+                    Duration(
+                      microseconds: (onlineSamplesFed * 1000000 / 16000)
+                          .round(),
+                    );
+          final contiguousOnline =
+              onlineStream != null &&
+              expectedOnlineStart != null &&
+              (audioStart - expectedOnlineStart).abs() <=
+                  const Duration(milliseconds: 50);
+          final hasEnergy = _hasAudioEnergy(samples);
+          if (!contiguousOnline) {
+            resetOnlineStream();
+          }
+          if (hasEnergy || onlineStream != null) {
+            var stream = onlineStream;
+            if (stream == null) {
+              stream = onlineStream = streaming.createStream();
+              onlineOrigin = audioStart;
+              onlineLastEmitted = windowStart;
+              onlineSamplesFed = 0;
+            }
             for (var offset = 0; offset < samples.length; offset += 3200) {
               stream.acceptWaveform(
                 samples: Float32List.sublistView(
@@ -303,79 +353,162 @@ Future<void> _worker(
                 streaming.decode(stream);
               }
             }
-            stream.acceptWaveform(
-              samples: Float32List(8000),
-              sampleRate: 16000,
-            );
-            stream.inputFinished();
-            while (streaming.isReady(stream)) {
-              streaming.decode(stream);
+            onlineSamplesFed += samples.length;
+            if (flush) {
+              stream.acceptWaveform(
+                samples: Float32List(8000),
+                sampleRate: 16000,
+              );
+              stream.inputFinished();
+              while (streaming.isReady(stream)) {
+                streaming.decode(stream);
+              }
             }
             final result = streaming.getResult(stream);
+            final emitStart = contiguousOnline
+                ? (onlineLastEmitted ?? windowStart)
+                : windowStart;
             cues.addAll(
               captionCuesFromTokens(
                 tokens: result.tokens,
                 timestamps: result.timestamps,
-                audioStart: audioStart,
-                windowStart: windowStart,
+                audioStart: onlineOrigin!,
+                windowStart: emitStart,
                 windowEnd: windowEnd,
                 language: source,
               ),
             );
-          } finally {
-            stream.free();
+            Duration? latestTokenTime;
+            for (
+              var i = 0;
+              i < result.tokens.length && i < result.timestamps.length;
+              i++
+            ) {
+              final ts = result.timestamps[i];
+              if (!ts.isFinite || ts < 0 || result.tokens[i].startsWith('<')) {
+                continue;
+              }
+              final time =
+                  onlineOrigin! +
+                  Duration(microseconds: (ts * 1000000).round());
+              if (time >= emitStart &&
+                  time < windowEnd &&
+                  (latestTokenTime == null || time > latestTokenTime)) {
+                latestTokenTime = time;
+              }
+            }
+            if (latestTokenTime != null) {
+              onlineLastEmitted =
+                  latestTokenTime + const Duration(microseconds: 1);
+            }
+            // Bound stream token memory on long continuous playback.
+            if (flush || onlineSamplesFed >= 48 * 16000) {
+              resetOnlineStream();
+            }
           }
         } else {
           final detector = vad!;
           final recognizer = offline!;
-          detector.reset();
-          final chunk = Float32List(512);
-          for (var offset = 0; offset < samples.length; offset += 512) {
-            final end = (offset + 512).clamp(0, samples.length);
-            chunk
-              ..setRange(0, end - offset, samples, offset)
-              ..fillRange(end - offset, 512, 0);
-            detector.acceptWaveform(chunk);
+          final expectedVadStart = vadOrigin == null
+              ? null
+              : vadOrigin! +
+                    Duration(
+                      microseconds: (vadSamplesFed * 1000000 / 16000).round(),
+                    );
+          final contiguousVad =
+              expectedVadStart != null &&
+              (audioStart - expectedVadStart).abs() <=
+                  const Duration(milliseconds: 50);
+          if (!contiguousVad) {
+            resetVad(audioStart);
           }
-          detector.flush();
+          final chunk = Float32List(512);
+          final combinedLength = vadCarry.length + samples.length;
+          var pos = 0;
+          while (pos + 512 <= combinedLength) {
+            if (pos < vadCarry.length) {
+              final fromCarry = math.min(512, vadCarry.length - pos);
+              chunk.setRange(0, fromCarry, vadCarry, pos);
+              final fromSamples = 512 - fromCarry;
+              if (fromSamples > 0) {
+                chunk.setRange(fromCarry, 512, samples, 0);
+              }
+            } else {
+              final sampleOffset = pos - vadCarry.length;
+              chunk.setRange(0, 512, samples, sampleOffset);
+            }
+            detector.acceptWaveform(chunk);
+            pos += 512;
+          }
+          final rem = combinedLength - pos;
+          if (rem > 0) {
+            final nextCarry = Float32List(rem);
+            if (pos < vadCarry.length) {
+              final fromCarry = vadCarry.length - pos;
+              nextCarry.setRange(0, fromCarry, vadCarry, pos);
+              nextCarry.setRange(fromCarry, rem, samples, 0);
+            } else {
+              nextCarry.setRange(0, rem, samples, pos - vadCarry.length);
+            }
+            vadCarry = nextCarry;
+          } else {
+            vadCarry = Float32List(0);
+          }
+          vadSamplesFed += samples.length;
+          if (flush) {
+            if (vadCarry.isNotEmpty) {
+              chunk
+                ..setRange(0, vadCarry.length, vadCarry, 0)
+                ..fillRange(vadCarry.length, 512, 0);
+              detector.acceptWaveform(chunk);
+              vadCarry = Float32List(0);
+            }
+            detector.flush();
+          }
+          final clipToWindow = flush && audioStart != windowStart;
           while (!detector.isEmpty()) {
             final speech = detector.front();
             detector.pop();
+            final start =
+                vadOrigin! +
+                Duration(
+                  microseconds: (speech.start * 1000000 / 16000).round(),
+                );
+            // shortcut: plain Whisper exports lack attention outputs; VAD phrase
+            // timing works until attention-enabled exports are adopted.
+            final end =
+                start +
+                Duration(
+                  microseconds: (speech.samples.length * 1000000 / 16000)
+                      .round(),
+                );
+            final cueStart = clipToWindow && start < windowStart
+                ? windowStart
+                : start;
+            final cueEnd = clipToWindow && end > windowEnd ? windowEnd : end;
+            // Skip out-of-window segments BEFORE running ASR inference.
+            if (cueStart >= cueEnd) continue;
             final stream = recognizer.createStream();
             try {
+              if (model.engine == 'whisper') {
+                stream.setOption(key: 'max_tokens_per_second', value: '20');
+              }
               stream.acceptWaveform(samples: speech.samples, sampleRate: 16000);
               recognizer.decode(stream);
               final result = recognizer.getResult(stream);
               final language = captionResultLanguage(result.lang, source);
-              final start =
-                  audioStart +
-                  Duration(
-                    microseconds: (speech.start * 1000000 / 16000).round(),
-                  );
-              // shortcut: plain Whisper exports lack attention outputs; VAD phrase
-              // timing works until attention-enabled exports are adopted.
-              final end =
-                  start +
-                  Duration(
-                    microseconds: (speech.samples.length * 1000000 / 16000)
-                        .round(),
-                  );
-              final clippedStart = start < windowStart ? windowStart : start;
-              final clippedEnd = end > windowEnd ? windowEnd : end;
               final text = result.text.trim();
-              if (text.isNotEmpty && clippedStart < clippedEnd) {
+              if (text.isNotEmpty) {
                 cues.add(
-                  CaptionCue(
-                    clippedStart,
-                    clippedEnd,
-                    text,
-                    language: language,
-                  ),
+                  CaptionCue(cueStart, cueEnd, text, language: language),
                 );
               }
             } finally {
               stream.free();
             }
+          }
+          if (flush) {
+            resetVad(null);
           }
         }
         if (!translate) {
@@ -386,10 +519,13 @@ Future<void> _worker(
         // loads, then translate each pair's phrases in one native batch.
         final output = List<CaptionCue?>.filled(cues.length, null);
         final batches = <String, (LocalCaptionModel, String, List<int>)>{};
+        final unmatched = <(int, String)>[];
+        var windowMatched = false;
         for (var i = 0; i < cues.length; i++) {
           final language = cues[i].language ?? source;
           if (language == options.outputLanguage) {
             output[i] = cues[i];
+            windowMatched = true;
             continue;
           }
           final pair = translations
@@ -400,19 +536,34 @@ Future<void> _worker(
               )
               .firstOrNull;
           if (pair == null) {
-            throw CaptionTranslationUnavailable(
-              language,
-              options.outputLanguage,
-            );
+            unmatched.add((i, language));
+            continue;
           }
+          windowMatched = true;
           batches
               .putIfAbsent(pair.$1.id, () => (pair.$1, pair.$2, []))
               .$3
               .add(i);
         }
+        if (windowMatched) hasMatchedLanguage = true;
+        for (final (index, language) in unmatched) {
+          final cue = cues[index];
+          final shortAutoCue =
+              source == 'auto' &&
+              hasMatchedLanguage &&
+              (cue.end - cue.start) < const Duration(milliseconds: 1200);
+          if (shortAutoCue) {
+            // Do not abort an active auto-detected translation session on a
+            // brief misdetected filler/noise phrase; pass it through as-is.
+            output[index] = cue;
+            continue;
+          }
+          throw CaptionTranslationUnavailable(language, options.outputLanguage);
+        }
         for (final (pair, path, indices) in batches.values) {
           final texts = translatorFor(pair, path).translateAll([
-            for (final i in indices) cues[i].text,
+            for (final i in indices)
+              captionNormalizeForTranslation(cues[i].text),
           ], languageToken: pair.languageToken(options.outputLanguage));
           for (var j = 0; j < indices.length; j++) {
             final cue = cues[indices[j]];
@@ -437,4 +588,18 @@ Future<void> _worker(
     release();
     commands.close();
   }
+}
+
+/// Fast RMS/peak gate to skip decoding digital silence on streaming models.
+bool _hasAudioEnergy(Float32List samples) {
+  if (samples.isEmpty) return false;
+  var sumSq = 0.0;
+  var peak = 0.0;
+  for (var i = 0; i < samples.length; i++) {
+    final v = samples[i].abs();
+    if (v > peak) peak = v;
+    sumSq += v * v;
+  }
+  final rms = math.sqrt(sumSq / samples.length);
+  return rms >= 0.0025 || peak >= 0.015;
 }

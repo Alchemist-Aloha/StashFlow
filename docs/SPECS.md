@@ -1015,8 +1015,8 @@ landscape and keyboard insets. Actions stay below the scrollable form when
 height permits and join its scroll area on short viewports. Model catalogs
 scroll their loading/error/retry states as well as results.
 The dialog stages speech-model, source/output-language, preferred downloaded
-translation-model, ASR-thread (1–8, also used by translation), audio-window
-(4–12 seconds), Silero VAD threshold (0.2–0.8, default 0.5), subtitle-delay (±5 seconds),
+translation-model, ASR-thread (1–8, default 4, also used by translation), audio-window
+(4–12 seconds, default 8), Silero VAD threshold (0.2–0.8, default 0.4), subtitle-delay (±5 seconds),
 hardware-acceleration and bilingual-display settings. Cancel
 changes neither preferences nor active inference; Apply commits one configuration.
 The next dialog restores the last applied models and inference options, including
@@ -1029,11 +1029,15 @@ for its trained languages. Short/noisy/mixed-language phrases may need a fixed
 language. A fixed source language disables automatic language detection and
 its dialog status; recognizer metadata cannot override the chosen language or
 translation routing. Selecting Auto enables detection again when applied.
-Offline recognizers use phrase-level VAD timing, not token timestamps.
+Offline recognizers use phrase-level VAD timing, not token timestamps; Whisper
+raises `max_tokens_per_second` to avoid CJK truncation, and SenseVoice enables
+inverse text normalization.
 Translation lazily loads the downloaded Marian model matching each phrase's
 source and selected output language, keeping the two most recently used models
-loaded, and translates each pair's phrases of a window in one batch. A missing
-pair stops with a localized recovery message, never a wrong-language fallback;
+loaded, normalizes all-uppercase Latin phrases to sentence case, and translates
+each pair's phrases of a window in one batch. A missing pair stops with a
+localized recovery message, never a wrong-language fallback (brief misdetected
+auto-language filler cues after an active language match pass through);
 same-language output passes through.
 
 Hardware acceleration (on by default; saved options without it default on)
@@ -1056,10 +1060,13 @@ ambient system text scaler; media-kit's default viewport-relative subtitle
 shrinking must be overridden so external SRT and generated captions retain the
 same configured font size even in small video surfaces.
 
-A separate, silent, untimed mpv PCM decoder serves configured windows with
-one-second context around them from one continuous segment that decodes ahead
-of transcription (at most 30 seconds past the latest request, then paused).
-A seek outside the decoded buffer, a source change, a failure or three minutes
+A separate, silent, untimed mpv PCM decoder serves configured contiguous windows
+from one continuous segment that decodes ahead of transcription (at most 30
+seconds past the latest request, then paused); the worker preserves Silero VAD
+and streaming recognizer state across contiguous windows (resetting on seeks,
+discontinuities, or end-of-media flush) and distributes cross-boundary cues to
+overlapping cached windows. Streaming recognizers skip near-silent windows via
+an energy gate. A seek outside the decoded buffer, a source change, a failure or three minutes
 of audio opens a new segment. It reuses the active media URL, headers and
 audio-track ID; it never changes audible playback settings. PCM output must
 be accepted before opening media. ASR (sherpa-onnx) and translation

@@ -201,24 +201,18 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
           }
         },
         process: (start, end) async {
-          final audioStart = start > const Duration(seconds: 1)
-              ? start - const Duration(seconds: 1)
-              : Duration.zero;
-          var audioEnd = end + const Duration(seconds: 1);
           final duration = player.state.duration;
-          if (duration > Duration.zero && audioEnd > duration) {
-            audioEnd = duration;
-          }
+          final isEnd = duration > Duration.zero && end >= duration;
           final samples = await decoder.read(
             url: media.uri,
             headers: headers,
-            start: audioStart,
-            end: audioEnd,
+            start: start,
+            end: end,
             audioTrack: audioTrack,
             temporaryDirectory: temporary,
           );
           if (generation != _generation) return [];
-          return worker.process(samples, audioStart, start, end);
+          return worker.process(samples, start, start, end, flush: isEnd);
         },
       );
       _track = player.stream.track.listen((track) {

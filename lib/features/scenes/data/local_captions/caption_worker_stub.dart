@@ -19,7 +19,8 @@ class CaptionWorker {
     Float32List samples,
     Duration audioStart,
     Duration windowStart,
-    Duration windowEnd,
-  ) => Future.error(UnsupportedError('Native inference required'));
+    Duration windowEnd, {
+    bool flush = true,
+  }) => Future.error(UnsupportedError('Native inference required'));
   Future<void> close() async {}
 }
