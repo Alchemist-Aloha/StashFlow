@@ -483,10 +483,10 @@ packages:
     dependency: transitive
     description:
       name: flutter_cache_manager
-      sha256: a42024cf8bbb7e1f4d2875301660f62543601a4c3b20119ea9a683e4d191d0f4
+      sha256: d2be040b4d61122ad05b9d27c3f916d1e8cc9b22d04be9fcc58c52c4b80a3677
       url: "https://pub.dev"
     source: hosted
-    version: "3.5.0"
+    version: "3.6.0"
   flutter_driver:
     dependency: transitive
     description: flutter
@@ -904,11 +904,10 @@ packages:
   jxl_native:
     dependency: "direct main"
     description:
-      path: "."
-      ref: e34012728ea72c4497b1183136aac008eac8abf8
-      resolved-ref: e34012728ea72c4497b1183136aac008eac8abf8
-      url: "https://github.com/Alchemist-Aloha/jxl_native.git"
-    source: git
+      name: jxl_native
+      sha256: d5316fdea87982fb081a5fda10e9922876f9be58bb3b5842199987bd3e95a8ee
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   leak_tracker:
     dependency: transitive
@@ -1002,10 +1001,10 @@ packages:
     dependency: "direct main"
     description:
       name: marian_native
-      sha256: "874c0bb421825f1184623dd4c918ce00edfe9421357fa963e202bbdc3416b48b"
+      sha256: "075fee4272f36af2ba900c47a97f0daa3514a91090faa9e34c9491633e79e1f6"
       url: "https://pub.dev"
     source: hosted
-    version: "0.1.1"
+    version: "1.0.0"
   matcher:
     dependency: transitive
     description:
