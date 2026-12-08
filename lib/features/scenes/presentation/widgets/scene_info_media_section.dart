@@ -379,20 +379,19 @@ class _SceneInfoPreviewPlayerState
 
     try {
       final graphqlEndpoint = Uri.tryParse(ref.read(serverUrlProvider));
-      var effectiveUrl = graphqlEndpoint == null
+      final url = graphqlEndpoint == null
           ? widget.previewUrl
           : resolveGraphqlMediaUrl(
               rawUrl: widget.previewUrl,
               graphqlEndpoint: graphqlEndpoint,
             );
-      final effectiveHeaders = ref.read(mediaPlaybackHeadersProvider);
-
-      effectiveUrl = ref.read(webMediaUrlProvider)(effectiveUrl);
+      final request = await ref.read(preparePlaybackRequestProvider)(url);
+      if (!mounted || _player != player || _reportedUnavailable) return;
 
       await PlayerSettingsStore(ref.read(sharedPreferencesProvider))
           .applyMpvProperties(player);
       await player.open(
-        createPlaybackMedia(effectiveUrl, httpHeaders: effectiveHeaders),
+        createPlaybackMedia(request.url, httpHeaders: request.headers),
         play: widget.autoplay,
       );
     } on Object catch (error, stackTrace) {

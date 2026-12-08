@@ -1481,10 +1481,18 @@ profile-bound clients, media headers, lists, details, caches, and playback URLs
 so data cannot leak across servers. Asynchronous credential loading and auth
 operations may update runtime state only for the profile revision that started
 them; switching profiles or disposing the provider discards stale completions.
-Password profiles reauthenticate with stored credentials on activation, including
-app startup. A saved raw Cookie header is not proof of a valid session; renewal
-clears it before login and publishes the new cookie to GraphQL and media only
-after success. Failed renewal leaves no stale runtime or stored cookie header.
+Password profiles reuse an unexpired cookie from the profile- and endpoint-scoped
+native cookie jar. GraphQL and native playback wait for credentials and login
+when necessary. Stash's rolling session cookies update the jar and media
+headers without rebuilding the GraphQL client. A Stash auth rejection triggers
+one shared login and one replay. Native playback checks the session before
+opening a stream. If mpv reports an open failure and Stash rejects the player's
+cookie, it reopens once at the current position with the renewed session.
+Transient login failures get a short retry; later network requests can retry
+after connectivity returns. A failed credential read does not block edits or
+later login attempts, and does not store Android credentials in plaintext
+preferences. Native password login resolves same-host HTTP-to-HTTPS upgrades
+without forwarding a credential POST.
 On web the browser keeps the HttpOnly session cookie and the cookie jar stores
 nothing, so a successful login records an in-memory session marker in its
 place; requests use browser credentials and never send it. Web password login
@@ -1813,6 +1821,9 @@ interaction where browser security permits it.
   sorted scene pagination, organized results, tagged marker media, and the two
   seeded duplicate files in one group. It reads marker writes back before deleting them; mutations must
   restore fixture state.
+- Live password tests cover recovery from rejected and rolling sessions,
+  authenticated playback requests, cold-start retries, HTTPS upgrades, and
+  recovery after a platform credential-read failure.
 - The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
   setup, then rejects and corrects a password and switches to that profile. It
   searches and filters the seeded library, applies a server-saved sort preset,

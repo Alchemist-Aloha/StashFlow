@@ -1,17 +1,21 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:http/http.dart' as http;
 
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
+import '../auth/auth_service.dart';
 import 'http_client_factory.dart';
+import 'server_endpoint.dart';
 import '../preferences/shared_preferences_provider.dart';
 import '../../../features/setup/domain/models/server_profile.dart';
 import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
 import '../../../features/setup/presentation/providers/profile_credentials_provider.dart';
 import '../../utils/environment.dart' as env;
+
+export 'server_endpoint.dart';
 
 part 'graphql_client.g.dart';
 
@@ -19,31 +23,6 @@ const graphqlRequestTimeout = Duration(seconds: 60);
 
 /// The normalized cache store used by the active GraphQL client.
 final graphqlCacheStoreProvider = Provider<Store>((ref) => InMemoryStore());
-
-Uri _withGraphqlPathIfMissing(Uri uri) {
-  final path = uri.path.trim();
-  if (path.isEmpty || path == '/') {
-    return uri.replace(path: '/graphql');
-  }
-  return uri;
-}
-
-String normalizeGraphqlServerUrl(String url) {
-  final trimmed = url.trim();
-  if (trimmed.isEmpty) return '';
-
-  final direct = Uri.tryParse(trimmed);
-  if (direct != null && direct.hasScheme && direct.host.isNotEmpty) {
-    return _withGraphqlPathIfMissing(direct).toString();
-  }
-
-  final withHttps = Uri.tryParse('https://$trimmed');
-  if (withHttps != null && withHttps.host.isNotEmpty) {
-    return _withGraphqlPathIfMissing(withHttps).toString();
-  }
-
-  return '';
-}
 
 @riverpod
 class SharedPreferencesTrigger extends _$SharedPreferencesTrigger {
@@ -90,43 +69,53 @@ Future<GraphQLClient> profileGraphqlClient(
     throw Exception('Invalid profile URL');
   }
 
-  // Fetch all credentials and cookies in parallel.
-  // This reduces the number of sequential awaits that might check 'ref' state.
+  final isPasswordMode = profile.authMode == AuthMode.password;
   final results = await Future.wait([
     ref.watch(profileApiKeyProvider(profile.id).future),
     ref.watch(profileUsernameProvider(profile.id).future),
     ref.watch(profilePasswordProvider(profile.id).future),
-    ref.watch(profileCookieHeaderProvider(profile.id).future),
   ]);
-
-  final apiKey = results[0];
-  final username = results[1];
-  final password = results[2];
-  final cookieHeader = results[3];
-
-  final authState = const AuthState.initial().copyWith(
-    mode: profile.authMode,
-    username: username,
-    password: password,
-    cookieHeader: cookieHeader,
+  final [apiKey, username, password] = results;
+  var endpoint = Uri.parse(url);
+  var cookieHeader = '';
+  if (isPasswordMode) {
+    final service = await AuthService.create(
+      profile: profile,
+      persistSession: false,
+    );
+    try {
+      if (!await service.login(
+        graphqlEndpoint: endpoint,
+        username: username,
+        password: password,
+      )) {
+        throw Exception('The server did not accept password login.');
+      }
+      cookieHeader = await service.cookieHeaderFor(requestUri: endpoint);
+      if (cookieHeader.isEmpty) {
+        throw Exception('The server did not issue a usable session cookie.');
+      }
+      endpoint = service.endpointFor(endpoint);
+    } finally {
+      service.dio.close(force: true);
+    }
+  }
+  final headers = getAuthHeaders(
+    authState: const AuthState.initial().copyWith(
+      mode: profile.authMode,
+      username: username,
+      password: password,
+      cookieHeader: cookieHeader,
+    ),
+    apiKey: apiKey,
   );
-
-  final headers = getAuthHeaders(authState: authState, apiKey: apiKey);
-  debugPrint('profileGraphqlClient: URL: $url');
-  debugPrint('profileGraphqlClient: AuthMode: ${profile.authMode}');
-  debugPrint(
-    'profileGraphqlClient: Cookie present: ${cookieHeader.isNotEmpty}',
-  );
-  debugPrint('profileGraphqlClient: Headers: ${headers.keys.join(', ')}');
-
-  final isPasswordMode = profile.authMode == AuthMode.password;
   final httpClient = createGraphqlHttpClient(
     withCredentials: isPasswordMode,
     profile: profile,
   );
 
   final HttpLink httpLink = HttpLink(
-    url,
+    endpoint.toString(),
     defaultHeaders: headers,
     httpClient: httpClient,
   );
@@ -156,16 +145,28 @@ class GraphqlClient extends _$GraphqlClient {
       throw Exception('Server URL not configured');
     }
 
-    final apiKey = ref.watch(serverApiKeyProvider);
-    final authState = ref.watch(authProvider);
-    final isPasswordMode = authState.mode == AuthMode.password;
-
-    final headers = getAuthHeaders(authState: authState, apiKey: apiKey);
-
-    final httpClient = createGraphqlHttpClient(
-      withCredentials: isPasswordMode,
-      profile: ref.watch(activeProfileProvider),
+    final profile = ref.watch(activeProfileProvider);
+    // Cookie rotations must not recreate the query manager or reset watchers.
+    final authState = ref.watch(
+      authProvider.select(
+        (auth) =>
+            profile != null && auth.mode == AuthMode.password ? null : auth,
+      ),
     );
+    final session = profile != null && authState == null;
+    final headers = session
+        ? const <String, String>{}
+        : getAuthHeaders(
+            authState: authState!,
+            apiKey: ref.watch(serverApiKeyProvider),
+          );
+    final transport = createGraphqlHttpClient(
+      withCredentials: session || authState?.mode == AuthMode.password,
+      profile: profile,
+    );
+    final httpClient = session
+        ? _SessionClient(transport, ref.read(authProvider.notifier), profile)
+        : transport;
 
     final HttpLink httpLink = HttpLink(
       url,
@@ -179,4 +180,23 @@ class GraphqlClient extends _$GraphqlClient {
       queryRequestTimeout: graphqlRequestTimeout,
     );
   }
+}
+
+class _SessionClient extends http.BaseClient {
+  _SessionClient(this._transport, this._auth, this._profile);
+
+  final http.Client _transport;
+  final AuthProvider _auth;
+  final ServerProfile _profile;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      (await _auth.sendSessionRequest(
+        _profile,
+        _transport,
+        request as http.Request,
+      )).response;
+
+  @override
+  void close() => _transport.close();
 }

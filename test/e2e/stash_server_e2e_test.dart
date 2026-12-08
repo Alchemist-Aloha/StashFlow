@@ -21,15 +21,18 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
+import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
+import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
@@ -39,10 +42,12 @@ import 'package:stash_app_flutter/features/images/data/repositories/graphql_imag
 import 'package:stash_app_flutter/features/performers/data/repositories/graphql_performer_repository.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_marker_repository.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/stash_player.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
 import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/studios/data/repositories/graphql_studio_repository.dart';
 import 'package:stash_app_flutter/features/tags/data/repositories/graphql_tag_repository.dart';
 
@@ -62,6 +67,7 @@ String _requireEnv(String name) {
 /// In-memory replacement for the platform keychain.
 class _MemoryFlutterSecureStorage extends FlutterSecureStorage {
   final Map<String, String> _values = {};
+  bool failNextRead = false;
 
   @override
   Future<String?> read({
@@ -72,7 +78,16 @@ class _MemoryFlutterSecureStorage extends FlutterSecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) async => _values[key];
+  }) async {
+    if (failNextRead) {
+      failNextRead = false;
+      throw PlatformException(
+        code: 'Exception encountered',
+        message: 'Keystore read failed',
+      );
+    }
+    return _values[key];
+  }
 
   @override
   Future<void> write({
@@ -168,6 +183,141 @@ Future<({GraphQLClient client, ProviderContainer container})> _clientFor(
     profileGraphqlClientProvider(profile).future,
   );
   return (client: client, container: container);
+}
+
+Future<ProviderContainer> _activePasswordProfile(
+  String url, {
+  CookieJar? jar,
+  bool failFirstRead = false,
+}) async {
+  const id = 'e2e-active-password';
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await SharedPreferences.getInstance();
+  final keychain = _MemoryFlutterSecureStorage();
+  final storage = AppSecureStorage(
+    secureStorage: keychain,
+    sharedPreferences: prefs,
+  );
+  await storage.write(
+    key: 'profile_${id}_username',
+    value: _requireEnv('STASH_USERNAME'),
+  );
+  await storage.write(
+    key: 'profile_${id}_password',
+    value: _requireEnv('STASH_PASSWORD'),
+  );
+  keychain.failNextRead = failFirstRead;
+  final cookies = jar ?? CookieJar();
+  final dio = Dio();
+  addTearDown(() => dio.close(force: true));
+  final container = ProviderContainer(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      secureStorageProvider.overrideWithValue(storage),
+      activeProfileProvider.overrideWithValue(
+        ServerProfile(id: id, baseUrl: url, authMode: AuthMode.password),
+      ),
+      authServiceProvider.overrideWith(
+        (ref) async => AuthService(dio: dio, cookieJar: cookies),
+      ),
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+Future<HttpServer> _stashProxy({
+  void Function(HttpRequest request)? inspect,
+  bool Function()? rejectSession,
+  bool Function(HttpRequest)? unavailable,
+  SecurityContext? tls,
+}) async {
+  final upstream = Uri.parse(_requireEnv('STASH_URL'));
+  final server = tls == null
+      ? await HttpServer.bind(InternetAddress.loopbackIPv4, 0)
+      : await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, tls);
+  final client = HttpClient()..autoUncompress = false;
+  addTearDown(() async {
+    client.close(force: true);
+    await server.close(force: true);
+  });
+  server.listen((request) async {
+    inspect?.call(request);
+    if (unavailable?.call(request) == true) {
+      request.response.statusCode = HttpStatus.serviceUnavailable;
+      await request.response.close();
+      return;
+    }
+    final forwarded = await client.openUrl(
+      request.method,
+      upstream.resolveUri(request.uri),
+    );
+    forwarded.followRedirects = false;
+    request.headers.forEach((name, values) {
+      if (name != HttpHeaders.hostHeader &&
+          name != HttpHeaders.connectionHeader) {
+        forwarded.headers.set(name, values);
+      }
+    });
+    if (rejectSession?.call() == true && request.uri.path != '/login') {
+      // Simulate an expired signature without changing global Stash configuration.
+      forwarded.headers.set(HttpHeaders.cookieHeader, 'session=expired');
+    }
+    await forwarded.addStream(request);
+    final response = await forwarded.close();
+    request.response.statusCode = response.statusCode;
+    response.headers.forEach((name, values) {
+      if (name != HttpHeaders.transferEncodingHeader &&
+          name != HttpHeaders.connectionHeader) {
+        request.response.headers.set(
+          name,
+          tls != null && name == HttpHeaders.setCookieHeader
+              ? values.map((value) => '$value; Secure').toList()
+              : values,
+        );
+      }
+    });
+    await request.response.addStream(response);
+    await request.response.close();
+  });
+  return server;
+}
+
+/// Public test certificate/key for the ephemeral loopback reverse proxy only.
+SecurityContext _loopbackTls() => SecurityContext()
+  ..useCertificateChainBytes(
+    utf8.encode('''
+-----BEGIN CERTIFICATE-----
+MIIBeTCCAR6gAwIBAgIUQcg+MKs7ceVKk8E0EFn4yLk5l+wwCgYIKoZIzj0EAwIw
+FDESMBAGA1UEAwwJbG9jYWxob3N0MB4XDTI2MTIwODAxMTcwM1oXDTQ2MTIwMzAx
+MTcwM1owFDESMBAGA1UEAwwJbG9jYWxob3N0MFkwEwYHKoZIzj0CAQYIKoZIzj0D
+AQcDQgAEGBQNjWL8GMyFYdoB7RogrRrgx9jKZrFdTtSYhe0mn4GWEtxLG6rGrRtp
+JbiNZIQAkYCxAry6YHNGZNoxk6Vj+qNOMEwwHQYDVR0OBBYEFBr4xRsG04+aueh6
+KZHXTpJmMavCMA8GA1UdEwEB/wQFMAMBAf8wGgYDVR0RBBMwEYIJbG9jYWxob3N0
+hwR/AAABMAoGCCqGSM49BAMCA0kAMEYCIQCQP6K24xE6acBNKYuqLKlqB1y98VS9
+/IHD6wQAUL20CAIhAKWbGNGqtxg6RvAh0sXusBr78xK9VGcWAkIMD/u3fFZd
+-----END CERTIFICATE-----
+'''),
+  )
+  ..usePrivateKeyBytes(
+    utf8.encode('''
+-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgzefNJnLo0LvnTCZ5
+f9jysDOIzE5bzK050s28NvSCkHahRANCAAQYFA2NYvwYzIVh2gHtGiCtGuDH2Mpm
+sV1O1JiF7SafgZYS3EsbqsatG2kluI1khACRgLECvLpgc0Zk2jGTpWP6
+-----END PRIVATE KEY-----
+'''),
+  );
+
+class _TrustTestProxy extends HttpOverrides {
+  _TrustTestProxy(this.port);
+  final int port;
+
+  @override
+  HttpClient createHttpClient(SecurityContext? context) =>
+      super.createHttpClient(context)
+        ..badCertificateCallback = (_, host, remotePort) =>
+            host == '127.0.0.1' && remotePort == port;
 }
 
 /// Requests [path] (relative or absolute) with [headers].
@@ -601,62 +751,312 @@ void main() {
   });
 
   group('password profile', skip: _skipReason, () {
-    test('logs in and queries with the session cookie', () async {
-      final url = _requireEnv('STASH_URL');
-      final graphqlEndpoint = Uri.parse(normalizeGraphqlServerUrl(url));
+    test(
+      'first active-profile GraphQL request waits for password login',
+      () async {
+        final container = await _activePasswordProfile(
+          _requireEnv('STASH_URL'),
+        );
+        final client = container.read(graphqlClientProvider);
+        final page = await GraphQLSceneRepository(client)
+            .findScenesPage(perPage: 1);
+        expect(page.totalCount, fixture.count('scenes'));
+      },
+    );
 
-      // Mirrors AuthService.create(), minus the on-disk cookie jar.
-      final cookieJar = CookieJar();
-      final dio = Dio(
-        BaseOptions(
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 500,
-        ),
-      )..interceptors.add(CookieManager(cookieJar));
-      final auth = AuthService(dio: dio, cookieJar: cookieJar);
+    test(
+      'existing GraphQL client relogs once after Stash rejects the session',
+      () async {
+        var logins = 0;
+        var rejected = false;
+        final server = await _stashProxy(
+          inspect: (request) {
+            if (request.method == 'POST' && request.uri.path == '/login') {
+              logins++;
+              rejected = false;
+            }
+          },
+          rejectSession: () => rejected,
+        );
+        final url = 'http://127.0.0.1:${server.port}';
+        final container = await _activePasswordProfile(url);
+        expect(await container.read(authProvider.notifier).login(), isTrue);
+        final client = container.read(graphqlClientProvider);
+        rejected = true;
+        final repo = GraphQLSceneRepository(client);
+        final prepare = container.read(preparePlaybackRequestProvider);
+        final pending = prepare('$url/scene/1/stream');
+        final page = await repo.findScenesPage(perPage: 1);
+        final request = await pending;
+        expect(page.totalCount, fixture.count('scenes'));
+        expect(logins, 2);
+        expect(request.headers['Cookie'], isNotEmpty);
+        final sceneUrl = '$url/scene/${page.scenes.first.id}/stream';
+        expect(
+          await _fetch(sceneUrl, request.headers, range: 'bytes=0-1023'),
+          _served([200, 206]),
+        );
+      },
+    );
 
-      final loggedIn = await auth.login(
-        graphqlEndpoint: graphqlEndpoint,
-        username: _requireEnv('STASH_USERNAME'),
-        password: _requireEnv('STASH_PASSWORD'),
+    for (final stream in ['stream.mp4', 'stream']) {
+      test('native mpv reopens $stream after Stash rejects its playback cookie', () async {
+        MediaKit.ensureInitialized();
+        var logins = 0;
+        var expired = false;
+        var rejectFirstMedia = true;
+        final requests = <String>[];
+        final server = await _stashProxy(
+          inspect: (request) {
+            requests.add('${request.method} ${request.uri.path}');
+            if (request.method == 'POST' && request.uri.path == '/login') {
+              logins++;
+              expired = false;
+            } else if (rejectFirstMedia &&
+                request.uri.path.endsWith('/$stream')) {
+              rejectFirstMedia = false;
+              expired = true;
+            }
+          },
+          rejectSession: () => expired,
+        );
+        final url = 'http://127.0.0.1:${server.port}';
+        final container = await _activePasswordProfile(url);
+        final page = await GraphQLSceneRepository(
+          container.read(graphqlClientProvider),
+        ).findScenesPage(perPage: 1);
+        final player = StashPlayer(
+          configuration: const PlayerConfiguration(vo: 'null'),
+          prepareRequest: container.read(preparePlaybackRequestProvider),
+        );
+        addTearDown(player.dispose);
+        final native = player.platform as NativePlayer;
+        await native.setProperty('cache-on-disk', 'no');
+        await native.setProperty('ao', 'null');
+        // This headless player has no VideoController to enable video.
+        await native.setProperty('vid', 'auto');
+        final errors = <String>[];
+        final logs = player.stream.log.listen((log) {
+          if (log.level == 'error') errors.add('${log.prefix}: ${log.text}');
+        });
+        addTearDown(logs.cancel);
+        final frame = player.stream.width
+            .firstWhere((width) => (width ?? 0) > 0)
+            .timeout(
+              const Duration(seconds: 10),
+              onTimeout: () => fail(
+                'No decoded video after $logins login(s); requests: $requests; mpv: $errors',
+              ),
+            );
+        await player.open(Media('$url/scene/${page.scenes.first.id}/$stream'));
+        expect(await frame, greaterThan(0));
+        expect(logins, 2);
+      }, skip: !const bool.fromEnvironment('RUN_NATIVE_PLAYER'));
+    }
+
+    test(
+      'reuses a valid cold-start cookie and adopts real Stash rolling cookies',
+      () async {
+        var logins = 0;
+        final proxy = await _stashProxy(
+          inspect: (request) {
+            if (request.method == 'POST' && request.uri.path == '/login') {
+              logins++;
+            }
+          },
+        );
+        final url = 'http://127.0.0.1:${proxy.port}';
+        final endpoint = Uri.parse('$url/graphql');
+        final dir = await Directory.systemTemp.createTemp(
+          'stashflow-e2e-cookies-',
+        );
+        addTearDown(() => dir.delete(recursive: true));
+        PersistCookieJar openJar() =>
+            PersistCookieJar(storage: FileStorage(dir.path));
+        final auth = AuthService(dio: Dio(), cookieJar: openJar());
+        addTearDown(() => auth.dio.close(force: true));
+        expect(
+          await auth.login(
+            graphqlEndpoint: endpoint,
+            username: _requireEnv('STASH_USERNAME'),
+            password: _requireEnv('STASH_PASSWORD'),
+          ),
+          isTrue,
+        );
+        final original = await auth.cookieHeaderFor(requestUri: endpoint);
+        // Stash signs its session with a timestamp at whole-second precision.
+        await Future<void>.delayed(const Duration(seconds: 1));
+        final jar = openJar();
+        final container = await _activePasswordProfile(url, jar: jar);
+        final subscription = container.listen(graphqlClientProvider, (_, _) {});
+        addTearDown(subscription.close);
+        final client = container.read(graphqlClientProvider);
+        final page = await GraphQLSceneRepository(client)
+            .findScenesPage(perPage: 1);
+        expect(page.totalCount, fixture.count('scenes'));
+        expect(logins, 1);
+        final rolled = (await jar.loadForRequest(endpoint)).single;
+        expect('${rolled.name}=${rolled.value}', isNot(original));
+        expect(
+          container.read(mediaPlaybackHeadersProvider)['Cookie'],
+          '${rolled.name}=${rolled.value}',
+        );
+        expect(container.read(graphqlClientProvider), same(client));
+      },
+    );
+
+    test('cold startup retries a temporarily unavailable login', () async {
+      var logins = 0;
+      final proxy = await _stashProxy(
+        unavailable: (request) =>
+            request.method == 'POST' &&
+            request.uri.path == '/login' &&
+            ++logins == 1,
       );
-      expect(loggedIn, isTrue, reason: 'Stash /login rejected fixture creds');
-
-      final cookieHeader = await auth.cookieHeaderFor(
-        requestUri: graphqlEndpoint,
+      final container = await _activePasswordProfile(
+        'http://127.0.0.1:${proxy.port}',
       );
-      expect(cookieHeader, isNotEmpty);
-
-      final built = await _clientFor(
-        ServerProfile(
-          id: 'e2e-password',
-          baseUrl: url,
-          authMode: AuthMode.password,
-        ),
-        {
-          'username': _requireEnv('STASH_USERNAME'),
-          'password': _requireEnv('STASH_PASSWORD'),
-          'cookie_header': cookieHeader,
-        },
-      );
-      addTearDown(built.container.dispose);
-
-      final page = await GraphQLSceneRepository(built.client)
-          .findScenesPage(perPage: 1);
+      final page = await GraphQLSceneRepository(
+        container.read(graphqlClientProvider),
+      ).findScenesPage(perPage: 1);
       expect(page.totalCount, fixture.count('scenes'));
+      expect(logins, 2);
     });
 
+    test(
+      'the same client can retry after the startup retry is exhausted',
+      () async {
+        var offline = true;
+        final proxy = await _stashProxy(
+          unavailable: (request) =>
+              offline &&
+              request.method == 'POST' &&
+              request.uri.path == '/login',
+        );
+        final container = await _activePasswordProfile(
+          'http://127.0.0.1:${proxy.port}',
+        );
+        final repo = GraphQLSceneRepository(
+          container.read(graphqlClientProvider),
+        );
+        await expectLater(repo.findScenesPage(perPage: 1), throwsA(anything));
+        expect(container.read(authProvider).loginStatus, AuthLoginStatus.error);
+        offline = false;
+        expect(
+          (await repo.findScenesPage(perPage: 1)).totalCount,
+          fixture.count('scenes'),
+        );
+      },
+    );
+
+    test(
+      'Keystore read failure does not prevent credential edits or login',
+      () async {
+        final container = await _activePasswordProfile(
+          _requireEnv('STASH_URL'),
+          failFirstRead: true,
+        );
+        final auth = container.read(authProvider.notifier);
+        await auth.setMode(AuthMode.password);
+        expect(container.read(authProvider).loginStatus, AuthLoginStatus.error);
+        await auth.updateUsername(_requireEnv('STASH_USERNAME'));
+        await auth.updatePassword(_requireEnv('STASH_PASSWORD'));
+        expect(await auth.login(), isTrue);
+        final page = await GraphQLSceneRepository(
+          container.read(graphqlClientProvider),
+        ).findScenesPage(perPage: 1);
+        expect(page.totalCount, fixture.count('scenes'));
+      },
+    );
+
+    for (final status in [301, 302, 307, 308]) {
+      test(
+        'HTTP $status upgrade keeps password POST and media on HTTPS',
+        () async {
+          final tls = await _stashProxy(tls: _loopbackTls());
+          final redirect = await HttpServer.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          addTearDown(() => redirect.close(force: true));
+          final cleartextMethods = <String>[];
+          redirect.listen((request) async {
+            cleartextMethods.add(request.method);
+            request.response.statusCode = status;
+            request.response.headers.set(
+              'location',
+              'https://127.0.0.1:${tls.port}${request.uri}',
+            );
+            await request.response.close();
+          });
+          await HttpOverrides.runWithHttpOverrides(() async {
+            final url = 'http://127.0.0.1:${redirect.port}';
+            final jar = CookieJar();
+            final container = await _activePasswordProfile(url, jar: jar);
+            final repo = GraphQLSceneRepository(
+              container.read(graphqlClientProvider),
+            );
+            final page = await repo.findScenesPage(perPage: 1);
+            expect(page.totalCount, fixture.count('scenes'));
+            final request = await container.read(
+              preparePlaybackRequestProvider,
+            )('$url/scene/1/stream');
+            expect(
+              Uri.parse(request.url).origin,
+              'https://127.0.0.1:${tls.port}',
+            );
+            expect(request.headers['Cookie'], startsWith('session='));
+            final secure = await jar.loadForRequest(Uri.parse(request.url));
+            expect(secure.single.secure, isTrue);
+          }, _TrustTestProxy(tls.port));
+          expect(cleartextMethods, ['GET']);
+        },
+      );
+    }
+
+    test(
+      'scheme-less password URL uses the same HTTPS endpoint as GraphQL',
+      () async {
+        final tls = await _stashProxy(tls: _loopbackTls());
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final container = await _activePasswordProfile(
+            '127.0.0.1:${tls.port}',
+          );
+          final page = await GraphQLSceneRepository(
+            container.read(graphqlClientProvider),
+          ).findScenesPage(perPage: 1);
+          expect(page.totalCount, fixture.count('scenes'));
+        }, _TrustTestProxy(tls.port));
+      },
+    );
+
+    test(
+      'checks a non-active password profile with a scheme-less URL',
+      () async {
+        final tls = await _stashProxy(tls: _loopbackTls());
+        await HttpOverrides.runWithHttpOverrides(() async {
+          final built = await _clientFor(
+            ServerProfile(
+              id: 'e2e-password',
+              baseUrl: '127.0.0.1:${tls.port}',
+              authMode: AuthMode.password,
+            ),
+            {
+              'username': _requireEnv('STASH_USERNAME'),
+              'password': _requireEnv('STASH_PASSWORD'),
+            },
+          );
+          addTearDown(built.container.dispose);
+          final page = await GraphQLSceneRepository(built.client)
+              .findScenesPage(perPage: 1);
+          expect(page.totalCount, fixture.count('scenes'));
+        }, _TrustTestProxy(tls.port));
+      },
+    );
+
     test('rejects a wrong password', () async {
-      final cookieJar = CookieJar();
-      final dio = Dio(
-        BaseOptions(
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 500,
-        ),
-      )..interceptors.add(CookieManager(cookieJar));
-      final auth = AuthService(dio: dio, cookieJar: cookieJar);
+      final auth = await AuthService.create(persistSession: false);
+      addTearDown(() => auth.dio.close(force: true));
       final endpoint = Uri.parse(
         normalizeGraphqlServerUrl(_requireEnv('STASH_URL')),
       );

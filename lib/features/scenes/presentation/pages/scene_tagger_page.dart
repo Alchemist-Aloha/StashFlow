@@ -1412,13 +1412,13 @@ class _ScenePreviewPlayerState extends ConsumerState<_ScenePreviewPlayer> {
     });
 
     try {
-      final headers = ref.read(mediaPlaybackHeadersProvider);
-      final effectiveStreamUrl = ref.read(webMediaUrlProvider)(streamUrl);
+      final request = await ref.read(preparePlaybackRequestProvider)(streamUrl);
+      if (!mounted || _player != player) return;
 
       await PlayerSettingsStore(ref.read(sharedPreferencesProvider))
           .applyMpvProperties(player);
       await player.open(
-        createPlaybackMedia(effectiveStreamUrl, httpHeaders: headers),
+        createPlaybackMedia(request.url, httpHeaders: request.headers),
         play: true,
       );
     } on Object catch (error, stackTrace) {

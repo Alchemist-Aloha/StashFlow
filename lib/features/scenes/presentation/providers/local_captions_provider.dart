@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
+import '../../../setup/presentation/providers/server_profiles_provider.dart';
 import '../../data/local_captions/caption_audio_decoder.dart';
 import '../../data/local_captions/caption_session.dart';
 import '../../data/local_captions/caption_worker.dart';
@@ -78,7 +79,17 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     ref.listen(castServiceProvider.select((s) => s.isCasting), (_, casting) {
       if (casting) unawaited(stop());
     });
-    ref.listen(mediaPlaybackHeadersProvider, (_, next) => unawaited(stop()));
+    ref.listen(activeProfileProvider, (_, _) => unawaited(stop()));
+    ref.listen(
+      mediaPlaybackHeadersProvider.select(
+        (headers) => (
+          headers.containsKey('Cookie'),
+          headers['Authorization'],
+          headers['ApiKey'],
+        ),
+      ),
+      (_, _) => unawaited(stop()),
+    );
     return const LocalCaptions();
   }
 

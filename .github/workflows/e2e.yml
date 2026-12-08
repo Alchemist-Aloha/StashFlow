@@ -62,7 +62,7 @@ jobs:
           STASH_USERNAME: ${{ steps.stash.outputs.username }}
           STASH_PASSWORD: ${{ steps.stash.outputs.password }}
           STASH_FIXTURE: ${{ steps.stash.outputs.fixture }}
-        run: flutter test test/e2e --reporter expanded
+        run: flutter test test/e2e --dart-define=RUN_NATIVE_PLAYER=true --reporter expanded
 
       - name: Upload Stash log
         if: failure()

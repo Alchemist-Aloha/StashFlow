@@ -73,25 +73,34 @@ class DelayedLoginService extends AuthService {
   final response = Completer<bool>();
   bool delayProfileA = false;
   final requests = <(Uri, String, String)>[];
+  final sessions = <String>{};
 
   @override
   Future<bool> login({
     required Uri graphqlEndpoint,
     required String username,
     required String password,
-  }) {
+  }) async {
     requests.add((graphqlEndpoint, username, password));
-    return delayProfileA && graphqlEndpoint.host == 'server-a'
-        ? response.future
-        : Future.value(true);
+    final ok = delayProfileA && graphqlEndpoint.host == 'server-a'
+        ? await response.future
+        : true;
+    if (ok) sessions.add(graphqlEndpoint.host);
+    return ok;
   }
 
   @override
-  Future<void> logout({required Uri graphqlEndpoint}) async {}
+  Future<void> logout({required Uri graphqlEndpoint}) async {
+    sessions.remove(graphqlEndpoint.host);
+  }
 
   @override
   Future<String> cookieHeaderFor({required Uri requestUri}) async =>
-      requestUri.host == 'server-a' ? 'session=A' : 'session=B';
+      !sessions.contains(requestUri.host)
+      ? ''
+      : requestUri.host == 'server-a'
+      ? 'session=A'
+      : 'session=B';
 }
 
 Future<void> settle() async {
@@ -260,18 +269,18 @@ void main() {
     },
   );
 
-  test('failed session renewal does not retain a saved cookie', () async {
+  test('failed login does not reuse or erase a legacy raw header', () async {
     service.delayProfileA = true;
     container.read(authProvider);
     await settle();
     expect(container.read(authProvider).cookieHeader, isEmpty);
-    expect(storage.values['profile_a_cookie_header'], isNull);
+    expect(storage.values['profile_a_cookie_header'], 'session=A');
 
     service.response.complete(false);
     await settle();
     expect(container.read(authProvider).loginStatus, AuthLoginStatus.error);
     expect(container.read(authProvider).cookieHeader, isEmpty);
-    expect(storage.values['profile_a_cookie_header'], isNull);
+    expect(storage.values['profile_a_cookie_header'], 'session=A');
   });
 
   test('disposed hydration does not access notifier state', () async {

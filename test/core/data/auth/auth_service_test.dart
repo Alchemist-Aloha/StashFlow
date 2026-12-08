@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
 
@@ -21,7 +20,6 @@ void main() {
       final cookieJar = CookieJar();
 
       final dio = Dio()
-        ..interceptors.add(CookieManager(cookieJar))
         ..options.validateStatus = (status) =>
             status != null && status >= 200 && status < 500;
 
@@ -32,6 +30,7 @@ void main() {
     });
 
     tearDown(() async {
+      service.dio.close(force: true);
       await server.close(force: true);
       if (tempDir.existsSync()) {
         await tempDir.delete(recursive: true);
@@ -76,6 +75,24 @@ void main() {
           requestUri: graphqlEndpoint,
         );
         expect(cookieHeader, contains('session=abc123'));
+      },
+    );
+
+    test(
+      'never sends a Secure cookie on HTTP even if the jar returns it',
+      () async {
+        final https = graphqlEndpoint.replace(scheme: 'https');
+        await service.cookieJar.saveFromResponse(https, [
+          Cookie('session', 'secure')..secure = true,
+        ]);
+        expect(
+          await service.cookieHeaderFor(requestUri: https),
+          'session=secure',
+        );
+        expect(
+          await service.cookieHeaderFor(requestUri: graphqlEndpoint),
+          isEmpty,
+        );
       },
     );
 

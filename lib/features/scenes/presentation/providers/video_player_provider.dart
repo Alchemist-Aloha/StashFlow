@@ -24,6 +24,7 @@ import 'scene_list_provider.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
 import '../../data/repositories/stream_resolver.dart';
 import '../../data/repositories/playback_media.dart';
+import '../../data/repositories/stash_player.dart';
 import '../../data/repositories/stream_prewarmer.dart';
 import 'playback_activity_tracker.dart';
 import 'playback_session_controller.dart';
@@ -417,6 +418,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     _audioFocus = ref.watch(playbackAudioFocusProvider);
     _audioFocus.onInterruption = _onAudioInterruption;
     _sessionController = PlaybackSessionController(
+      createPlayer: () =>
+          StashPlayer(prepareRequest: ref.read(preparePlaybackRequestProvider)),
       createVideoController: (player) => VideoController(
         player,
         configuration: PlayerSettingsStore(ref.read(sharedPreferencesProvider))

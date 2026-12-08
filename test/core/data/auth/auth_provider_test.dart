@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -175,7 +174,6 @@ void main() {
           ..expires = DateTime.now().subtract(const Duration(days: 1)),
       ]);
       final dio = Dio()
-        ..interceptors.add(CookieManager(cookieJar))
         ..options.validateStatus = (status) =>
             status != null && status >= 200 && status < 500;
       final authService = AuthService(dio: dio, cookieJar: cookieJar);
@@ -225,8 +223,8 @@ void main() {
       expect(result.hasException, isFalse);
       expect(result.parsedData?.version.version, 'v-test');
       expect(
-        await secureStorage.read(key: 'profile_${profileId}_cookie_header'),
-        isNotEmpty,
+        await authService.cookieHeaderFor(requestUri: Uri.parse(endpoint)),
+        'session=provider-cookie',
       );
     });
 

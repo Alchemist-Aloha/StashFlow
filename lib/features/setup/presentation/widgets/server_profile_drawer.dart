@@ -6,7 +6,6 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../../../core/data/auth/auth_mode.dart';
 import '../../../../core/data/auth/auth_provider.dart';
-import '../../../../core/data/auth/auth_service.dart';
 import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../domain/models/server_profile.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -140,7 +139,6 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
       final baseUrl = _urlController.text.trim();
       final username = _usernameController.text.trim();
       final password = _passwordController.text;
-      var cookieHeader = '';
 
       final tempProfile = ServerProfile(
         id: 'test',
@@ -150,41 +148,12 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
         allowSelfSignedCertificates: _allowSelfSignedCertificates,
       );
 
-      if (_authMode == AuthMode.password) {
-        setState(() => _testResult = 'Attempting login...');
-        final service = await AuthService.create(profile: tempProfile);
-        final endpointUri = Uri.parse(baseUrl);
-        final loggedIn = await service.login(
-          graphqlEndpoint: endpointUri,
-          username: username,
-          password: password,
-        );
-
-        if (!mounted) return;
-        if (!loggedIn) {
-          setState(
-            () => _testResult = 'Error: Login failed. Check credentials.',
-          );
-          return;
-        }
-
-        cookieHeader = await service.cookieHeaderFor(requestUri: endpointUri);
-        if (!mounted) return;
-        if (cookieHeader.isEmpty) {
-          setState(
-            () => _testResult = 'Error: Login failed. Check credentials.',
-          );
-          return;
-        }
-      }
-
       final profilesNotifier = ref.read(serverProfilesProvider.notifier);
       await profilesNotifier.updateProfileCredentials(
         profileId: 'test',
         apiKey: _apiKeyController.text,
         username: username,
         password: password,
-        cookieHeader: cookieHeader,
       );
 
       // We only need to refresh the top-level status provider.
@@ -280,8 +249,6 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
           setState(() => _loginFailed = true);
           return;
         }
-      } else {
-        await authNotifier.refreshCookieHeader();
       }
       if (!mounted) return;
     }

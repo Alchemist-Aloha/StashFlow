@@ -1,6 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
+
+import '../../../../core/data/graphql/media_headers_provider.dart';
+import '../../../../core/utils/app_log_store.dart';
 
 import 'player_mpv_properties_stub.dart'
     if (dart.library.io) 'player_mpv_properties_native.dart';
@@ -26,7 +30,20 @@ bool isLiveTranscode(String url) =>
 // from its last start offset, not 0:00; reopen at zero on completion if
 // looping live sources matters.
 class StashPlayer extends Player {
-  StashPlayer({super.configuration});
+  StashPlayer({super.configuration, this._prepareRequest});
+
+  final PreparePlaybackRequest? _prepareRequest;
+  StreamSubscription<PlayerLog>? _authErrors;
+  Media? _original;
+  int _openRevision = 0;
+  bool _allowAuthRetry = false;
+  PlaybackCookie? _playbackCookie;
+  bool _wantsPlay = false;
+
+  static final _unauthorized = RegExp(
+    r'HTTP error 401\b|Server returned 401\b',
+    caseSensitive: false,
+  );
 
   /// Media as opened by the caller, without `start=`; null when not live.
   Media? _live;
@@ -84,18 +101,27 @@ class StashPlayer extends Player {
 
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
+    _original = playable is Media ? playable : null;
+    _wantsPlay = play;
+    _allowAuthRetry = true;
+    _playbackCookie = null;
+    final revision = ++_openRevision;
     if (playable is Media && isLiveTranscode(playable.uri)) {
       final ms = playable.extras?[stashDurationExtra];
       // Keep the known length when switching from a seekable source.
       final known = _live == null ? super.state.duration : _liveDuration;
       _liveDuration = ms is int ? Duration(milliseconds: ms) : known;
       _live = playable;
-      return _openLive(playable.start ?? Duration.zero, play: play);
+      return _openLive(playable.start ?? Duration.zero, revision);
     }
     _live = null;
     _offset = Duration.zero;
+    final prepared = playable is Media
+        ? await _prepare(playable, revision)
+        : playable;
+    if (revision != _openRevision) return;
     await _setSubDelay(Duration.zero);
-    return super.open(playable, play: play);
+    if (revision == _openRevision) await super.open(prepared, play: _wantsPlay);
   }
 
   @override
@@ -103,28 +129,152 @@ class StashPlayer extends Player {
     final live = _live;
     if (live == null) return super.seek(duration);
     final subtitle = super.state.track.subtitle;
-    await _openLive(duration, play: super.state.playing);
+    final revision = ++_openRevision;
+    _allowAuthRetry = true;
+    _playbackCookie = null;
+    await _openLive(duration, revision);
     // Reopening drops external subtitle tracks; restore the active one.
-    if (subtitle.uri || subtitle.data) await setSubtitleTrack(subtitle);
+    if (revision == _openRevision && (subtitle.uri || subtitle.data)) {
+      await setSubtitleTrack(subtitle);
+    }
   }
 
-  Future<void> _openLive(Duration start, {required bool play}) async {
+  Future<void> _openLive(
+    Duration start,
+    int revision, {
+    Media? prepared,
+  }) async {
     final live = _live!;
     final clamped = start < Duration.zero ? Duration.zero : start;
-    _offset = clamped;
-    final uri = Uri.parse(live.uri);
+    final media = prepared ?? await _prepare(live, revision);
+    if (revision != _openRevision) return;
+    final uri = Uri.parse(media.uri);
     final url = uri.replace(
       queryParameters: {
         ...uri.queryParameters,
         'start': (clamped.inMilliseconds / 1000).toStringAsFixed(3),
       },
     );
+    _offset = clamped;
     await super.open(
-      Media(url.toString(), extras: live.extras, httpHeaders: live.httpHeaders),
-      play: play,
+      Media(
+        url.toString(),
+        extras: media.extras,
+        httpHeaders: media.httpHeaders,
+      ),
+      play: _wantsPlay,
     );
     // Subtitles use scene time; the transcode's clock starts at [start].
-    await _setSubDelay(-clamped);
+    if (revision == _openRevision) await _setSubDelay(-clamped);
+  }
+
+  Future<Media> _prepare(Media media, int revision) async {
+    final prepare = _prepareRequest;
+    if (prepare == null) return media;
+    final request = await prepare(media.uri, headers: media.httpHeaders);
+    if (revision != _openRevision) return media;
+    final cookie = request.headers['Cookie'];
+    _playbackCookie = kIsWeb || cookie == null
+        ? null
+        : (origin: Uri.parse(request.url).origin, header: cookie);
+    if (_playbackCookie != null) {
+      _authErrors ??= stream.log.listen((log) {
+        final cookie = _playbackCookie;
+        if (!_allowAuthRetry ||
+            cookie == null ||
+            log.level != 'error' ||
+            !(_unauthorized.hasMatch(log.text) ||
+                log.text.startsWith('Failed to open ') ||
+                log.text == 'Failed to recognize file format.')) {
+          return;
+        }
+        final original = _original;
+        if (original == null) return;
+        _allowAuthRetry = false;
+        unawaited(_checkPlaybackSession(original, cookie));
+      });
+    }
+    return Media(
+      request.url,
+      httpHeaders: request.headers,
+      extras: media.extras,
+      start: media.start,
+      end: media.end,
+    );
+  }
+
+  Future<void> _checkPlaybackSession(
+    Media original,
+    PlaybackCookie cookie,
+  ) async {
+    final revision = _openRevision;
+    final position = state.position;
+    final subtitle = state.track.subtitle;
+    try {
+      // Some native builds expose only a generic file error on HTTP 401 or
+      // after Stash redirects a stream to its HTML login page. Probe the
+      // player's cookie before deciding whether to reopen.
+      final request = await _prepareRequest!(
+        original.uri,
+        headers: original.httpHeaders,
+        previousCookie: cookie,
+      );
+      if (revision != _openRevision || !request.renewed) return;
+      final media = Media(
+        request.url,
+        httpHeaders: request.headers,
+        extras: original.extras,
+        start: position,
+        end: original.end,
+      );
+      final freshCookie = request.headers['Cookie'];
+      _playbackCookie = freshCookie == null
+          ? null
+          : (origin: Uri.parse(request.url).origin, header: freshCookie);
+      if (_live != null) {
+        await _openLive(position, revision, prepared: media);
+      } else {
+        await super.open(media, play: _wantsPlay);
+      }
+      if (revision == _openRevision && (subtitle.uri || subtitle.data)) {
+        await setSubtitleTrack(subtitle);
+      }
+    } on Exception catch (error, stackTrace) {
+      AppLogStore.instance.addError(
+        'recoverPlaybackSession',
+        error,
+        stackTrace,
+        source: 'stash_player',
+      );
+      if (revision == _openRevision) await stop();
+    }
+  }
+
+  @override
+  Future<void> play() {
+    _wantsPlay = true;
+    return super.play();
+  }
+
+  @override
+  Future<void> pause() {
+    _wantsPlay = false;
+    return super.pause();
+  }
+
+  @override
+  Future<void> stop() {
+    _openRevision++;
+    _original = null;
+    return super.stop();
+  }
+
+  @override
+  Future<void> dispose() async {
+    _openRevision++;
+    _original = null;
+    await _authErrors?.cancel();
+    await super.dispose();
   }
 
   Future<void> _setSubDelay(Duration delay) => applyPlayerMpvProperties(
