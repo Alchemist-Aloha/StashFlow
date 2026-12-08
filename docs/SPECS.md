@@ -1850,9 +1850,16 @@ interaction where browser security permits it.
   sorted scene pagination, organized results, tagged marker media, and the two
   seeded duplicate files in one group. It reads marker writes back before deleting them; mutations must
   restore fixture state.
-- Live password tests cover recovery from rejected and rolling sessions,
-  authenticated playback requests, cold-start retries, HTTPS upgrades, and
-  recovery after a platform credential-read failure.
+- Live password tests cover recovery from rejected, expired, and rolling
+  sessions, logout, authenticated playback requests, cold-start retries, HTTPS
+  upgrades, and recovery after a platform credential-read failure.
+- Suites are split by area (`api_key_library`, `password_session`,
+  `profile_auth`) and share helpers from `test/e2e/support/stash_e2e.dart`.
+- Behavior that depends on how Stash responds (schema field mapping, login and
+  session cookies, saved filters, library tasks) is tested live in e2e. Unit
+  tests use fakes only for client-side logic: filter construction, response
+  validation, error classification, and transport timing or failures a real
+  server cannot produce on demand.
 - The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
   setup, then rejects and corrects a password and switches to that profile. It
   searches and filters the seeded library, applies a server-saved sort preset,

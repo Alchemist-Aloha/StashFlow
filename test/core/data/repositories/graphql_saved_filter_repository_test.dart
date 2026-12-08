@@ -4,42 +4,6 @@ import 'package:stash_app_flutter/core/data/repositories/graphql_saved_filter_re
 
 void main() {
   group('GraphQLSavedFilterRepository', () {
-    test('findAll queries the requested filter mode', () async {
-      final client = _FakeGraphQLClient(
-        queryData: {
-          '__typename': 'Query',
-          'findSavedFilters': [
-            {
-              '__typename': 'SavedFilter',
-              'id': '5',
-              'mode': 'PERFORMERS',
-              'name': 'Favorites',
-              'find_filter': {
-                '__typename': 'SavedFindFilterType',
-                'q': 'alice',
-                'page': 1,
-                'sort': 'rating',
-                'direction': 'DESC',
-              },
-              'object_filter': {'filter_favorites': true},
-              'ui_options': <String, dynamic>{},
-            },
-          ],
-        },
-      );
-
-      final repository = GraphQLSavedFilterRepository(client);
-      final result = await repository.findAll<Map<String, dynamic>>(
-        mode: 'PERFORMERS',
-        fromRaw: (raw) => raw,
-      );
-
-      expect(result, hasLength(1));
-      expect(client.lastQueryVariables, {'mode': 'PERFORMERS'});
-      expect(result.single['name'], 'Favorites');
-      expect(result.single['mode'], 'PERFORMERS');
-    });
-
     test('findAll keeps valid presets when one payload is invalid', () async {
       final client = _FakeGraphQLClient(
         queryData: {

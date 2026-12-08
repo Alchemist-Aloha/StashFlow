@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/core/presentation/providers/related_entities_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/section_header.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
@@ -199,7 +200,11 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       pending.completeError(StateError('preview failed'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('preview failed'), findsOneWidget);
+      final failed = find.text(
+        AppLocalizations.of(tester.element(find.byType(Scaffold).first))!
+            .request_failed,
+      );
+      expect(failed, findsOneWidget);
       expect(find.widgetWithText(SectionHeader, 'Media'), findsOneWidget);
 
       response = Future.value([]);
@@ -209,7 +214,7 @@ void main() {
       container.invalidate(provider);
       await tester.pumpAndSettle();
       expect(find.widgetWithText(SectionHeader, 'Media'), findsNothing);
-      expect(find.textContaining('preview failed'), findsNothing);
+      expect(failed, findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

@@ -1306,7 +1306,10 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/scenes/scene/s1');
     expect(queueState.sequence.map((scene) => scene.id), ['s1', 's2']);
     expect(queueState.currentIndex, 0);
-    expect(find.textContaining('Failed to delete scene'), findsOneWidget);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Scaffold).first),
+    )!;
+    expect(find.text(l10n.request_failed), findsOneWidget);
   });
 
   testWidgets('SceneDetailsPage removes deleted scene from playback queue', (
