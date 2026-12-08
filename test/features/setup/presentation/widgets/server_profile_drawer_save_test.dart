@@ -49,6 +49,7 @@ class LoginService extends AuthService {
     required Uri graphqlEndpoint,
     required String username,
     required String password,
+    CancelToken? cancelToken,
   }) {
     passwords.add(password);
     return response?.future ?? Future.value(password == 'correct');

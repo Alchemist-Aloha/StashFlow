@@ -87,6 +87,7 @@ class AuthProvider extends Notifier<AuthState> {
   int _generation = 0;
   Future<void> _hydration = Future.value();
   Future<bool>? _loginFuture;
+  CancelToken? _loginCancelToken;
   int _sessionRevision = 0;
   bool _hydrationFailed = false;
   bool _signedOut = false;
@@ -94,6 +95,7 @@ class AuthProvider extends Notifier<AuthState> {
 
   void _credentialsChanged() {
     _generation++;
+    _loginCancelToken?.cancel();
     _loginFuture = null;
     _signedOut = false;
     _requiresLogin = true;
@@ -119,7 +121,10 @@ class AuthProvider extends Notifier<AuthState> {
     _hydrationFailed = false;
     _signedOut = false;
     _requiresLogin = false;
-    ref.onDispose(() => _generation++);
+    ref.onDispose(() {
+      _generation++;
+      _loginCancelToken?.cancel();
+    });
     if (profile == null) {
       return const AuthState.initial().copyWith(hydrated: true);
     }
@@ -284,7 +289,10 @@ class AuthProvider extends Notifier<AuthState> {
       }
       return await _login(profile, generation);
     } finally {
-      if (ref.mounted && generation == _generation) _loginFuture = null;
+      if (ref.mounted && generation == _generation) {
+        _loginFuture = null;
+        _loginCancelToken = null;
+      }
     }
   }
 
@@ -321,10 +329,12 @@ class AuthProvider extends Notifier<AuthState> {
       final service = await ref.read(authServiceProvider.future);
       if (!_isCurrent(generation, profile)) return false;
       final endpointUri = Uri.parse(endpoint);
+      final cancelToken = _loginCancelToken = CancelToken();
       Future<bool> submit() => service.login(
         graphqlEndpoint: endpointUri,
         username: username,
         password: password,
+        cancelToken: cancelToken,
       );
       bool ok;
       try {
@@ -373,14 +383,13 @@ class AuthProvider extends Notifier<AuthState> {
       _publishCookie(cookieHeader);
       return true;
     } on Object catch (error, stackTrace) {
+      if (!_isCurrent(generation, profile)) return false;
       AppLogStore.instance.addError(
         'login',
         error,
         stackTrace,
         source: 'auth_provider',
       );
-      // Auth recovery must also handle storage and provider failures.
-      if (!_isCurrent(generation, profile)) return false;
       state = state.copyWith(
         loginStatus: AuthLoginStatus.error,
         errorMessage: 'Could not connect to the server to log in.',
@@ -399,6 +408,7 @@ class AuthProvider extends Notifier<AuthState> {
     _credentialsChanged();
     _signedOut = true;
     generation = _generation;
+    _publishCookie('');
     final endpoint = normalizeGraphqlServerUrl(profile.baseUrl);
     final secureStorage = ref.read(secureStorageProvider);
 
@@ -432,7 +442,6 @@ class AuthProvider extends Notifier<AuthState> {
         source: 'auth_provider',
       );
     }
-    if (_isCurrent(generation, profile)) _publishCookie('');
   }
 
   void _publishCookie(String cookie) {
@@ -465,6 +474,7 @@ class AuthProvider extends Notifier<AuthState> {
       );
       if (!_isCurrent(generation, profile)) return false;
       if (_loginFuture case final pending?) return await pending;
+      if (_requiresLogin) return await login();
       if (cookie.isNotEmpty) {
         _publishCookie(cookie);
         return true;
@@ -478,6 +488,33 @@ class AuthProvider extends Notifier<AuthState> {
       );
     }
     return _isCurrent(generation, profile) && await login();
+  }
+
+  Future<void> _discardRejectedSession(
+    AuthService service,
+    ServerProfile profile,
+    int generation,
+    int revision,
+  ) async {
+    if (!_isCurrent(generation, profile) || revision != _sessionRevision) {
+      return;
+    }
+    _requiresLogin = true;
+    state = state.copyWith(
+      loginStatus: AuthLoginStatus.error,
+      cookieHeader: '',
+      errorMessage: 'The server rejected the session.',
+    );
+    try {
+      await service.clearCookies();
+    } on Exception catch (error, stackTrace) {
+      AppLogStore.instance.addError(
+        'discardSession',
+        error,
+        stackTrace,
+        source: 'auth_provider',
+      );
+    }
   }
 
   /// Sends a replayable Stash request with the current session. A Stash auth
@@ -506,8 +543,9 @@ class AuthProvider extends Notifier<AuthState> {
       cancelled();
     }
 
+    late Uri sentTo;
     Future<http.StreamedResponse> send({bool replay = false}) {
-      final uri = service.endpointFor(request.url);
+      final uri = sentTo = service.endpointFor(request.url);
       final outgoing = !replay && uri == request.url
           ? request
           : (http.Request(request.method, uri)
@@ -530,22 +568,23 @@ class AuthProvider extends Notifier<AuthState> {
 
     var revision = _sessionRevision;
     var response = await send();
-    final rejected = service.rejectsSession(response, request.url);
+    final rejected = service.rejectsSession(response, sentTo);
     if (rejected) {
       await response.stream.listen(null).cancel();
       if (!_isCurrent(generation, profile)) cancelled();
       if (revision == _sessionRevision) {
         _requiresLogin = true;
         if (!await login()) {
-          if (_isCurrent(generation, profile)) {
-            state = state.copyWith(cookieHeader: '');
-          }
+          await _discardRejectedSession(service, profile, generation, revision);
           cancelled();
         }
       }
       if (!_isCurrent(generation, profile)) cancelled();
       revision = _sessionRevision;
       response = await send(replay: true);
+      if (service.rejectsSession(response, sentTo)) {
+        await _discardRejectedSession(service, profile, generation, revision);
+      }
     }
 
     if (!kIsWeb &&
@@ -555,12 +594,18 @@ class AuthProvider extends Notifier<AuthState> {
         response.headers.containsKey('set-cookie')) {
       try {
         final saved = await service.saveSessionCookies(
-          service.endpointFor(request.url),
+          sentTo,
           response.headersSplitValues['set-cookie']!,
+          isCurrent: () =>
+              _isCurrent(generation, profile) &&
+              revision == _sessionRevision &&
+              !_requiresLogin,
         );
         if (saved) {
           final cookie = await service.cookieHeaderFor(requestUri: endpoint);
-          if (_isCurrent(generation, profile) && revision == _sessionRevision) {
+          if (_isCurrent(generation, profile) &&
+              revision == _sessionRevision &&
+              !_requiresLogin) {
             _publishCookie(cookie);
           }
         }

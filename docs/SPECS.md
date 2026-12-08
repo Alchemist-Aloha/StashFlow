@@ -1501,6 +1501,11 @@ build.
 Login and credential edits wait for credential hydration. Concurrent login calls
 share one attempt for the current credential revision; profile changes, credential
 edits, and logout prevent older login results from restoring runtime auth.
+Logout cancels pending login and clears the native jar before the best-effort
+server request. A rejected replay clears the session rather than leaving a
+cookie available to later requests. Native playback uses the cookie scoped to
+the actual media URL, including its path. Saved-profile connection checks read
+only the credentials used by that profile's auth mode.
 Saving the active password profile closes the editor only after successful login.
 On failure, the editor retains the entered values and shows a localized error;
 the saved configuration remains available, and retries update the same profile.

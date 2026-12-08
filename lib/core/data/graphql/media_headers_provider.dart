@@ -88,14 +88,16 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
           )
           .timeout(const Duration(seconds: 15));
       await response.stream.listen(null).cancel();
+      final mediaUri = service.endpointFor(uri);
+      final cookie = await service.cookieHeaderFor(requestUri: mediaUri);
       if (!ref.mounted ||
           ref.read(activeProfileProvider) != profile ||
           response.statusCode != 200) {
         throw http.ClientException('Stash media session unavailable', uri);
       }
       return (
-        url: service.endpointFor(uri).toString(),
-        headers: ref.read(mediaPlaybackHeadersProvider),
+        url: mediaUri.toString(),
+        headers: <String, String>{if (cookie.isNotEmpty) 'Cookie': cookie},
         renewed: renewed,
       );
     } finally {

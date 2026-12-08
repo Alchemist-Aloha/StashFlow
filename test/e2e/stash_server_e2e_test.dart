@@ -16,6 +16,7 @@
 @Tags(['e2e'])
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -68,6 +69,7 @@ String _requireEnv(String name) {
 class _MemoryFlutterSecureStorage extends FlutterSecureStorage {
   final Map<String, String> _values = {};
   bool failNextRead = false;
+  String? unreadableKey;
 
   @override
   Future<String?> read({
@@ -86,6 +88,7 @@ class _MemoryFlutterSecureStorage extends FlutterSecureStorage {
         message: 'Keystore read failed',
       );
     }
+    if (key == unreadableKey) throw PlatformException(code: 'Key unavailable');
     return _values[key];
   }
 
@@ -162,12 +165,16 @@ Future<_Fixture> _loadFixture() async {
 /// Builds the same profile-bound GraphQL client the app uses for [profile].
 Future<({GraphQLClient client, ProviderContainer container})> _clientFor(
   ServerProfile profile,
-  Map<String, String> credentials,
-) async {
+  Map<String, String> credentials, {
+  String? unreadableCredential,
+}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final secureStorage = AppSecureStorage(
-    secureStorage: _MemoryFlutterSecureStorage(),
+    secureStorage: _MemoryFlutterSecureStorage()
+      ..unreadableKey = unreadableCredential == null
+          ? null
+          : 'profile_${profile.id}_$unreadableCredential',
     sharedPreferences: prefs,
   );
   for (final MapEntry(:key, :value) in credentials.entries) {
@@ -231,6 +238,8 @@ Future<HttpServer> _stashProxy({
   bool Function()? rejectSession,
   bool Function(HttpRequest)? unavailable,
   SecurityContext? tls,
+  String prefix = '',
+  Future<void> Function(HttpRequest)? beforeResponse,
 }) async {
   final upstream = Uri.parse(_requireEnv('STASH_URL'));
   final server = tls == null
@@ -250,7 +259,9 @@ Future<HttpServer> _stashProxy({
     }
     final forwarded = await client.openUrl(
       request.method,
-      upstream.resolveUri(request.uri),
+      upstream.resolveUri(
+        request.uri.replace(path: request.uri.path.substring(prefix.length)),
+      ),
     );
     forwarded.followRedirects = false;
     request.headers.forEach((name, values) {
@@ -265,14 +276,21 @@ Future<HttpServer> _stashProxy({
     }
     await forwarded.addStream(request);
     final response = await forwarded.close();
+    await beforeResponse?.call(request);
     request.response.statusCode = response.statusCode;
     response.headers.forEach((name, values) {
       if (name != HttpHeaders.transferEncodingHeader &&
           name != HttpHeaders.connectionHeader) {
         request.response.headers.set(
           name,
-          tls != null && name == HttpHeaders.setCookieHeader
-              ? values.map((value) => '$value; Secure').toList()
+          name == HttpHeaders.setCookieHeader
+              ? values
+                    .map(
+                      (value) =>
+                          '${value.replaceFirst('Path=/', 'Path=$prefix/')}'
+                          '${tls == null ? '' : '; Secure'}',
+                    )
+                    .toList()
               : values,
         );
       }
@@ -751,6 +769,104 @@ void main() {
   });
 
   group('password profile', skip: _skipReason, () {
+    test('a successful login response arriving after logout cannot restore the jar', () async {
+      final received = Completer<void>();
+      final release = Completer<void>();
+      final proxy = await _stashProxy(
+        beforeResponse: (request) async {
+          if (request.method == 'POST' && request.uri.path == '/login') {
+            received.complete();
+            await release.future;
+          }
+        },
+      );
+      final url = 'http://127.0.0.1:${proxy.port}';
+      final jar = CookieJar();
+      final container = await _activePasswordProfile(url, jar: jar);
+      final auth = container.read(authProvider.notifier);
+      final pending = auth.login();
+      await received.future;
+      try {
+        await auth.logout();
+      } finally {
+        release.complete();
+      }
+      expect(await pending, isFalse);
+      expect(
+        (await jar.loadForRequest(Uri.parse('$url/graphql'))).isEmpty,
+        isTrue,
+      );
+      expect(
+        container.read(authProvider).loginStatus,
+        AuthLoginStatus.loggedOut,
+      );
+    });
+
+    test('a rejected login replay does not leave a usable session in state or the jar', () async {
+      var reject = false;
+      final proxy = await _stashProxy(rejectSession: () => reject);
+      final jar = CookieJar();
+      final url = 'http://127.0.0.1:${proxy.port}';
+      final container = await _activePasswordProfile(url, jar: jar);
+      expect(await container.read(authProvider.notifier).login(), isTrue);
+      final repo = GraphQLSceneRepository(
+        container.read(graphqlClientProvider),
+      );
+      reject = true;
+      await expectLater(repo.findScenesPage(perPage: 1), throwsA(anything));
+      expect(container.read(authProvider).cookieHeader.isEmpty, isTrue);
+      expect(
+        (await jar.loadForRequest(Uri.parse('$url/graphql'))).isEmpty,
+        isTrue,
+      );
+      reject = false;
+      expect(
+        (await repo.findScenesPage(perPage: 1)).totalCount,
+        fixture.count('scenes'),
+      );
+    });
+
+    test('playback respects a reverse proxy session cookie path', () async {
+      final proxy = await _stashProxy(prefix: '/stash');
+      final origin = 'http://127.0.0.1:${proxy.port}';
+      final container = await _activePasswordProfile('$origin/stash/graphql');
+      final repo = GraphQLSceneRepository(
+        container.read(graphqlClientProvider),
+      );
+      final page = await repo.findScenesPage(perPage: 1);
+      final prepare = container.read(preparePlaybackRequestProvider);
+      final media = '/scene/${page.scenes.first.id}/stream';
+      final inside = await prepare('$origin/stash$media');
+      expect(
+        await _fetch(inside.url, inside.headers, range: 'bytes=0-1023'),
+        _served([200, 206]),
+      );
+      final outside = await prepare('$origin/other$media');
+      expect(outside.headers.containsKey('Cookie'), isFalse);
+    });
+
+    test(
+      'password connection check does not read a broken, unused API key',
+      () async {
+        final built = await _clientFor(
+          ServerProfile(
+            id: 'e2e-unused-key',
+            baseUrl: _requireEnv('STASH_URL'),
+            authMode: AuthMode.password,
+          ),
+          {
+            'username': _requireEnv('STASH_USERNAME'),
+            'password': _requireEnv('STASH_PASSWORD'),
+          },
+          unreadableCredential: 'api_key',
+        );
+        addTearDown(built.container.dispose);
+        final page = await GraphQLSceneRepository(built.client)
+            .findScenesPage(perPage: 1);
+        expect(page.totalCount, fixture.count('scenes'));
+      },
+    );
+
     test(
       'first active-profile GraphQL request waits for password login',
       () async {

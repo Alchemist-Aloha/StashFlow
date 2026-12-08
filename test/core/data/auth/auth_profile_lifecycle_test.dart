@@ -80,6 +80,7 @@ class DelayedLoginService extends AuthService {
     required Uri graphqlEndpoint,
     required String username,
     required String password,
+    CancelToken? cancelToken,
   }) async {
     requests.add((graphqlEndpoint, username, password));
     final ok = delayProfileA && graphqlEndpoint.host == 'server-a'

@@ -70,12 +70,22 @@ Future<GraphQLClient> profileGraphqlClient(
   }
 
   final isPasswordMode = profile.authMode == AuthMode.password;
-  final results = await Future.wait([
-    ref.watch(profileApiKeyProvider(profile.id).future),
-    ref.watch(profileUsernameProvider(profile.id).future),
-    ref.watch(profilePasswordProvider(profile.id).future),
+  final needsUserPassword =
+      isPasswordMode || profile.authMode == AuthMode.basic;
+  final [apiKey, username, password] = await Future.wait([
+    if (needsUserPassword)
+      Future.value('')
+    else
+      ref.watch(profileApiKeyProvider(profile.id).future),
+    if (needsUserPassword)
+      ref.watch(profileUsernameProvider(profile.id).future)
+    else
+      Future.value(''),
+    if (needsUserPassword)
+      ref.watch(profilePasswordProvider(profile.id).future)
+    else
+      Future.value(''),
   ]);
-  final [apiKey, username, password] = results;
   var endpoint = Uri.parse(url);
   var cookieHeader = '';
   if (isPasswordMode) {

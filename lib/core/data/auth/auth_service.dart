@@ -28,6 +28,16 @@ class AuthService {
 
   bool _webSessionActive = false;
   Uri? _upgradedEndpoint;
+  int _sessionEpoch = 0;
+  Future<void> _cookieWrites = Future.value();
+
+  // Serialize persistence with logout. A write already in progress must
+  // finish before logout deletes the jar.
+  Future<T> _writeCookies<T>(Future<T> Function() write) {
+    final result = _cookieWrites.then((_) => write());
+    _cookieWrites = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 
   /// Maps Stash requests to the origin that accepted the login.
   Uri endpointFor(Uri uri) {
@@ -37,7 +47,7 @@ class AuthService {
   }
 
   /// Stash rejects GraphQL with 401 and redirects extensionless media to login.
-  bool rejectsSession(http.BaseResponse response, Uri requestUri) {
+  bool rejectsSession(http.BaseResponse response, Uri uri) {
     if (response.statusCode == 401) {
       return response.headers['www-authenticate']?.toLowerCase() == 'formbased';
     }
@@ -47,7 +57,6 @@ class AuthService {
         response.statusCode >= 400) {
       return false;
     }
-    final uri = endpointFor(requestUri);
     final target = uri.resolve(location);
     return _httpsUpgrade(uri, response.statusCode, location) != null ||
         (target.origin == uri.origin && target.path.endsWith('/login'));
@@ -131,21 +140,27 @@ class AuthService {
 
   Dio get dio => _dio;
 
+  /// [cancelToken] invalidates both the request and any queued cookie write.
   Future<bool> login({
     required Uri graphqlEndpoint,
     required String username,
     required String password,
+    CancelToken? cancelToken,
   }) async {
     final trimmedUsername = username.trim();
     if (trimmedUsername.isEmpty || password.isEmpty) {
       return false;
     }
+    final epoch = _sessionEpoch;
+    bool isCurrent() =>
+        epoch == _sessionEpoch && cancelToken?.isCancelled != true;
 
     var loginUri = _resolveEndpoint(endpointFor(graphqlEndpoint), 'login');
     if (!kIsWeb && loginUri.scheme == 'http') {
       // Detect a reverse proxy upgrade without sending a password over HTTP.
       final probe = await _dio.getUri<dynamic>(
         loginUri,
+        cancelToken: cancelToken,
         options: Options(
           followRedirects: false,
           validateStatus: (status) => status != null && status < 500,
@@ -158,14 +173,15 @@ class AuthService {
       );
       if (next != null) {
         loginUri = next;
-        _upgradedEndpoint = next;
       } else if (probe.isRedirect) {
         return false;
       }
     }
 
+    if (!isCurrent()) return false;
     Future<Response<dynamic>> post(Uri uri) => _dio.postUri<dynamic>(
       uri,
+      cancelToken: cancelToken,
       data: <String, String>{
         'username': trimmedUsername,
         'password': password,
@@ -184,21 +200,30 @@ class AuthService {
         response.statusCode,
         response.headers.value('location'),
       );
-      if (next != null) {
-        _upgradedEndpoint = next;
+      if (next != null && isCurrent()) {
         response = await post(next);
       }
     }
-    if (response.statusCode != 200) return false;
+    if (response.statusCode != 200 || !isCurrent()) return false;
     if (kIsWeb) return _webSessionActive = true;
-    return saveSessionCookies(
+    final saved = await saveSessionCookies(
       response.requestOptions.uri,
       response.headers['set-cookie'] ?? const [],
+      isCurrent: isCurrent,
     );
+    if (!saved || !isCurrent()) return false;
+    if (response.requestOptions.uri.origin != graphqlEndpoint.origin) {
+      _upgradedEndpoint = response.requestOptions.uri;
+    }
+    return true;
   }
 
   /// Saves only Stash's session, ignoring malformed and unrelated cookies.
-  Future<bool> saveSessionCookies(Uri uri, Iterable<String> values) async {
+  Future<bool> saveSessionCookies(
+    Uri uri,
+    Iterable<String> values, {
+    bool Function()? isCurrent,
+  }) async {
     final cookies = <Cookie>[];
     for (final value in values) {
       try {
@@ -209,14 +234,26 @@ class AuthService {
       }
     }
     if (cookies.isEmpty) return false;
-    await cookieJar.saveFromResponse(uri, cookies);
-    return true;
+    final epoch = _sessionEpoch;
+    return _writeCookies(() async {
+      if (epoch != _sessionEpoch || isCurrent?.call() == false) return false;
+      await cookieJar.saveFromResponse(uri, cookies);
+      return true;
+    });
   }
 
   Future<void> logout({required Uri graphqlEndpoint}) async {
     final logoutUri = _resolveEndpoint(endpointFor(graphqlEndpoint), 'logout');
+    _sessionEpoch++;
+    _webSessionActive = false;
     try {
-      final cookie = kIsWeb ? '' : await cookieHeaderFor(requestUri: logoutUri);
+      final cookie = await _writeCookies(() async {
+        try {
+          return kIsWeb ? '' : await cookieHeaderFor(requestUri: logoutUri);
+        } finally {
+          await cookieJar.deleteAll();
+        }
+      });
       await _dio.getUri<dynamic>(
         logoutUri,
         options: Options(
@@ -233,13 +270,12 @@ class AuthService {
       );
       // Best effort endpoint call; always clear local cookie state.
     }
-
-    await clearCookies();
   }
 
   Future<void> clearCookies() {
+    _sessionEpoch++;
     _webSessionActive = false;
-    return cookieJar.deleteAll();
+    return _writeCookies(cookieJar.deleteAll);
   }
 
   Future<String> cookieHeaderFor({required Uri requestUri}) async {
