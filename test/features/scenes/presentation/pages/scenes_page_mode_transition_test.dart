@@ -18,7 +18,8 @@ import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_l
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
-class _FakeGraphQLSceneRepository implements GraphQLSceneRepository {
+class _FakeGraphQLSceneRepository extends Fake
+    implements GraphQLSceneRepository {
   _FakeGraphQLSceneRepository(this._scenes);
 
   final List<Scene> _scenes;

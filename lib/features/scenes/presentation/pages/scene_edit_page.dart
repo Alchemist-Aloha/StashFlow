@@ -380,28 +380,18 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
   Future<void> _save() async {
     setState(() => _isSaving = true);
     try {
-      final scraped = ScrapedScene(
-        title: _titleController.text.trim(),
-        details: _detailsController.text.trim(),
-        date: _selectedDate,
-        urls: _urlControllers
-            .map((c) => c.text.trim())
-            .where((t) => t.isNotEmpty)
-            .toList(),
-        image: _scrapedImage,
-        tags: _scrapedTags ?? [],
-        performers: _scrapedPerformers ?? [],
-        studioId: _selectedStudioId,
-      );
-
       await ref
           .read(sceneRepositoryProvider)
-          .saveScrapedScene(
+          .saveSceneEdits(
             sceneId: widget.scene.id,
-            scraped: scraped,
+            title: _titleController.text,
+            details: _detailsController.text,
+            date: _selectedDate,
+            urls: _urlControllers.map((controller) => controller.text),
+            coverImage: _scrapedImage,
             tagIds: _selectedTagIds,
             performerIds: _selectedPerformerIds,
-            studioId: scraped.studioId,
+            studioId: _selectedStudioId,
           );
 
       if (mounted) {

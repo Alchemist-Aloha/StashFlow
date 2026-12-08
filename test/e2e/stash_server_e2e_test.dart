@@ -47,6 +47,7 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scen
 import 'package:stash_app_flutter/features/scenes/data/repositories/stash_player.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_activity_tracker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
 import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
@@ -234,10 +235,43 @@ Future<ProviderContainer> _activePasswordProfile(
   return container;
 }
 
+Future<void> _updateFixtureScene(
+  GraphQLClient client,
+  Map<String, Object?> input,
+) async {
+  final result = await client.mutate(
+    MutationOptions(
+      document: gql(
+        r'mutation($input: SceneUpdateInput!) { sceneUpdate(input: $input) { id } }',
+      ),
+      variables: {'input': input},
+    ),
+  );
+  validateGraphQLResult(result);
+}
+
+void _restoreSceneActivity(
+  GraphQLClient client,
+  GraphQLSceneRepository scenes,
+  Scene original,
+) {
+  addTearDown(() async {
+    await _updateFixtureScene(client, {
+      'id': original.id,
+      'play_duration': original.playDuration,
+    });
+    await scenes.saveSceneActivity(
+      original.id,
+      resumeTime: original.resumeTime,
+    );
+  });
+}
+
 Future<HttpServer> _stashProxy({
   void Function(HttpRequest request)? inspect,
   bool Function()? rejectSession,
   bool Function(HttpRequest)? unavailable,
+  Future<void> Function(HttpRequest)? beforeForward,
   SecurityContext? tls,
   String prefix = '',
   Future<void> Function(HttpRequest)? beforeResponse,
@@ -258,6 +292,7 @@ Future<HttpServer> _stashProxy({
       await request.response.close();
       return;
     }
+    await beforeForward?.call(request);
     final forwarded = await client.openUrl(
       request.method,
       upstream.resolveUri(
@@ -751,6 +786,166 @@ void main() {
         );
       },
     );
+
+    test('scene editor clears fields without organizing the scene', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Ember Field']!.id,
+      );
+      expect(original.organized, isFalse);
+      expect(original.studioId, isNotNull);
+      addTearDown(
+        () => _updateFixtureScene(client, {
+          'id': original.id,
+          'title': original.title,
+          'details': original.details,
+          'urls': original.urls,
+          'studio_id': original.studioId,
+          'organized': original.organized,
+        }),
+      );
+      await _updateFixtureScene(client, {
+        'id': original.id,
+        'details': 'Description to clear',
+        'urls': ['https://example.com/scene-to-edit'],
+      });
+
+      await scenes.saveSceneEdits(
+        sceneId: original.id,
+        title: '',
+        details: '',
+        date: original.date,
+        urls: const [],
+        performerIds: original.performerIds,
+        tagIds: original.tagIds,
+        studioId: null,
+      );
+
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(
+        {
+          'title': saved.title,
+          'details': saved.details ?? '',
+          'urls': saved.urls,
+          'studio': saved.studioId,
+          'organized': saved.organized,
+        },
+        {
+          'title': '',
+          'details': '',
+          'urls': <String>[],
+          'studio': null,
+          'organized': false,
+        },
+      );
+      expect(saved.date, original.date);
+      expect(saved.rating100, original.rating100);
+    });
+
+    test('closing after a paused seek to zero saves that position', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Coastal Drift']!.id,
+      );
+      _restoreSceneActivity(client, scenes, original);
+
+      var now = DateTime.utc(2026);
+      var position = const Duration(seconds: 20);
+      final tracker = PlaybackActivityTracker(
+        now: () => now,
+        isMounted: () => true,
+        incrementPlayCount: scenes.incrementScenePlayCount,
+        saveSceneActivity: (id, resume, elapsed) => scenes.saveSceneActivity(
+          id,
+          resumeTime: resume,
+          playDuration: elapsed,
+        ),
+        refreshSceneDetails: (_) {},
+        log: (_) {},
+      );
+      addTearDown(tracker.dispose);
+      tracker.start(
+        sceneId: original.id,
+        resumePositionProvider: () => position,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tracker.stop();
+      expect((await scenes.getSceneById(original.id)).resumeTime, 20);
+
+      position = Duration.zero;
+      await tracker.stop();
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(saved.resumeTime, 0);
+      expect(saved.playDuration, original.playDuration! + 1);
+    });
+
+    test('a delayed checkpoint cannot overwrite a newer pause', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Coastal Drift']!.id,
+      );
+      _restoreSceneActivity(client, scenes, original);
+      final firstAtProxy = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final proxy = await _stashProxy(
+        beforeForward: (_) async {
+          if (firstAtProxy.isCompleted) return;
+          firstAtProxy.complete();
+          await releaseFirst.future;
+        },
+      );
+      final viaProxy = await _clientFor(
+        ServerProfile(
+          id: 'delayed-checkpoint',
+          baseUrl: 'http://127.0.0.1:${proxy.port}',
+          authMode: AuthMode.apiKey,
+        ),
+        {'api_key': _requireEnv('STASH_API_KEY')},
+      );
+      addTearDown(viaProxy.container.dispose);
+      final delayedScenes = GraphQLSceneRepository(viaProxy.client);
+      var now = DateTime.utc(2026);
+      var position = const Duration(seconds: 4);
+      final tracker = PlaybackActivityTracker(
+        now: () => now,
+        isMounted: () => true,
+        incrementPlayCount: delayedScenes.incrementScenePlayCount,
+        saveSceneActivity: (id, resume, elapsed) => delayedScenes
+            .saveSceneActivity(id, resumeTime: resume, playDuration: elapsed),
+        refreshSceneDetails: (_) {},
+        log: (_) {},
+      );
+      addTearDown(tracker.dispose);
+      void playBriefly() {
+        tracker.start(
+          sceneId: original.id,
+          resumePositionProvider: () => position,
+        );
+        now = now.add(const Duration(seconds: 1));
+      }
+
+      playBriefly();
+      final first = tracker.stop();
+      Future<void>? second;
+      try {
+        await firstAtProxy.future.timeout(const Duration(seconds: 3));
+        position = const Duration(seconds: 13);
+        playBriefly();
+        second = tracker.stop();
+        // If the newer save can overtake the first, let it reach Stash first.
+        await Future.any([
+          second,
+          Future<void>.delayed(const Duration(seconds: 2)),
+        ]);
+      } finally {
+        releaseFirst.complete();
+        await Future.wait([first, ?second]);
+      }
+
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(saved.resumeTime, 13);
+      expect(saved.playDuration, original.playDuration! + 2);
+    });
 
     test('rejects an invalid API key', () async {
       final built = await _clientFor(

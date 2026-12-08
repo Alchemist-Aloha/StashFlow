@@ -66,7 +66,8 @@ Scene createTestScene({
   );
 }
 
-class LocalMockGraphQLSceneRepository implements GraphQLSceneRepository {
+class LocalMockGraphQLSceneRepository extends Fake
+    implements GraphQLSceneRepository {
   final List<Scene> scenes;
   LocalMockGraphQLSceneRepository(this.scenes);
 

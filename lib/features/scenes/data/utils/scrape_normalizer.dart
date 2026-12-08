@@ -21,6 +21,10 @@ String? _cleanUrl(String? url) {
   return trimmed;
 }
 
+/// Normalizes URLs from scrapers and the scene editor before sending to Stash.
+List<String> normalizeSceneUrls(Iterable<String> urls) =>
+    urls.map(_cleanUrl).whereType<String>().toList();
+
 bool isScrapedImageDataUrl(String? image) {
   final trimmed = image?.trim() ?? '';
   return trimmed.startsWith('data:');
@@ -62,7 +66,7 @@ Map<String, dynamic> buildSceneUpdateInputFromScraped(ScrapedScene s) {
     input['details'] = s.details!.trim();
   }
 
-  final cleanedUrls = s.urls.map(_cleanUrl).whereType<String>().toList();
+  final cleanedUrls = normalizeSceneUrls(s.urls);
   if (cleanedUrls.isNotEmpty) input['urls'] = cleanedUrls;
 
   final date = _normalizeDate(s.date);

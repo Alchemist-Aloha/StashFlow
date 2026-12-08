@@ -575,6 +575,10 @@ card long-press or details, release date, rating, O-count, play count, and
 organized/interactive status belong in Details; file duration and size belong
 in Technical. These values do not appear in a separate summary chip row.
 
+Saving manual scene edits preserves organized status. Clearing the title,
+description, studio, or last URL persists the removal instead of retaining
+the previous value. Applying a scraper result still marks the scene organized.
+
 Layout contract:
 
 - Breakpoints use the page body width beside any navigation rail, so portrait
@@ -873,6 +877,9 @@ widgets must never compete for ownership.
 Responsibilities:
 
 - `video_player_provider.dart` owns session lifecycle and global player state.
+  Closing or leaving a paused scene saves a changed resume position, including
+  a seek back to zero. Checkpoints for the same scene are written in order so
+  a slow save cannot replace a newer position or drop elapsed play time.
 - `SceneVideoPlayer` decides when an inline scene may acquire playback.
   Inline containers are no wider than 16:9, including placeholders and loading
   states; narrower video ratios retain their existing sizing. When the layout

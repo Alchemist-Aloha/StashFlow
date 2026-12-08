@@ -16,7 +16,8 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resol
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 
-class MockGraphQLSceneRepository implements GraphQLSceneRepository {
+class MockGraphQLSceneRepository extends Fake
+    implements GraphQLSceneRepository {
   final List<Scene> scenes;
   MockGraphQLSceneRepository(this.scenes);
 

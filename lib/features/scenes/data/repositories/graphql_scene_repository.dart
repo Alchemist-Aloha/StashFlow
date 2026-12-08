@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 
@@ -20,6 +22,7 @@ import '../utils/scrape_normalizer.dart';
 
 class GraphQLSceneRepository {
   final GraphQLClient _client;
+  final _activityWrites = <String, Future<void>>{};
   GraphQLSceneRepository(this._client);
 
   Uri get _graphqlEndpoint => _client.link is HttpLink
@@ -758,8 +761,36 @@ class GraphQLSceneRepository {
     if (resolvedStudioId != null) inputJson['studio_id'] = resolvedStudioId;
     if (performerIds != null) inputJson['performer_ids'] = performerIds;
     if (tagIds != null) inputJson['tag_ids'] = tagIds;
-    final input = Input$SceneUpdateInput.fromJson(inputJson);
+    await _updateScene(Input$SceneUpdateInput.fromJson(inputJson));
+  }
 
+  /// Saves the editor's values, including explicit clears, without changing
+  /// organized status. Missing fields in scraper results have different semantics.
+  Future<void> saveSceneEdits({
+    required String sceneId,
+    required String title,
+    required String details,
+    required DateTime? date,
+    required Iterable<String> urls,
+    required List<String> tagIds,
+    required List<String> performerIds,
+    required String? studioId,
+    String? coverImage,
+  }) => _updateScene(
+    Input$SceneUpdateInput.fromJson({
+      'id': sceneId,
+      'title': title.trim(),
+      'details': details.trim(),
+      if (date != null) 'date': date.toIso8601String().split('T').first,
+      'urls': normalizeSceneUrls(urls),
+      'tag_ids': tagIds,
+      'performer_ids': performerIds,
+      'studio_id': studioId,
+      'cover_image': ?normalizedSceneCoverImage(coverImage),
+    }),
+  );
+
+  Future<void> _updateScene(Input$SceneUpdateInput input) async {
     final result = await _client.mutate$SceneUpdate(
       Options$Mutation$SceneUpdate(
         variables: Variables$Mutation$SceneUpdate(input: input),
@@ -810,21 +841,39 @@ class GraphQLSceneRepository {
     validateGraphQLResult(result);
   }
 
+  /// Writes checkpoints for one scene in order. Stash replaces resume time
+  /// and adds elapsed time on each call, so neither reordering nor dropping a
+  /// pending write is safe.
   Future<void> saveSceneActivity(
     String id, {
     double? resumeTime,
     double? playDuration,
   }) async {
-    final result = await _client.mutate$SceneSaveActivity(
-      Options$Mutation$SceneSaveActivity(
-        variables: Variables$Mutation$SceneSaveActivity(
-          id: id,
-          resume_time: resumeTime,
-          play_duration: playDuration,
+    Future<void> write() async {
+      final result = await _client.mutate$SceneSaveActivity(
+        Options$Mutation$SceneSaveActivity(
+          variables: Variables$Mutation$SceneSaveActivity(
+            id: id,
+            resume_time: resumeTime,
+            play_duration: playDuration,
+          ),
         ),
-      ),
-    );
-    validateGraphQLResult(result);
+      );
+      validateGraphQLResult(result);
+    }
+
+    final previous = _activityWrites[id];
+    final pending = previous == null
+        ? write()
+        : previous.then((_) => write(), onError: (Object _) => write());
+    _activityWrites[id] = pending;
+    try {
+      await pending;
+    } finally {
+      if (identical(_activityWrites[id], pending)) {
+        unawaited(_activityWrites.remove(id));
+      }
+    }
   }
 
   Future<void> deleteScene(
