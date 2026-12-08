@@ -80,9 +80,7 @@ void main() {
 
   group('AuthProvider', () {
     test('a saved cookie alone cannot restore a password session', () async {
-      SharedPreferences.setMockInitialValues({
-        'profile_${profileId}_auth_mode': 'password',
-      });
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
       final secureStorage = FakeSecureStorage({
@@ -117,9 +115,7 @@ void main() {
     });
 
     test('startup renews an expired session for GraphQL and media', () async {
-      SharedPreferences.setMockInitialValues({
-        'profile_${profileId}_auth_mode': 'password',
-      });
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
       final secureStorage = FakeSecureStorage({
@@ -229,9 +225,7 @@ void main() {
     });
 
     test('hydrates basic mode and sets loggedIn status', () async {
-      SharedPreferences.setMockInitialValues({
-        'profile_${profileId}_auth_mode': 'basic',
-      });
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
       final secureStorage = FakeSecureStorage({
@@ -248,7 +242,9 @@ void main() {
               sharedPreferences: prefs,
             ),
           ),
-          activeProfileProvider.overrideWithValue(testProfile),
+          activeProfileProvider.overrideWithValue(
+            testProfile.copyWith(authMode: AuthMode.basic),
+          ),
         ],
       );
       addTearDown(container.dispose);
@@ -265,9 +261,7 @@ void main() {
     });
 
     test('hydrates bearer mode and sets loggedIn status', () async {
-      SharedPreferences.setMockInitialValues({
-        'profile_${profileId}_auth_mode': 'bearer',
-      });
+      SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
 
       final secureStorage = FakeSecureStorage({
@@ -283,7 +277,9 @@ void main() {
               sharedPreferences: prefs,
             ),
           ),
-          activeProfileProvider.overrideWithValue(testProfile),
+          activeProfileProvider.overrideWithValue(
+            testProfile.copyWith(authMode: AuthMode.bearer),
+          ),
         ],
       );
       addTearDown(container.dispose);

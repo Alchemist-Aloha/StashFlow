@@ -188,9 +188,31 @@ class GraphqlClient extends _$GraphqlClient {
       withCredentials: session || authState?.mode == AuthMode.password,
       profile: profile,
     );
-    final httpClient = session
-        ? _SessionClient(transport, ref.read(authProvider.notifier), profile)
-        : transport;
+    final http.Client httpClient;
+    if (session) {
+      httpClient = _SessionClient(
+        transport,
+        ref.read(authProvider.notifier),
+        profile,
+      );
+    } else if (profile != null) {
+      // The keychain read finishes after this build; the first request after
+      // launch or a profile switch must still carry the credentials.
+      final auth = ref.read(authProvider.notifier);
+      httpClient = _HeaderClient(transport, () async {
+        await auth.hydrated;
+        final apiKey = await ref.read(profileApiKeyProvider(profile.id).future);
+        if (!ref.mounted) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.unauthorized);
+        }
+        return getAuthHeaders(
+          authState: ref.read(authProvider),
+          apiKey: apiKey,
+        );
+      });
+    } else {
+      httpClient = transport;
+    }
 
     final HttpLink httpLink = HttpLink(
       url,
@@ -204,6 +226,21 @@ class GraphqlClient extends _$GraphqlClient {
       queryRequestTimeout: null, // The transport owns the abortable deadline.
     );
   }
+}
+
+/// Applies headers resolved at send time over the link's default headers.
+class _HeaderClient extends http.BaseClient {
+  _HeaderClient(this._transport, this._headers);
+
+  final http.Client _transport;
+  final Future<Map<String, String>> Function() _headers;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      _transport.send(request..headers.addAll(await _headers()));
+
+  @override
+  void close() => _transport.close();
 }
 
 class _SessionClient extends http.BaseClient {

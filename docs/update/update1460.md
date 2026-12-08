@@ -1,9 +1,20 @@
 # StashFlow v1.46.0
 
+## 🔑 If You Can't Sign In After Updating
+
+You shouldn't need to sign in again or reset anything after this update. If a server stops connecting, try these steps in order:
+
+1. Open the server profile, check its authentication mode and credentials, and tap **Save**. For password profiles, saving signs in again and replaces the stored session. This also fixes profiles whose authentication mode was changed while another server was active.
+2. Tap **Test Connection** in the profile editor to tell a wrong password or API key apart from a network or URL problem.
+3. As a last resort, delete the profile and add it again. A new profile starts with fresh credentials and session storage.
+
 ## 🔐 Server Connection
 
 - Password profiles reuse valid sessions when StashFlow starts. If Stash rejects a session, StashFlow signs in again with the saved credentials and retries the request once. Native playback can also reopen a rejected stream at the current position after renewing the session.
 - Password login now handles same-host redirects from HTTP to HTTPS, and signing out no longer lets a pending login restore the session.
+- Switching to a server profile now always uses the authentication mode saved in that profile, even if you changed it while another server was active.
+- The first request after launch or a profile switch now includes the saved API key or Basic credentials, instead of briefly failing before they load.
+- Password sessions are refreshed about halfway through their lifetime instead of after every server request, which avoids redrawing every visible thumbnail and rewriting the saved session each second while you browse.
 - Library and connection errors now show localized messages that distinguish rejected credentials, connection problems, and timeouts. Stalled server requests time out after 15 seconds instead of leaving the page waiting.
 
 ## 🖼️ Fullscreen Images

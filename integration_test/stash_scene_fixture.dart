@@ -32,6 +32,38 @@ Future<bool> stashSceneExists(HttpClient client, String id) async {
   return data['findScene'] != null;
 }
 
+/// Isolates playback from related-media strips on the disposable server.
+Future<void> unlinkScenePreviews(HttpClient client, List<String> ids) async {
+  final data = await _stash(
+    client,
+    r'''
+    mutation UnlinkScenePreviews($input: BulkSceneUpdateInput!) {
+      bulkSceneUpdate(input: $input) {
+        studio { id }
+        performers { id }
+        galleries { id }
+      }
+    }
+    ''',
+    {
+      'input': {
+        'ids': ids,
+        'studio_id': null,
+        'performer_ids': {'mode': 'SET', 'ids': <String>[]},
+        'gallery_ids': {'mode': 'SET', 'ids': <String>[]},
+      },
+    },
+  );
+  expect(
+    data['bulkSceneUpdate'],
+    everyElement({
+      'studio': null,
+      'performers': <Object>[],
+      'galleries': <Object>[],
+    }),
+  );
+}
+
 /// Reads the mutable fields touched by the native scene E2E tests.
 Future<Map<String, dynamic>> readStashScene(
   HttpClient client,

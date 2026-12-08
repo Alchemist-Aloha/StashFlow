@@ -29,6 +29,7 @@ class AuthService {
   bool _webSessionActive = false;
   Uri? _upgradedEndpoint;
   int _sessionEpoch = 0;
+  DateTime? _sessionRefreshAt;
   Future<void> _cookieWrites = Future.value();
 
   // Serialize persistence with logout. A write already in progress must
@@ -140,6 +141,14 @@ class AuthService {
 
   Dio get dio => _dio;
 
+  /// Whether a rolling Set-Cookie should replace the stored session. Stash
+  /// re-signs the session on every request, so adopting each one would write
+  /// the jar and republish media headers about once per second.
+  bool get sessionRefreshDue {
+    final refreshAt = _sessionRefreshAt;
+    return refreshAt == null || !DateTime.now().isBefore(refreshAt);
+  }
+
   /// [cancelToken] invalidates both the request and any queued cookie write.
   Future<bool> login({
     required Uri graphqlEndpoint,
@@ -238,6 +247,13 @@ class AuthService {
     return _writeCookies(() async {
       if (epoch != _sessionEpoch || isCurrent?.call() == false) return false;
       await cookieJar.saveFromResponse(uri, cookies);
+      final now = DateTime.now();
+      final cookie = cookies.last;
+      final lifetime = cookie.maxAge != null
+          ? Duration(seconds: cookie.maxAge!)
+          : cookie.expires?.difference(now);
+      // Without a known lifetime, keep adopting every renewal.
+      _sessionRefreshAt = lifetime == null ? null : now.add(lifetime ~/ 2);
       return true;
     });
   }
@@ -245,6 +261,7 @@ class AuthService {
   Future<void> logout({required Uri graphqlEndpoint}) async {
     final logoutUri = _resolveEndpoint(endpointFor(graphqlEndpoint), 'logout');
     _sessionEpoch++;
+    _sessionRefreshAt = null;
     _webSessionActive = false;
     try {
       final cookie = await _writeCookies(() async {
@@ -274,6 +291,7 @@ class AuthService {
 
   Future<void> clearCookies() {
     _sessionEpoch++;
+    _sessionRefreshAt = null;
     _webSessionActive = false;
     return _writeCookies(cookieJar.deleteAll);
   }

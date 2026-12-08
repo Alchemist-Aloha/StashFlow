@@ -1170,6 +1170,9 @@ current indices.
 Queue invariants:
 
 - Fresh query state replaces the relevant sequence; pagination appends to it.
+  If the selected scene is still in the replacement sequence, keep it selected
+  by ID so refreshes (including after deleting the playing scene) retain
+  previous/next navigation.
 - Selecting a scene activates the queue that supplied it.
 - Next/previous uses the active queue order.
 - Playlist selection keeps one scene-details destination above the scene list
@@ -1490,8 +1493,13 @@ operations may update runtime state only for the profile revision that started
 them; switching profiles or disposing the provider discards stale completions.
 Password profiles reuse an unexpired cookie from the profile- and endpoint-scoped
 native cookie jar. GraphQL and native playback wait for credentials and login
-when necessary. Stash's rolling session cookies update the jar and media
-headers without rebuilding the GraphQL client. A Stash auth rejection triggers
+when necessary. Stash re-signs the session on every request; the app adopts a
+rolling cookie into the jar and media headers only after the stored one has used
+half its lifetime, without rebuilding the GraphQL client. The saved profile's
+auth mode is authoritative, including edits made while the profile was
+inactive. API key, bearer, and Basic GraphQL requests also wait for credential
+hydration, so the first request after launch or a profile switch is
+authenticated. A Stash auth rejection triggers
 one shared login and one replay. Native playback checks the session before
 opening a stream. If mpv reports an open failure and Stash rejects the player's
 cookie, it reopens once at the current position with the renewed session.
@@ -1854,7 +1862,8 @@ interaction where browser security permits it.
   a seeded test server.
 - `STASH_E2E_DELETE_FILES=true` selects the GUI deletion check. Run it only on
   a disposable seeded server with its own copy of the media: it deletes a file
-  during playback and verifies that the next queued scene plays.
+  during playback, verifies that the next queued scene plays, and navigates
+  forward and back with the player's transport controls after the list refreshes.
 - The GUI test takes `STASH_URL`, `STASH_API_KEY`, `STASH_USERNAME`, and
   `STASH_PASSWORD` via `--dart-define`. It keeps profiles in memory and writes
   session cookies to a disposable support directory. The same workflow runs it

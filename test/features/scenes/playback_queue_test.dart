@@ -105,6 +105,29 @@ void main() {
       expect(container.read(playbackQueueProvider).currentIndex, 0);
     });
 
+    test(
+      'refresh keeps the selected scene when a new page shifts its index',
+      () {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final previous = mockScene(id: 'previous', title: 'Previous');
+        final current = mockScene(id: 'current', title: 'Current');
+        final next = mockScene(id: 'next', title: 'Next');
+        final queue = container.read(playbackQueueProvider.notifier);
+        queue.setSequence([current, next], 0);
+
+        queue.setSequence([previous, current, next], -1);
+
+        expect(queue.getPreviousScene(), previous);
+        expect(queue.getNextScene(), next);
+
+        queue.setSequence([next, previous], -1);
+
+        expect(queue.getPreviousScene(), isNull);
+        expect(queue.getNextScene(), isNull);
+      },
+    );
+
     test('getNextScene returns next scene in sequence', () {
       final container = createContainer();
       final scene1 = mockScene(id: '1', title: 'S1');

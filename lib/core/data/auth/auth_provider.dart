@@ -11,7 +11,6 @@ import '../../../features/setup/presentation/providers/server_profiles_provider.
 import '../graphql/graphql_exception.dart';
 import '../graphql/server_endpoint.dart';
 import '../preferences/secure_storage_provider.dart';
-import '../preferences/shared_preferences_provider.dart';
 import 'auth_mode.dart';
 import 'auth_service.dart';
 import '../../utils/app_log_store.dart';
@@ -108,7 +107,6 @@ class AuthProvider extends Notifier<AuthState> {
       generation == _generation &&
       ref.read(activeProfileProvider) == profile;
 
-  String _getAuthModeKey(String profileId) => 'profile_${profileId}_auth_mode';
   String _getUsernameKey(String profileId) => 'profile_${profileId}_username';
   String _getPasswordKey(String profileId) => 'profile_${profileId}_password';
   String _getCookieHeaderKey(String profileId) =>
@@ -136,14 +134,9 @@ class AuthProvider extends Notifier<AuthState> {
   }
 
   Future<void> _hydrateForProfile(ServerProfile profile, int generation) async {
-    final prefs = ref.read(sharedPreferencesProvider);
     final secureStorage = ref.read(secureStorageProvider);
-
-    final modeRaw = prefs.getString(_getAuthModeKey(profile.id));
-    final mode = AuthMode.values.firstWhere(
-      (e) => e.name == modeRaw,
-      orElse: () => profile.authMode,
-    );
+    // The saved profile owns the mode, including edits made while inactive.
+    final mode = profile.authMode;
 
     var readFailed = false;
     Future<String> read(String key) async {
@@ -191,15 +184,15 @@ class AuthProvider extends Notifier<AuthState> {
     }
   }
 
+  /// Completes once the active profile's stored credentials are in [state].
+  Future<void> get hydrated => _hydration;
+
   Future<void> setMode(AuthMode mode) async {
     final profile = ref.read(activeProfileProvider);
     if (profile == null) return;
 
     final generation = _generation;
     await _hydration;
-    if (!_isCurrent(generation, profile)) return;
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(_getAuthModeKey(profile.id), mode.name);
     if (!_isCurrent(generation, profile)) return;
 
     if (state.mode != mode) _credentialsChanged();
@@ -613,6 +606,7 @@ class AuthProvider extends Notifier<AuthState> {
         _isCurrent(generation, profile) &&
         revision == _sessionRevision &&
         !_requiresLogin &&
+        service.sessionRefreshDue &&
         response.headers.containsKey('set-cookie')) {
       try {
         final saved = await service.saveSessionCookies(

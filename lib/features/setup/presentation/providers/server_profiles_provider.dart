@@ -77,6 +77,8 @@ class ServerProfiles extends _$ServerProfiles {
       );
     }
 
+    // A rebuild during the keychain I/O schedules its own, idempotent migration.
+    if (!ref.mounted) return;
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString('active_server_profile_id', profile.id);
     await saveProfiles(state);

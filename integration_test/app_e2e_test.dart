@@ -36,6 +36,7 @@ import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart'
 import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/player_surface.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
@@ -175,23 +176,27 @@ Future<void> _exerciseDeletePlayingScene(
   WidgetTester tester,
   AppLocalizations l10n,
 ) async {
-  // Fixtures without linked performers or studios keep the test focused on
-  // playback instead of the optional More From preview strips.
-  const deletedTitle = 'Cinder Passage';
-  const nextTitle = 'Pulse Lab';
-  await _search(tester, l10n, nextTitle);
-  await pumpUntil(tester, sceneCard(nextTitle));
-  final next = tester.widget<SceneCard>(sceneCard(nextTitle)).scene;
-  await _search(tester, l10n, deletedTitle);
-  final card = sceneCard(deletedTitle);
-  await pumpUntil(tester, card);
-  final deleted = tester.widget<SceneCard>(card).scene;
-  final container = ProviderScope.containerOf(tester.element(card));
-  final queue = container.read(playbackQueueProvider.notifier);
+  final cards = find.byType(SceneCard);
+  await pumpUntil(tester, cards);
+  final container = ProviderScope.containerOf(tester.element(cards.first));
   final player = container.read(playerStateProvider.notifier);
+  final queue = container.read(playbackQueueProvider.notifier);
+  await pumpUntilCondition(
+    tester,
+    () => queue.state.sequence.length >= 4,
+    'the scene grid to populate the main playback queue',
+  );
+  final sequence = queue.state.sequence;
+  final deleted = sequence[1];
+  final successor = sequence[2];
+  final following = sequence[3];
+  final card = find.byWidgetPredicate(
+    (widget) => widget is SceneCard && widget.scene.id == deleted.id,
+  );
   final client = HttpClient();
   addTearDown(() => client.close(force: true));
   expect(await stashSceneExists(client, deleted.id), isTrue);
+  await unlinkScenePreviews(client, [deleted.id, successor.id, following.id]);
 
   Future<void> waitForPlayback(String id) => pumpUntilCondition(tester, () {
     final state = container.read(playerStateProvider);
@@ -203,11 +208,28 @@ Future<void> _exerciseDeletePlayingScene(
         media.position > const Duration(milliseconds: 500);
   }, 'scene $id to decode and play');
 
+  Finder control(String id, String tooltip) => find.descendant(
+    of: find.byWidgetPredicate(
+      (widget) => widget is PlayerSurface && widget.scene.id == id,
+    ),
+    matching: find.byTooltip(tooltip),
+  );
+
+  Future<void> revealTransport(String id) async {
+    final pause = control(id, l10n.common_pause);
+    await pumpUntil(tester, pause);
+    if (pause.hitTestable().evaluate().isEmpty) {
+      await tester.tap(pause, warnIfMissed: false);
+      await pumpUntil(tester, pause.hitTestable());
+    }
+  }
+
   try {
     await tapWhenReady(tester, card);
     await waitForPlayback(deleted.id);
     final oldPlayer = container.read(playerStateProvider).player;
-    queue.setSequence([deleted, next], 0, queueId: 'e2e-deletion');
+    expect(queue.state.activeQueueId, PlaybackQueueIds.main);
+    expect(queue.state.currentIndex, 1);
 
     final handle = find.byKey(const Key('scene_panel_handle')).hitTestable();
     if (handle.evaluate().isNotEmpty) {
@@ -224,11 +246,34 @@ Future<void> _exerciseDeletePlayingScene(
       find.widgetWithText(FilledButton, l10n.common_delete),
     );
 
-    await waitForPlayback(next.id);
+    await waitForPlayback(successor.id);
     expect(container.read(playerStateProvider).player, isNot(same(oldPlayer)));
-    expect(queue.state.sequence.single.id, next.id);
-    expect(queue.state.currentIndex, 0);
-    expect(location(tester), '/scenes/scene/${next.id}');
+    expect(location(tester), '/scenes/scene/${successor.id}');
+    await pumpUntilCondition(tester, () {
+      final list = container.read(sceneListProvider);
+      return !list.isLoading &&
+          list.value?.any((scene) => scene.id == deleted.id) == false;
+    }, 'the live scene list to refresh after deletion');
+    await tester.pump();
+
+    await revealTransport(successor.id);
+    final next = control(successor.id, l10n.common_skip_next);
+    final previous = control(successor.id, l10n.common_skip_previous);
+    expect(previous.hitTestable(), findsOneWidget);
+    final previousButton = find.ancestor(
+      of: previous,
+      matching: find.byType(IconButton),
+    );
+    expect(tester.widget<IconButton>(previousButton).onPressed, isNotNull);
+    expect(next.hitTestable(), findsOneWidget);
+    await tapWhenReady(tester, next);
+    await waitForPlayback(following.id);
+    await revealTransport(following.id);
+    await tapWhenReady(
+      tester,
+      control(following.id, l10n.common_skip_previous),
+    );
+    await waitForPlayback(successor.id);
     expect(await stashSceneExists(client, deleted.id), isFalse);
     await backTo(tester, '/scenes');
   } finally {
@@ -476,7 +521,7 @@ void main() {
 
   testWidgets(
     _deleteFixtureFiles
-        ? 'matches library panel heights and advances after deleting the playing file'
+        ? 'keeps transport navigation after deleting the playing file'
         : 'connects with both auth modes, filters the library, and plays and edits a scene',
     skip: stashUrl.isEmpty,
     timeout: const Timeout(Duration(minutes: 10)),

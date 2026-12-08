@@ -140,10 +140,9 @@ class PlaybackQueue extends _$PlaybackQueue {
 
   /// Updates the current sequence of scenes.
   ///
-  /// If [initialIndex] is -1, the queue will attempt to preserve its current
-  /// position if the new list is a subset of the current one (e.g., during pagination).
-  /// This prevents the "Next" button from being disabled or resetting to the start
-  /// when the scene list refreshes in the background.
+  /// An [initialIndex] of -1 keeps the selected scene by ID if it is still
+  /// present. A refresh can refill or reorder the page without changing what
+  /// the player is navigating from.
   void setSequence(
     List<Scene> scenes,
     int initialIndex, {
@@ -186,14 +185,23 @@ class PlaybackQueue extends _$PlaybackQueue {
       }
     }
 
+    var nextIndex = initialIndex;
+    final previousIndex = targetQueue.currentIndex;
+    if (initialIndex == -1 &&
+        previousIndex >= 0 &&
+        previousIndex < targetQueue.sequence.length) {
+      final selectedId = targetQueue.sequence[previousIndex].id;
+      nextIndex = scenes.indexWhere((scene) => scene.id == selectedId);
+    }
+
     final nextQueues = Map<String, PlaybackQueueSnapshot>.from(state.queues);
     nextQueues[targetQueueId] = PlaybackQueueSnapshot(
       sequence: scenes,
-      currentIndex: initialIndex,
+      currentIndex: nextIndex,
     );
 
     AppLogStore.instance.add(
-      'PlaybackQueue setSequence: updating queue=$targetQueueId and setting index to $initialIndex',
+      'PlaybackQueue setSequence: updating queue=$targetQueueId and setting index to $nextIndex',
       source: 'playback_queue',
     );
     state = state.copyWith(

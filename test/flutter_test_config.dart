@@ -10,6 +10,11 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   // Leave HTTP-only unit tests free of Flutter's mocked networking binding.
   if (BindingBase.debugBindingType() == null) return;
   final binding = TestWidgetsFlutterBinding.instance;
+  // An empty keychain answers, so GraphQL requests waiting on credentials run.
+  binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+    (_) async => null,
+  );
   const channel = MethodChannel('com.alexmercerind/media_kit_video');
   const codec = StandardMethodCodec();
   binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
