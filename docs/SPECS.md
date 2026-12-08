@@ -1190,9 +1190,11 @@ Queue invariants:
 - A failed stream resolution/open must not leave the active scene and queue
   index disagreeing. Successful navigation commits the target scene by ID to
   the queue that supplied it, without overwriting a newly selected queue.
-- Deleting a scene removes it from playback queues. If it is the active scene,
-  play the next surviving scene in that queue, or stop if there is no playable
-  successor. Deleting a different scene does not interrupt playback.
+- A confirmed deletion removes the scene from playback queues and reloads the
+  scene list without showing deleted cards or changing the random sort seed.
+  Deleting the active scene plays the next surviving scene in its queue, or
+  stops if there is no playable successor. Deleting a different scene does not
+  interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
 - Best-effort prewarming probes the scene after the active video, not the queue
@@ -1862,8 +1864,9 @@ interaction where browser security permits it.
   a seeded test server.
 - `STASH_E2E_DELETE_FILES=true` selects the GUI deletion check. Run it only on
   a disposable seeded server with its own copy of the media: it deletes a file
-  during playback, verifies that the next queued scene plays, and navigates
-  forward and back with the player's transport controls after the list refreshes.
+  during playback, navigates forward and back with the player's transport
+  controls, and verifies that returning to the list hides the deleted card
+  without reshuffling the remaining scenes.
 - The GUI test takes `STASH_URL`, `STASH_API_KEY`, `STASH_USERNAME`, and
   `STASH_PASSWORD` via `--dart-define`. It keeps profiles in memory and writes
   session cookies to a disposable support directory. The same workflow runs it

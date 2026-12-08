@@ -25,7 +25,7 @@ You shouldn't need to sign in again or reset anything after this update. If a se
 
 ## ▶️ Playback
 
-- Deleting the scene that's playing now advances to the next remaining scene in the queue, or stops if the next scene can't play or the queue has ended. Deleting another scene doesn't interrupt playback.
+- Deleting the scene that's playing now advances to the next remaining scene in the queue, or stops if the next scene can't play or the queue has ended. Deleting another scene doesn't interrupt playback. The deleted scene disappears from the scene list right away, and a random sort keeps its order instead of reshuffling.
 - If you seek while paused, leaving the scene now saves the new resume position, including a seek back to the start. A slower save can no longer overwrite a newer checkpoint or lose recorded play time.
 - The inline player keeps its full available width when its height is capped in landscape, so tall videos no longer squeeze the controls.
 - On Linux, Picture-in-Picture keeps playing if a Wayland compositor enforces its own window size. Drag an edge or corner to resize the frameless window.

@@ -193,7 +193,6 @@ class _SceneDeduplicationPageState
   }
 
   void _reconcileDeletedScenes(Set<String> deletedIds) {
-    ref.invalidate(sceneListProvider);
     setState(() {
       _selectedSceneIds.removeAll(deletedIds);
       _future = _load();

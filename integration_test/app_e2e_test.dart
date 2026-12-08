@@ -249,11 +249,11 @@ Future<void> _exerciseDeletePlayingScene(
     await waitForPlayback(successor.id);
     expect(container.read(playerStateProvider).player, isNot(same(oldPlayer)));
     expect(location(tester), '/scenes/scene/${successor.id}');
-    await pumpUntilCondition(tester, () {
-      final list = container.read(sceneListProvider);
-      return !list.isLoading &&
-          list.value?.any((scene) => scene.id == deleted.id) == false;
-    }, 'the live scene list to refresh after deletion');
+    await pumpUntilCondition(
+      tester,
+      () => !container.read(sceneListProvider).isLoading,
+      'the scene list to finish loading',
+    );
     await tester.pump();
 
     await revealTransport(successor.id);
@@ -276,6 +276,21 @@ Future<void> _exerciseDeletePlayingScene(
     await waitForPlayback(successor.id);
     expect(await stashSceneExists(client, deleted.id), isFalse);
     await backTo(tester, '/scenes');
+    await pumpUntil(tester, find.byType(SceneCard));
+    expect(
+      find.byKey(ValueKey('scene_card_${deleted.id}')),
+      findsNothing,
+      reason: 'the deleted scene must be gone on Back',
+    );
+    expect(
+      container
+          .read(sceneListProvider)
+          .requireValue
+          .take(3)
+          .map((scene) => scene.id),
+      [sequence.first.id, successor.id, following.id],
+      reason: 'deleting a scene must not reshuffle the random sort',
+    );
   } finally {
     player.stop();
     await pumpUntilCondition(
@@ -521,7 +536,7 @@ void main() {
 
   testWidgets(
     _deleteFixtureFiles
-        ? 'keeps transport navigation after deleting the playing file'
+        ? 'removes the playing scene from the random-sorted list and keeps transport navigation'
         : 'connects with both auth modes, filters the library, and plays and edits a scene',
     skip: stashUrl.isEmpty,
     timeout: const Timeout(Duration(minutes: 10)),
@@ -557,6 +572,7 @@ void main() {
       FlutterSecureStorage.setMockInitialValues({});
       SharedPreferences.setMockInitialValues({
         'app_language': 'en',
+        if (_deleteFixtureFiles) 'scene_sort_field': 'random',
         'last_app_update_check_timestamp':
             DateTime.now().millisecondsSinceEpoch,
         // Keep the short fixture from auto-advancing; leave resume enabled.

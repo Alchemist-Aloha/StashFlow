@@ -476,7 +476,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }, replaceDetails: true);
     if (!mounted) return;
     ref.invalidate(sceneDetailsProvider(scene.id));
-    _invalidateSceneListUnlessRandom();
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.scene_deleted)));
     if (advanced || ModalRoute.of(context)?.isCurrent != true) return;

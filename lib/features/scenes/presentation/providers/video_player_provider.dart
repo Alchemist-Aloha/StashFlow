@@ -2430,8 +2430,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     );
   }
 
-  /// Removes confirmed deletions from all queues. If they include the active
-  /// scene, starts its first surviving successor or stops at the end.
+  /// Removes confirmed deletions from playback queues and reloads the scene
+  /// list. If the active scene was deleted, plays its first surviving successor.
   ///
   /// Returns true if playback advanced. Only the deleted scene's details page
   /// should request a route replacement; other surfaces stay in place.
@@ -2439,6 +2439,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     Set<String> sceneIds, {
     bool replaceDetails = false,
   }) async {
+    if (sceneIds.isEmpty) return false;
     final activeId = state.activeScene?.id;
     final activeDeleted = sceneIds.contains(activeId);
     final queue = ref.read(playbackQueueProvider.notifier);
@@ -2462,11 +2463,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       }
     }
     queue.removeScenes(sceneIds);
-    if (!activeDeleted) return false;
-
-    // There is no longer a server record to save resume position or history to.
-    _activityTracker.resetForSceneChange();
     try {
+      if (!activeDeleted) return false;
+      // The deleted scene can no longer receive playback checkpoints.
+      _activityTracker.resetForSceneChange();
       if (successor != null) {
         return await _playQueuedScene(
           successor,
@@ -2484,7 +2484,13 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         source: 'player_provider',
       );
     } finally {
-      if (ref.mounted && state.activeScene?.id == activeId) await _stop();
+      if (ref.mounted) {
+        // Replace the list only after the queue has committed the successor.
+        if (ref.read(sceneListProvider.exists)) {
+          ref.read(sceneListProvider.notifier).removeDeletedScenes(sceneIds);
+        }
+        if (activeDeleted && state.activeScene?.id == activeId) await _stop();
+      }
     }
     return false;
   }
