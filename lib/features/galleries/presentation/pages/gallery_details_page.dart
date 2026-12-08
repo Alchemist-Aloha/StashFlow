@@ -197,7 +197,7 @@ class _GalleryDetailsPageState extends ConsumerState<GalleryDetailsPage> {
           ),
           loading: () => const LinearProgressIndicator(),
           error: (error, stack) => ErrorStateView(
-            message: context.l10n.common_error(error.toString()),
+            message: context.requestErrorMessage(error),
             onRetry: () =>
                 ref.invalidate(galleryDetailsProvider(widget.galleryId)),
           ),

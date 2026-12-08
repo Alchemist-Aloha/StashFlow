@@ -78,7 +78,11 @@ class _SavedFilterDialogState<T extends SavedFilterConfig<dynamic>>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.failed_to_save_filter(error.toString())),
+            content: Text(
+              context.l10n.failed_to_save_filter(
+                context.requestErrorMessage(error),
+              ),
+            ),
           ),
         );
       }
@@ -143,7 +147,9 @@ class _SavedFilterDialogState<T extends SavedFilterConfig<dynamic>>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.failed_to_delete_preset(error.toString()),
+              context.l10n.failed_to_delete_preset(
+                context.requestErrorMessage(error),
+              ),
             ),
           ),
         );
@@ -423,7 +429,9 @@ class _SavedFilterList<T extends SavedFilterConfig<dynamic>>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                context.l10n.failed_to_load_presets(snapshot.error.toString()),
+                context.l10n.failed_to_load_presets(
+                  context.requestErrorMessage(snapshot.error),
+                ),
               ),
               SizedBox(height: context.dimensions.spacingSmall),
               OutlinedButton(

@@ -88,16 +88,19 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final streams =
-        ref.watch(sceneStreamsProvider(widget.scene.id)).value ?? const [];
+    final provider = sceneStreamsProvider(widget.scene.id);
+    final result = ref.watch(provider);
+    final streams = result.value ?? const [];
+    final error = result.isLoading ? null : result.error;
     final casting = ref.watch(castServiceProvider.select((s) => s.isCasting));
+    final enabled = !casting && (streams.isNotEmpty || error != null);
     final theme = Theme.of(context).colorScheme;
     return TvFocusOutline(
       borderRadius: BorderRadius.circular(999),
       ensureVisible: false,
       child: PopupMenuButton<StreamChoice>(
         tooltip: context.l10n.player_stream_source,
-        enabled: streams.isNotEmpty && !casting,
+        enabled: enabled,
         color: theme.surfaceContainerHigh,
         constraints: BoxConstraints(
           maxWidth: 420 * context.dimensions.fontSizeFactor,
@@ -106,11 +109,21 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
         onSelected: _commit,
         onCanceled: () => _commit(_pending),
         itemBuilder: (_) => [
-          _StreamPickerEntry(
-            streams: streams,
-            currentUrl: _currentUrl,
-            onChanged: (choice) => _pending = choice,
-          ),
+          if (error != null) ...[
+            PopupMenuItem<StreamChoice>(
+              enabled: false,
+              child: Text(context.requestErrorMessage(error)),
+            ),
+            PopupMenuItem<StreamChoice>(
+              onTap: () => ref.invalidate(provider),
+              child: Text(context.l10n.common_retry),
+            ),
+          ] else
+            _StreamPickerEntry(
+              streams: streams,
+              currentUrl: _currentUrl,
+              onChanged: (choice) => _pending = choice,
+            ),
         ],
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -120,7 +133,7 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
           child: Icon(
             Icons.tune_rounded,
             size: 24 * context.dimensions.fontSizeFactor,
-            color: streams.isEmpty || casting ? Colors.white54 : Colors.white,
+            color: enabled ? Colors.white : Colors.white54,
           ),
         ),
       ),

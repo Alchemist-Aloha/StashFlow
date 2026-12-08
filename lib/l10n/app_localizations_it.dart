@@ -805,6 +805,28 @@ class AppLocalizationsIt extends AppLocalizations {
   String get common_disable_autoscroll => 'disattiva auto-scroll';
 
   @override
+  String get request_timed_out => 'La richiesta è scaduta. Riprova.';
+
+  @override
+  String get request_network_failed =>
+      'Impossibile raggiungere il server. Controlla l’indirizzo e la connessione.';
+
+  @override
+  String get request_access_denied =>
+      'Accesso negato. Controlla le credenziali e le autorizzazioni sul server.';
+
+  @override
+  String get request_invalid_response =>
+      'Il server ha inviato una risposta inattesa.';
+
+  @override
+  String get request_server_failed =>
+      'Il server non ha potuto completare la richiesta.';
+
+  @override
+  String get request_failed => 'Impossibile completare la richiesta.';
+
+  @override
   String get common_retry => 'Riprova';
 
   @override

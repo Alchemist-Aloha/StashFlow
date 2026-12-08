@@ -1506,6 +1506,13 @@ server request. A rejected replay clears the session rather than leaving a
 cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
+GraphQL HTTP requests have a 15-second deadline covering session recovery and
+response transfer. Expired requests are cancelled; a visible failure offers
+Retry instead of starting another automatic attempt. Library and detail loads
+show an inline error, while failed pagination and mutations use snackbars.
+Connection checks show their result inline. Error text is localized, with a
+short Stash validation message when safe to display; stack traces and transport
+payloads are not shown in the UI.
 Saving the active password profile closes the editor only after successful login.
 On failure, the editor retains the entered values and shows a localized error;
 the saved configuration remains available, and retries update the same profile.

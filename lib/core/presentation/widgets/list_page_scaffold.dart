@@ -1156,9 +1156,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                                     ),
                                   )
                                 : ErrorStateView(
-                                    message: context.l10n.common_error(
-                                      err.toString(),
-                                    ),
+                                    message: context.requestErrorMessage(err),
                                     onRetry: widget.onRefresh,
                                   ),
                           ),

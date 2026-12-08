@@ -603,8 +603,7 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, st) =>
-          Center(child: Text(context.l10n.common_error(e.toString()))),
+      error: (e, st) => Center(child: Text(context.requestErrorMessage(e))),
     );
   }
 }

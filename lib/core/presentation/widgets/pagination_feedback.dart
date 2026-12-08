@@ -26,7 +26,7 @@ Future<void> loadNextPageWithFeedback(
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(context.l10n.common_error(error.toString())),
+          content: Text(context.requestErrorMessage(error)),
           action: SnackBarAction(
             label: context.l10n.common_retry,
             onPressed: () =>

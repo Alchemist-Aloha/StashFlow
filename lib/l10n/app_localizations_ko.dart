@@ -788,6 +788,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get common_disable_autoscroll => '자동 스크롤 비활성화';
 
   @override
+  String get request_timed_out => '요청 시간이 초과되었습니다. 다시 시도하세요.';
+
+  @override
+  String get request_network_failed => '서버에 연결할 수 없습니다. 주소와 네트워크 연결을 확인하세요.';
+
+  @override
+  String get request_access_denied => '접근이 거부되었습니다. 서버 인증 정보와 권한을 확인하세요.';
+
+  @override
+  String get request_invalid_response => '서버에서 예상치 못한 응답을 보냈습니다.';
+
+  @override
+  String get request_server_failed => '서버가 요청을 완료하지 못했습니다.';
+
+  @override
+  String get request_failed => '요청을 완료하지 못했습니다.';
+
+  @override
   String get common_retry => '재시도';
 
   @override

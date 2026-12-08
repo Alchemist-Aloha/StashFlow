@@ -151,7 +151,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = context.requestErrorMessage(error);
       });
     } finally {
       if (mounted) {
@@ -323,7 +323,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = context.requestErrorMessage(error);
       });
     }
 
@@ -398,7 +398,11 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.failed_to_save(error.toString()))),
+        SnackBar(
+          content: Text(
+            context.l10n.failed_to_save(context.requestErrorMessage(error)),
+          ),
+        ),
       );
     }
   }
@@ -841,7 +845,9 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
               },
               loading: () => const LinearProgressIndicator(),
               error: (error, _) => Text(
-                context.l10n.unable_to_load_stash_boxes(error.toString()),
+                context.l10n.unable_to_load_stash_boxes(
+                  context.requestErrorMessage(error),
+                ),
               ),
             ),
           ],

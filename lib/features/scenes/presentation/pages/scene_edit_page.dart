@@ -336,7 +336,9 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.scenes_scrape_failed(e.toString())),
+            content: Text(
+              context.l10n.scenes_scrape_failed(context.requestErrorMessage(e)),
+            ),
           ),
         );
       }
@@ -364,7 +366,9 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.scenes_phash_failed(e.toString())),
+            content: Text(
+              context.l10n.scenes_phash_failed(context.requestErrorMessage(e)),
+            ),
           ),
         );
       }
@@ -425,7 +429,9 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.l10n.scenes_update_failed(e.toString())),
+            content: Text(
+              context.l10n.scenes_update_failed(context.requestErrorMessage(e)),
+            ),
           ),
         );
       }

@@ -804,6 +804,28 @@ class AppLocalizationsFr extends AppLocalizations {
   String get common_disable_autoscroll => 'désactiver défilement auto';
 
   @override
+  String get request_timed_out => 'Le délai de la requête a expiré. Réessayez.';
+
+  @override
+  String get request_network_failed =>
+      'Impossible de joindre le serveur. Vérifiez son adresse et votre connexion.';
+
+  @override
+  String get request_access_denied =>
+      'Accès refusé. Vérifiez vos identifiants et vos autorisations sur le serveur.';
+
+  @override
+  String get request_invalid_response =>
+      'Le serveur a envoyé une réponse inattendue.';
+
+  @override
+  String get request_server_failed =>
+      'Le serveur n’a pas pu traiter la requête.';
+
+  @override
+  String get request_failed => 'Impossible de traiter la requête.';
+
+  @override
   String get common_retry => 'Réessayer';
 
   @override

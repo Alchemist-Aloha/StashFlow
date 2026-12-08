@@ -10,11 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/connection_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
@@ -70,6 +72,7 @@ void main() {
     ServerProfile? profile,
     double scale = 1,
     String language = 'en',
+    Future<String> Function()? checkConnection,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 1200);
@@ -89,6 +92,10 @@ void main() {
         sharedPreferencesProvider.overrideWithValue(prefs),
         secureStorageProvider.overrideWithValue(storage),
         authServiceProvider.overrideWith((ref) async => service),
+        if (checkConnection != null)
+          connectionStatusProvider.overrideWith(
+            (ref, profile) => checkConnection(),
+          ),
       ],
     );
     container.listen(serverProfilesProvider, (_, _) {});
@@ -191,6 +198,58 @@ void main() {
       },
     );
   }
+
+  testWidgets('shows a localized timeout inline and retries the connection', (
+    tester,
+  ) async {
+    var attempts = 0;
+    await openDrawer(
+      tester,
+      scale: 1.5,
+      language: 'de',
+      checkConnection: () async {
+        if (++attempts == 1) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.timeout);
+        }
+        return 'v0.32.0';
+      },
+    );
+    await fillPasswordForm(tester);
+    final strings = l10n(tester);
+    final button = find.text(strings.settings_server_test);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text(strings.request_timed_out), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('v0.32.0'), findsOneWidget);
+    expect(find.text(strings.request_timed_out), findsNothing);
+  });
+
+  testWidgets('dismissing the drawer during a connection check is safe', (
+    tester,
+  ) async {
+    final pending = Completer<String>();
+    await openDrawer(tester, checkConnection: () => pending.future);
+    await fillPasswordForm(tester);
+    final button = find.text(l10n(tester).settings_server_test);
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump();
+    final cancel = find.text(l10n(tester).common_cancel);
+    await tester.ensureVisible(cancel);
+    await tester.tap(cancel);
+    await tester.pumpAndSettle();
+    pending.completeError(
+      const GraphQLConnectionFailure(GraphQLFailureKind.timeout),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ServerProfileDrawer), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('existing password profile stays open on failed login', (
     tester,

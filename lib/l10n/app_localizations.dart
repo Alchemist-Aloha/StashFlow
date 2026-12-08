@@ -1323,6 +1323,42 @@ abstract class AppLocalizations {
   /// **'Disable auto-scroll'**
   String get common_disable_autoscroll;
 
+  /// No description provided for @request_timed_out.
+  ///
+  /// In en, this message translates to:
+  /// **'The request timed out. Try again.'**
+  String get request_timed_out;
+
+  /// No description provided for @request_network_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check the address and your connection.'**
+  String get request_network_failed;
+
+  /// No description provided for @request_access_denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Access denied. Check your server credentials and permissions.'**
+  String get request_access_denied;
+
+  /// No description provided for @request_invalid_response.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent an unexpected response.'**
+  String get request_invalid_response;
+
+  /// No description provided for @request_server_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not complete the request.'**
+  String get request_server_failed;
+
+  /// No description provided for @request_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request.'**
+  String get request_failed;
+
   /// No description provided for @common_retry.
   ///
   /// In en, this message translates to:

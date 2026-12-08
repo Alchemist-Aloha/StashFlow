@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
@@ -7,6 +8,8 @@ import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
 import '../auth/auth_service.dart';
+import 'graphql_deadline_client.dart';
+import 'graphql_exception.dart';
 import 'http_client_factory.dart';
 import 'server_endpoint.dart';
 import '../preferences/shared_preferences_provider.dart';
@@ -19,7 +22,7 @@ export 'server_endpoint.dart';
 
 part 'graphql_client.g.dart';
 
-const graphqlRequestTimeout = Duration(seconds: 60);
+const graphqlRequestTimeout = Duration(seconds: 15);
 
 /// The normalized cache store used by the active GraphQL client.
 final graphqlCacheStoreProvider = Provider<Store>((ref) => InMemoryStore());
@@ -66,7 +69,7 @@ Future<GraphQLClient> profileGraphqlClient(
 ) async {
   final url = normalizeGraphqlServerUrl(profile.baseUrl);
   if (url.isEmpty) {
-    throw Exception('Invalid profile URL');
+    throw const GraphQLConnectionFailure(GraphQLFailureKind.configuration);
   }
 
   final isPasswordMode = profile.authMode == AuthMode.password;
@@ -99,13 +102,18 @@ Future<GraphQLClient> profileGraphqlClient(
         username: username,
         password: password,
       )) {
-        throw Exception('The server did not accept password login.');
+        throw const GraphQLConnectionFailure(GraphQLFailureKind.unauthorized);
       }
       cookieHeader = await service.cookieHeaderFor(requestUri: endpoint);
       if (cookieHeader.isEmpty) {
-        throw Exception('The server did not issue a usable session cookie.');
+        throw const GraphQLConnectionFailure(GraphQLFailureKind.unauthorized);
       }
       endpoint = service.endpointFor(endpoint);
+    } on DioException catch (error, stackTrace) {
+      Error.throwWithStackTrace(
+        GraphQLConnectionFailure(graphqlLoginFailureKind(error)),
+        stackTrace,
+      );
     } finally {
       service.dio.close(force: true);
     }
@@ -127,14 +135,14 @@ Future<GraphQLClient> profileGraphqlClient(
   final HttpLink httpLink = HttpLink(
     endpoint.toString(),
     defaultHeaders: headers,
-    httpClient: httpClient,
+    httpClient: GraphqlDeadlineClient(httpClient, graphqlRequestTimeout),
   );
 
   return GraphQLClient(
     link: httpLink,
     cache:
         GraphQLCache(), // Always use fresh cache for non-active profile checks
-    queryRequestTimeout: graphqlRequestTimeout,
+    queryRequestTimeout: null, // The transport owns the abortable deadline.
   );
 }
 
@@ -147,12 +155,18 @@ class GraphqlClient extends _$GraphqlClient {
       if (env.isTestMode) {
         // Return a dummy client for tests if URL is not configured
         return GraphQLClient(
-          link: HttpLink('http://localhost'),
+          link: HttpLink(
+            'http://localhost',
+            httpClient: GraphqlDeadlineClient(
+              http.Client(),
+              graphqlRequestTimeout,
+            ),
+          ),
           cache: GraphQLCache(),
-          queryRequestTimeout: graphqlRequestTimeout,
+          queryRequestTimeout: null,
         );
       }
-      throw Exception('Server URL not configured');
+      throw const GraphQLConnectionFailure(GraphQLFailureKind.configuration);
     }
 
     final profile = ref.watch(activeProfileProvider);
@@ -181,13 +195,13 @@ class GraphqlClient extends _$GraphqlClient {
     final HttpLink httpLink = HttpLink(
       url,
       defaultHeaders: headers,
-      httpClient: httpClient,
+      httpClient: GraphqlDeadlineClient(httpClient, graphqlRequestTimeout),
     );
 
     return GraphQLClient(
       link: httpLink,
       cache: GraphQLCache(store: ref.watch(graphqlCacheStoreProvider)),
-      queryRequestTimeout: graphqlRequestTimeout,
+      queryRequestTimeout: null, // The transport owns the abortable deadline.
     );
   }
 }

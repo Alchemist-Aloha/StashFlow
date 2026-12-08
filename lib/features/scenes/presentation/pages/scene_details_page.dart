@@ -447,7 +447,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                               ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Failed to delete scene: ${e.toString()}',
+                                    dialogContext.requestErrorMessage(e),
                                   ),
                                 ),
                               );
@@ -536,7 +536,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.scene_details_failed_to_create_marker(e.toString()),
+              context.l10n.scene_details_failed_to_create_marker(
+                context.requestErrorMessage(e),
+              ),
             ),
           ),
         );
@@ -599,7 +601,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.scene_details_failed_to_delete_marker(e.toString()),
+              context.l10n.scene_details_failed_to_delete_marker(
+                context.requestErrorMessage(e),
+              ),
             ),
           ),
         );
@@ -734,7 +738,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.failed_to_save(e.toString()))),
+          SnackBar(
+            content: Text(
+              context.l10n.failed_to_save(context.requestErrorMessage(e)),
+            ),
+          ),
         );
       }
     }
@@ -1142,7 +1150,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, stack) => ErrorStateView(
-                message: context.l10n.common_error(err.toString()),
+                message: context.requestErrorMessage(err),
                 onRetry: () =>
                     ref.refresh(sceneDetailsProvider(widget.sceneId)),
               ),
@@ -1383,7 +1391,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.details_failed_update_rating(e.toString()),
+            context.l10n.details_failed_update_rating(
+              context.requestErrorMessage(e),
+            ),
           ),
         ),
       );
@@ -1517,7 +1527,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                     SnackBar(
                       content: Text(
                         context.l10n.details_failed_increment_o_count(
-                          e.toString(),
+                          context.requestErrorMessage(e),
                         ),
                       ),
                     ),
@@ -1891,9 +1901,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         source: 'scene_details_page',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.common_error(e.toString()))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.requestErrorMessage(e))));
     }
   }
 

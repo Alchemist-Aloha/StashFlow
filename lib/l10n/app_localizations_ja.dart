@@ -788,6 +788,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get common_disable_autoscroll => '自動スクロール無効';
 
   @override
+  String get request_timed_out => 'リクエストがタイムアウトしました。もう一度お試しください。';
+
+  @override
+  String get request_network_failed => 'サーバーに接続できません。アドレスとネットワーク接続を確認してください。';
+
+  @override
+  String get request_access_denied => 'アクセスが拒否されました。サーバーの認証情報と権限を確認してください。';
+
+  @override
+  String get request_invalid_response => 'サーバーから予期しない応答がありました。';
+
+  @override
+  String get request_server_failed => 'サーバーがリクエストを完了できませんでした。';
+
+  @override
+  String get request_failed => 'リクエストを完了できませんでした。';
+
+  @override
   String get common_retry => '再試行';
 
   @override

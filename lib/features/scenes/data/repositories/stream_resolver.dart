@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
 
+import '../../../../core/data/graphql/graphql_exception.dart';
+
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
@@ -101,7 +103,7 @@ Future<List<StreamChoice>> fetchSceneStreams(Ref ref, String sceneId) async {
           cacheRereadPolicy: CacheRereadPolicy.ignoreAll,
         ),
       );
-  if (result.exception != null) throw result.exception!;
+  validateGraphQLResult(result);
   final endpoint = Uri.parse(ref.read(serverUrlProvider));
   return [
     for (final s

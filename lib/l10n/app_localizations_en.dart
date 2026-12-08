@@ -797,6 +797,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get common_disable_autoscroll => 'Disable auto-scroll';
 
   @override
+  String get request_timed_out => 'The request timed out. Try again.';
+
+  @override
+  String get request_network_failed =>
+      'Could not reach the server. Check the address and your connection.';
+
+  @override
+  String get request_access_denied =>
+      'Access denied. Check your server credentials and permissions.';
+
+  @override
+  String get request_invalid_response =>
+      'The server sent an unexpected response.';
+
+  @override
+  String get request_server_failed =>
+      'The server could not complete the request.';
+
+  @override
+  String get request_failed => 'Could not complete the request.';
+
+  @override
   String get common_retry => 'Retry';
 
   @override

@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -70,16 +71,20 @@ Future<_FakePlayer> _pump(
   WidgetTester tester,
   String current, {
   double scale = 1.0,
+  List<StreamChoice> Function()? loadStreams,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await SharedPreferences.getInstance();
   final player = _FakePlayer(current);
   await tester.pumpWidget(
     ProviderScope(
+      retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         mediaPlaybackHeadersProvider.overrideWithValue(const {}),
-        sceneStreamsProvider.overrideWith((ref, arg) => _streams),
+        sceneStreamsProvider.overrideWith(
+          (ref, arg) => loadStreams?.call() ?? _streams,
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.buildTheme(
@@ -105,6 +110,30 @@ Future<_FakePlayer> _pump(
 }
 
 void main() {
+  testWidgets('shows a query failure and retries without changing playback', (
+    tester,
+  ) async {
+    var fail = true;
+    final player = await _pump(
+      tester,
+      '$_base/stream',
+      loadStreams: () {
+        if (fail) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.timeout);
+        }
+        return _streams;
+      },
+    );
+    expect(find.text('The request timed out. Try again.'), findsOneWidget);
+    fail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.tune_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Stream source'), findsOneWidget);
+    expect(player.opened, isEmpty);
+  });
+
   testWidgets('Apply switches to the staged resolution', (tester) async {
     final player = await _pump(tester, '$_base/stream.mp4?resolution=ORIGINAL');
 

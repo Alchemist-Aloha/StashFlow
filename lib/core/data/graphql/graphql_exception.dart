@@ -1,117 +1,152 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:graphql/client.dart';
+import 'package:http/http.dart' as http;
+
+import '../../utils/app_log_store.dart';
 
 enum GraphQLFailureKind {
+  timeout,
   network,
   unauthorized,
+  configuration,
   server,
   schema,
   cache,
   unknown,
 }
 
-class AppGraphQLException implements Exception {
-  AppGraphQLException({
-    required this.kind,
-    required this.message,
-    required this.operationException,
-  });
+/// A connection or session failure before a GraphQL response is available.
+class GraphQLConnectionFailure implements Exception {
+  const GraphQLConnectionFailure(this.kind);
 
   final GraphQLFailureKind kind;
+}
+
+class AppGraphQLException extends GraphQLConnectionFailure {
+  AppGraphQLException({
+    required GraphQLFailureKind kind,
+    required this.message,
+    required this.operationException,
+    this.serverDetail,
+  }) : super(kind);
+
   final String message;
   final OperationException operationException;
+
+  /// A short validation message suitable for display, not a transport dump.
+  final String? serverDetail;
 
   @override
   String toString() => 'AppGraphQLException($kind): $message';
 }
 
+/// Classifies password-login transport failures before a query can be sent.
+GraphQLFailureKind graphqlLoginFailureKind(DioException error) =>
+    switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => GraphQLFailureKind.timeout,
+      DioExceptionType.badResponse => switch (error.response?.statusCode) {
+        401 || 403 => GraphQLFailureKind.unauthorized,
+        408 || 504 => GraphQLFailureKind.timeout,
+        _ => GraphQLFailureKind.server,
+      },
+      _ => GraphQLFailureKind.network,
+    };
+
 void validateGraphQLResult(QueryResult result) {
-  if (result.hasException) {
-    throw normalizeGraphQLException(result.exception!);
+  if (result.exception case final exception?) {
+    final failure = normalizeGraphQLException(exception);
+    AppLogStore.instance.addError(
+      'GraphQL request (${failure.kind.name})',
+      exception,
+      StackTrace.current,
+      source: 'graphql',
+    );
+    throw failure;
   }
 }
 
 AppGraphQLException normalizeGraphQLException(OperationException exception) {
-  final authError = _findAuthGraphQLError(exception.graphqlErrors);
-  if (authError != null) {
-    return AppGraphQLException(
-      kind: GraphQLFailureKind.unauthorized,
-      message: authError.message,
-      operationException: exception,
-    );
-  }
-
-  final linkException = exception.linkException;
-  if (linkException != null) {
-    return AppGraphQLException(
-      kind: _classifyLinkException(linkException),
-      message: _messageForLinkException(linkException),
-      operationException: exception,
-    );
-  }
-
-  if (exception.graphqlErrors.isNotEmpty) {
-    return AppGraphQLException(
-      kind: GraphQLFailureKind.schema,
-      message: exception.graphqlErrors.map((e) => e.message).join('\n'),
-      operationException: exception,
-    );
-  }
-
+  final link = exception.linkException;
+  final status = switch (link) {
+    HttpLinkParserException(:final response) => response.statusCode,
+    ServerException(:final statusCode) => statusCode,
+    _ => null,
+  };
+  final errors = exception.graphqlErrors.isNotEmpty
+      ? exception.graphqlErrors
+      : (link is ServerException ? link.parsedResponse?.errors : null) ??
+            const <GraphQLError>[];
+  final authError = _findAuthGraphQLError(errors);
+  final kind = switch (status) {
+    401 || 403 => GraphQLFailureKind.unauthorized,
+    408 || 504 => GraphQLFailureKind.timeout,
+    _ when authError != null => GraphQLFailureKind.unauthorized,
+    _ when status != null && status >= 500 => GraphQLFailureKind.server,
+    _ => switch (link) {
+      LinkException(:final originalException)
+          when originalException is TimeoutException =>
+        GraphQLFailureKind.timeout,
+      LinkException(:final originalException)
+          when originalException is GraphQLConnectionFailure =>
+        originalException.kind,
+      NetworkException() ||
+      LinkException(
+        originalException: http.ClientException(),
+      ) => GraphQLFailureKind.network,
+      CacheMissException() ||
+      CacheMisconfigurationException() => GraphQLFailureKind.cache,
+      ResponseFormatException() ||
+      UnexpectedResponseStructureException() ||
+      MismatchedDataStructureException() => GraphQLFailureKind.schema,
+      ServerException() => GraphQLFailureKind.server,
+      _ =>
+        errors.isEmpty ? GraphQLFailureKind.unknown : GraphQLFailureKind.server,
+    },
+  };
+  final message =
+      authError?.message ??
+      (errors.isNotEmpty
+          ? errors.map((error) => error.message).join('\n')
+          : switch (kind) {
+              GraphQLFailureKind.network => 'Unable to connect to the server.',
+              GraphQLFailureKind.unauthorized =>
+                'The server rejected the current credentials.',
+              GraphQLFailureKind.schema => 'The server response did not match the expected GraphQL format.',
+              _ =>
+                status != null
+                    ? 'The server returned HTTP $status.'
+                    : (link ?? exception).toString(),
+            });
   return AppGraphQLException(
-    kind: GraphQLFailureKind.unknown,
-    message: exception.toString(),
+    kind: kind,
+    message: message,
     operationException: exception,
+    serverDetail: kind == GraphQLFailureKind.server && (status ?? 200) < 500
+        ? _displayableServerDetail(errors)
+        : null,
   );
 }
 
-GraphQLFailureKind _classifyLinkException(LinkException exception) {
-  if (exception is NetworkException) {
-    return GraphQLFailureKind.network;
-  }
-  if (exception is ServerException) {
-    final statusCode = exception.statusCode;
-    if (statusCode == 401 || statusCode == 403) {
-      return GraphQLFailureKind.unauthorized;
-    }
-    return GraphQLFailureKind.server;
-  }
-  if (exception is ResponseFormatException ||
-      exception is UnexpectedResponseStructureException ||
-      exception is MismatchedDataStructureException) {
-    return GraphQLFailureKind.schema;
-  }
-  if (exception is CacheMissException ||
-      exception is CacheMisconfigurationException) {
-    return GraphQLFailureKind.cache;
-  }
-  return GraphQLFailureKind.unknown;
-}
+final _unsafeServerDetail = RegExp(
+  r'[\\/\x00-\x1f\x7f]|\b(cookie|password|token|secret|api[ _-]?key|panic|stack|authorization)\b',
+  caseSensitive: false,
+);
 
-String _messageForLinkException(LinkException exception) {
-  if (exception is NetworkException) {
-    return exception.message ??
-        'Unable to connect to the server. Check the server address and network.';
+String? _displayableServerDetail(List<GraphQLError> errors) {
+  if (errors.isEmpty) return null;
+  final error = errors.first;
+  final message = error.message.trim();
+  if (message.isEmpty ||
+      message.length > 180 ||
+      error.extensions?['code'] == 'INTERNAL_SERVER_ERROR' ||
+      _unsafeServerDetail.hasMatch(message)) {
+    return null;
   }
-  if (exception is ServerException) {
-    final statusCode = exception.statusCode;
-    if (statusCode == 401 || statusCode == 403) {
-      return 'The server rejected the current credentials.';
-    }
-    if (statusCode != null) {
-      return 'The server returned HTTP $statusCode.';
-    }
-    return 'The server returned an invalid GraphQL response.';
-  }
-  if (exception is ResponseFormatException ||
-      exception is UnexpectedResponseStructureException ||
-      exception is MismatchedDataStructureException) {
-    return 'The server response did not match the expected GraphQL format.';
-  }
-  if (exception is CacheMissException ||
-      exception is CacheMisconfigurationException) {
-    return 'The local GraphQL cache could not satisfy the request.';
-  }
-  return exception.toString();
+  return message;
 }
 
 GraphQLError? _findAuthGraphQLError(List<GraphQLError> errors) {

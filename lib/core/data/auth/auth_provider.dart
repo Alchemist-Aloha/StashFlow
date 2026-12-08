@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../../../features/setup/domain/models/server_profile.dart';
 import '../../../features/setup/presentation/providers/profile_credentials_provider.dart';
 import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
+import '../graphql/graphql_exception.dart';
 import '../graphql/server_endpoint.dart';
 import '../preferences/secure_storage_provider.dart';
 import '../preferences/shared_preferences_provider.dart';
@@ -92,6 +93,7 @@ class AuthProvider extends Notifier<AuthState> {
   bool _hydrationFailed = false;
   bool _signedOut = false;
   bool _requiresLogin = false;
+  GraphQLFailureKind _loginFailureKind = GraphQLFailureKind.unauthorized;
 
   void _credentialsChanged() {
     _generation++;
@@ -297,12 +299,14 @@ class AuthProvider extends Notifier<AuthState> {
   }
 
   Future<bool> _login(ServerProfile profile, int generation) async {
+    _loginFailureKind = GraphQLFailureKind.unauthorized;
     if (state.mode != AuthMode.password) {
       return false;
     }
 
     final endpoint = normalizeGraphqlServerUrl(profile.baseUrl);
     if (endpoint.isEmpty) {
+      _loginFailureKind = GraphQLFailureKind.configuration;
       state = state.copyWith(
         loginStatus: AuthLoginStatus.error,
         errorMessage: 'Server URL is not configured.',
@@ -384,6 +388,9 @@ class AuthProvider extends Notifier<AuthState> {
       return true;
     } on Object catch (error, stackTrace) {
       if (!_isCurrent(generation, profile)) return false;
+      _loginFailureKind = error is DioException
+          ? graphqlLoginFailureKind(error)
+          : GraphQLFailureKind.unknown;
       AppLogStore.instance.addError(
         'login',
         error,
@@ -529,15 +536,23 @@ class AuthProvider extends Notifier<AuthState> {
   }) async {
     final generation = _generation;
     final endpoint = Uri.parse(normalizeGraphqlServerUrl(profile.baseUrl));
+    var aborted = false;
+    if (request case http.Abortable(:final abortTrigger?)) {
+      unawaited(abortTrigger.then((_) => aborted = true));
+    }
+    bool isCurrent() => !aborted && _isCurrent(generation, profile);
     Never cancelled() =>
         throw http.ClientException('Stash session unavailable', request.url);
-    if (!_isCurrent(generation, profile)) cancelled();
-    if (!await _ensureSession(profile, generation) ||
-        !_isCurrent(generation, profile)) {
-      cancelled();
+    if (!isCurrent()) cancelled();
+    final ready = await _ensureSession(profile, generation);
+    if (!isCurrent()) cancelled();
+    if (!ready) {
+      throw GraphQLConnectionFailure(
+        _signedOut ? GraphQLFailureKind.unauthorized : _loginFailureKind,
+      );
     }
     final service = await ref.read(authServiceProvider.future);
-    if (!_isCurrent(generation, profile)) cancelled();
+    if (!isCurrent()) cancelled();
     if (request.url.origin != endpoint.origin &&
         request.url.origin != service.endpointFor(endpoint).origin) {
       cancelled();
@@ -548,7 +563,13 @@ class AuthProvider extends Notifier<AuthState> {
       final uri = sentTo = service.endpointFor(request.url);
       final outgoing = !replay && uri == request.url
           ? request
-          : (http.Request(request.method, uri)
+          : (http.AbortableRequest(
+                request.method,
+                uri,
+                abortTrigger: request is http.AbortableRequest
+                    ? request.abortTrigger
+                    : null,
+              )
               ..bodyBytes = request.bodyBytes
               ..headers.addAll(request.headers));
       outgoing
@@ -571,15 +592,16 @@ class AuthProvider extends Notifier<AuthState> {
     final rejected = service.rejectsSession(response, sentTo);
     if (rejected) {
       await response.stream.listen(null).cancel();
-      if (!_isCurrent(generation, profile)) cancelled();
+      if (!isCurrent()) cancelled();
       if (revision == _sessionRevision) {
         _requiresLogin = true;
         if (!await login()) {
           await _discardRejectedSession(service, profile, generation, revision);
-          cancelled();
+          if (!isCurrent()) cancelled();
+          throw GraphQLConnectionFailure(_loginFailureKind);
         }
       }
-      if (!_isCurrent(generation, profile)) cancelled();
+      if (!isCurrent()) cancelled();
       revision = _sessionRevision;
       response = await send(replay: true);
       if (service.rejectsSession(response, sentTo)) {
@@ -597,15 +619,11 @@ class AuthProvider extends Notifier<AuthState> {
           sentTo,
           response.headersSplitValues['set-cookie']!,
           isCurrent: () =>
-              _isCurrent(generation, profile) &&
-              revision == _sessionRevision &&
-              !_requiresLogin,
+              isCurrent() && revision == _sessionRevision && !_requiresLogin,
         );
         if (saved) {
           final cookie = await service.cookieHeaderFor(requestUri: endpoint);
-          if (_isCurrent(generation, profile) &&
-              revision == _sessionRevision &&
-              !_requiresLogin) {
+          if (isCurrent() && revision == _sessionRevision && !_requiresLogin) {
             _publishCookie(cookie);
           }
         }
@@ -618,7 +636,7 @@ class AuthProvider extends Notifier<AuthState> {
         );
       }
     }
-    if (!_isCurrent(generation, profile)) {
+    if (!isCurrent()) {
       await response.stream.listen(null).cancel();
       cancelled();
     }

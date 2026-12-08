@@ -658,7 +658,11 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.failed_to_save(e.toString()))),
+          SnackBar(
+            content: Text(
+              context.l10n.failed_to_save(context.requestErrorMessage(e)),
+            ),
+          ),
         );
       }
     }
@@ -968,7 +972,9 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.details_failed_update_rating(e.toString()),
+            context.l10n.details_failed_update_rating(
+              context.requestErrorMessage(e),
+            ),
           ),
         ),
       );
@@ -1485,7 +1491,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
         backgroundColor: Colors.black,
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, s) => _statusPage(context.l10n.common_error(e.toString())),
+      error: (e, s) => _statusPage(context.requestErrorMessage(e)),
       data: (items) {
         final Map<ShortcutActivator, VoidCallback> bindings = {};
         for (var entry in keybinds.binds.entries) {

@@ -56,7 +56,7 @@ class StatsFloatingPanel extends ConsumerWidget {
               error: (err, stack) => Padding(
                 padding: EdgeInsets.all(dims.spacingLarge),
                 child: Text(
-                  context.l10n.common_error(err.toString()),
+                  context.requestErrorMessage(err),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: colorScheme.error),
                 ),

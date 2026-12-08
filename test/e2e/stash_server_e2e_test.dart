@@ -33,6 +33,7 @@ import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -763,7 +764,13 @@ void main() {
       addTearDown(built.container.dispose);
       await expectLater(
         GraphQLSceneRepository(built.client).findScenesPage(perPage: 1),
-        throwsA(anything),
+        throwsA(
+          isA<AppGraphQLException>().having(
+            (error) => error.kind,
+            'kind',
+            GraphQLFailureKind.unauthorized,
+          ),
+        ),
       );
     });
   });

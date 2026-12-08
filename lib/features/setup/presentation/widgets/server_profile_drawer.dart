@@ -14,6 +14,7 @@ import '../../../../core/tv/tv_focus_widgets.dart';
 import '../providers/connection_provider.dart';
 import '../providers/server_profiles_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/utils/l10n_extensions.dart';
 
 class ServerProfileDrawer extends ConsumerStatefulWidget {
   final ServerProfile? profile;
@@ -39,6 +40,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
   bool _allowSelfSignedCertificates = false;
   bool _isTesting = false;
   String? _testResult;
+  bool _testFailed = false;
   bool _obscureApiKey = true;
   bool _obscurePassword = true;
   bool _showAdvancedAuth = false;
@@ -133,6 +135,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
     setState(() {
       _isTesting = true;
       _testResult = null;
+      _testFailed = false;
     });
 
     try {
@@ -167,7 +170,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
       setState(() {
         _testResult = result;
       });
-    } on Exception catch (e, stackTrace) {
+    } on Object catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'testConnection',
         e,
@@ -176,7 +179,8 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
       );
       if (!mounted) return;
       setState(() {
-        _testResult = 'Error: $e';
+        _testResult = context.requestErrorMessage(e);
+        _testFailed = true;
       });
     } finally {
       if (mounted) {
@@ -389,19 +393,22 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: _testResult!.startsWith('Error')
+                        color: _testFailed
                             ? Theme.of(context).colorScheme.errorContainer
                             : Theme.of(context).colorScheme.secondaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        _testResult!,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: _testResult!.startsWith('Error')
-                              ? Theme.of(context).colorScheme.onErrorContainer
-                              : Theme.of(context)
-                                    .colorScheme
-                                    .onSecondaryContainer,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _testResult!,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: _testFailed
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),

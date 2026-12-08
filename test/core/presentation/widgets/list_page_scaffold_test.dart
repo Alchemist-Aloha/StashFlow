@@ -6,6 +6,7 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/shell_page.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/list_page_scaffold.dart';
@@ -546,7 +547,10 @@ void main() {
             title: 'Test Title',
             searchHint: 'Search...',
             onSearchChanged: (_) {},
-            provider: AsyncValue.error(Exception('boom'), StackTrace.empty),
+            provider: const AsyncValue.error(
+              GraphQLConnectionFailure(GraphQLFailureKind.unauthorized),
+              StackTrace.empty,
+            ),
             itemBuilder: (context, item, mw, mh) => Text(item),
           ),
         );
@@ -557,7 +561,9 @@ void main() {
           configured ? findsNothing : findsOneWidget,
         );
         expect(
-          find.textContaining('boom'),
+          find.text(
+            'Access denied. Check your server credentials and permissions.',
+          ),
           configured ? findsOneWidget : findsNothing,
         );
       });
@@ -899,7 +905,9 @@ void main() {
           provider: const AsyncValue.data(['Loaded item']),
           onFetchNextPage: () async {
             calls++;
-            if (fail) throw StateError('offline');
+            if (fail) {
+              throw const GraphQLConnectionFailure(GraphQLFailureKind.timeout);
+            }
           },
           itemBuilder: (context, item, mw, mh) => ListTile(title: Text(item)),
         ),
@@ -907,7 +915,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Loaded item'), findsOneWidget);
-      expect(find.textContaining('offline'), findsOneWidget);
+      expect(find.text('The request timed out. Try again.'), findsOneWidget);
       expect(find.text('Retry'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final failedCalls = calls;

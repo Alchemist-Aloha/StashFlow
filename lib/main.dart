@@ -35,6 +35,7 @@ import 'core/presentation/providers/layout_settings_provider.dart';
 import 'core/presentation/widgets/app_lock_gate.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
+import 'core/data/graphql/graphql_exception.dart';
 import 'core/data/auth/server_certificate_policy.dart';
 import 'core/tv/android_tv_provider.dart';
 
@@ -179,6 +180,10 @@ Future<void> main() async {
 
     _runRootApp(
       ProviderScope(
+        // Screens offer Retry instead of silently starting another deadline.
+        retry: (count, error) => error is GraphQLConnectionFailure
+            ? null
+            : ProviderContainer.defaultRetry(count, error),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
           secureStorageProvider.overrideWithValue(secureStorage),
