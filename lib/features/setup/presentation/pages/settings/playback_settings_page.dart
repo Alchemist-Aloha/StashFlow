@@ -900,8 +900,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
         final trailingWidget = SegmentedButton<bool>(
           showSelectedIcon: false,
           style: ButtonStyle(
-            visualDensity: VisualDensity.compact,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             padding: WidgetStateProperty.all(
               EdgeInsets.symmetric(
                 horizontal: context.dimensions.spacingSmall,

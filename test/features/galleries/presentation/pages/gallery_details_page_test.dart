@@ -387,6 +387,10 @@ void main() {
       tester.getTopLeft(find.byKey(const Key('gallery_studio_link'))).dy,
       greaterThan(tester.getTopLeft(find.text('Gallery One')).dy),
     );
+    expect(
+      tester.getSize(find.byKey(const Key('gallery_studio_link'))).height,
+      greaterThanOrEqualTo(kMinInteractiveDimension),
+    );
     final count = find.byKey(const Key('gallery_image_count'));
     expect(
       tester.getTopLeft(count).dy,

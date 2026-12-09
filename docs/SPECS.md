@@ -169,9 +169,11 @@ states, and overlays must retain accessible contrast.
 - Touch platforms keep 48 dp hit areas when the UI scale shrinks a control's
   visible size: compact buttons inherit the theme's platform tap-target size
   instead of forcing `shrinkWrap`.
-- Content that is slid out, clipped, or otherwise hidden leaves keyboard and
-  D-pad traversal (for example the auto-hidden list app bar and collapsed tag
-  chips below the visible rows).
+- Content that is slid out, clipped, faded out, or otherwise hidden leaves
+  keyboard and D-pad traversal (for example the auto-hidden list app bar,
+  collapsed tag chips below the visible rows, hidden player controls, and
+  faded desktop PiP buttons). Off Android TV, any key on the player reveals its
+  hidden controls, and auto-hide waits while a control holds keyboard focus.
 - Looping decorative motion, such as the mini-player title marquee, stops and
   renders statically when the system disables animations.
 

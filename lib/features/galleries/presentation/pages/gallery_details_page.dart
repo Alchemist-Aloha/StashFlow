@@ -390,7 +390,7 @@ class _CompactGalleryDetails extends ConsumerWidget {
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,
                           minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          // Theme tap target: 48 dp on touch, compact on desktop.
                           alignment: Alignment.centerLeft,
                         ),
                         onPressed: gallery.studioId == null

@@ -130,6 +130,10 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   late Stream<Duration> _throttledPositionStream;
   final TvKeyPressTracker _tvKeyTracker = TvKeyPressTracker();
   final FocusNode _tvPlayerFocusNode = FocusNode(debugLabel: 'tv_video_player');
+
+  /// Root node off Android TV; distinguishes focus on a control from focus on
+  /// the player surface itself.
+  final FocusNode _playerFocusNode = FocusNode(debugLabel: 'video_player');
   final FocusNode _tvPlayPauseFocusNode = FocusNode(
     debugLabel: 'tv_video_play_pause',
   );
@@ -262,6 +266,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     _unregisterTvBackInterceptor?.call();
     _tvKeyTracker.dispose();
     _tvPlayerFocusNode.dispose();
+    _playerFocusNode.dispose();
     _tvPlayPauseFocusNode.dispose();
     _tvProgressFocusNode.dispose();
     for (final sub in _subscriptions) {
@@ -640,6 +645,15 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       final stillPlaying = widget.controller.player.state.playing;
       if (!stillPlaying || _isScrubbing || !_controlsVisible) return;
       final focused = FocusManager.instance.primaryFocus;
+      if (!ref.read(androidTvModeProvider) &&
+          FocusManager.instance.highlightMode ==
+              FocusHighlightMode.traditional &&
+          focused != null &&
+          focused.ancestors.contains(_playerFocusNode)) {
+        // Hiding would drop keyboard focus from the control in use.
+        _scheduleAutoHide();
+        return;
+      }
       if (focused != null && focused.ancestors.contains(_tvPlayerFocusNode)) {
         _tvHudFocusToRestore = focused;
       }
@@ -672,6 +686,13 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   void _openPlaylist() {
     PlaylistFloatingPanel.show(context);
     _showControlsTemporarily();
+  }
+
+  /// Any key reveals hidden controls so keyboard users can reach them; the
+  /// event still continues to shortcuts and focus traversal.
+  KeyEventResult _revealControlsOnKey(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent && !_controlsVisible) _showControlsTemporarily();
+    return KeyEventResult.ignored;
   }
 
   void _showControlsTemporarily() {
@@ -1416,11 +1437,15 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
       child: CallbackShortcuts(
         bindings: isAndroidTv ? const {} : bindings,
         child: Focus(
-          focusNode: isAndroidTv ? _tvPlayerFocusNode : null,
+          focusNode: isAndroidTv ? _tvPlayerFocusNode : _playerFocusNode,
           autofocus: !isAndroidTv || !_controlsVisible,
           canRequestFocus: !isAndroidTv || !_controlsVisible,
           skipTraversal: isAndroidTv && _controlsVisible,
-          onKeyEvent: ownsTvInput ? _handleTvKeyEvent : null,
+          onKeyEvent: ownsTvInput
+              ? _handleTvKeyEvent
+              : isAndroidTv
+              ? null
+              : _revealControlsOnKey,
           child: LayoutBuilder(
             builder: (context, constraints) {
               // Top-right buttons scroll within 60% of the player so a full
@@ -1851,17 +1876,20 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                         top: 8,
                         left: 8,
                         child: SafeArea(
-                          child: IgnorePointer(
-                            ignoring: !_controlsVisible,
-                            child: AnimatedOpacity(
-                              opacity: _controlsVisible ? 1 : 0,
-                              duration: const Duration(milliseconds: 180),
-                              child: IconButton(
-                                key: const Key('inline_video_back_button'),
-                                tooltip: context.l10n.common_back,
-                                style: playerOverlayButtonStyle(context),
-                                icon: const Icon(Icons.arrow_back_rounded),
-                                onPressed: widget.onInlineBack,
+                          child: ExcludeFocus(
+                            excluding: !_controlsVisible,
+                            child: IgnorePointer(
+                              ignoring: !_controlsVisible,
+                              child: AnimatedOpacity(
+                                opacity: _controlsVisible ? 1 : 0,
+                                duration: const Duration(milliseconds: 180),
+                                child: IconButton(
+                                  key: const Key('inline_video_back_button'),
+                                  tooltip: context.l10n.common_back,
+                                  style: playerOverlayButtonStyle(context),
+                                  icon: const Icon(Icons.arrow_back_rounded),
+                                  onPressed: widget.onInlineBack,
+                                ),
                               ),
                             ),
                           ),
@@ -1873,12 +1901,15 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                         top: 8,
                         right: 8,
                         child: SafeArea(
-                          child: IgnorePointer(
-                            ignoring: !_controlsVisible,
-                            child: AnimatedOpacity(
-                              opacity: _controlsVisible ? 1 : 0,
-                              duration: const Duration(milliseconds: 180),
-                              child: topRightControls,
+                          child: ExcludeFocus(
+                            excluding: !_controlsVisible,
+                            child: IgnorePointer(
+                              ignoring: !_controlsVisible,
+                              child: AnimatedOpacity(
+                                opacity: _controlsVisible ? 1 : 0,
+                                duration: const Duration(milliseconds: 180),
+                                child: topRightControls,
+                              ),
                             ),
                           ),
                         ),
@@ -1890,7 +1921,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                         left: 8,
                         right: 8,
                         child: ExcludeFocus(
-                          excluding: isAndroidTv && !_controlsVisible,
+                          excluding: !_controlsVisible,
                           child: IgnorePointer(
                             ignoring: !_controlsVisible,
                             child: SafeArea(
@@ -1959,7 +1990,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                     Align(
                       alignment: Alignment.bottomCenter,
                       child: ExcludeFocus(
-                        excluding: isAndroidTv && !_controlsVisible,
+                        excluding: !_controlsVisible,
                         child: IgnorePointer(
                           ignoring: !_controlsVisible,
                           child: AnimatedSlide(

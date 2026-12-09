@@ -92,7 +92,9 @@ class _CastSelectionSheetState extends ConsumerState<CastSelectionSheet> {
                   maxLength: 4,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, letterSpacing: 8),
+                  style: context.textTheme.headlineSmall?.copyWith(
+                    letterSpacing: 8 * context.dimensions.fontSizeFactor,
+                  ),
                   decoration: const InputDecoration(
                     counterText: '',
                     border: OutlineInputBorder(),

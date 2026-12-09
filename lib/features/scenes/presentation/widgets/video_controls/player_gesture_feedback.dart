@@ -33,7 +33,9 @@ class PlayerGestureFeedback extends StatelessWidget {
           child: Center(
             child: FrostedSurface(
               blurSigma: visible ? AppTheme.frostedBlurSigma : 0,
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 20, vertical: 16) *
+                  context.dimensions.fontSizeFactor,
               borderRadius: BorderRadius.circular(16),
               // The glass capsule carries legibility over the video, which is
               // why the label no longer needs its own drop shadow.
@@ -42,13 +44,16 @@ class PlayerGestureFeedback extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, color: Colors.white, size: 32),
-                  const SizedBox(height: 8),
+                  Icon(
+                    icon,
+                    color: Colors.white,
+                    size: 32 * context.dimensions.fontSizeFactor,
+                  ),
+                  SizedBox(height: context.dimensions.spacingSmall),
                   Text(
                     label,
-                    style: const TextStyle(
+                    style: context.textTheme.titleMedium?.copyWith(
                       color: Colors.white,
-                      fontSize: 16,
                       fontWeight: FontWeight.bold,
                       letterSpacing: 0.5,
                     ),

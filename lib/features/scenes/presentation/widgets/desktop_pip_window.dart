@@ -409,41 +409,46 @@ class _DesktopPipPlayerWindowState extends State<_DesktopPipPlayerWindow> {
         ),
         if (source.subtitleOverlay != null)
           Positioned.fill(child: source.subtitleOverlay!),
-        IgnorePointer(
-          ignoring: !_showControls,
-          child: AnimatedOpacity(
-            opacity: _showControls ? 1 : 0,
-            duration: const Duration(milliseconds: 150),
-            child: Stack(
-              children: [
-                const Positioned.fill(
-                  child: IgnorePointer(child: _PipControlGradient()),
-                ),
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: _PipIconButton(
-                    icon: Icons.picture_in_picture_alt_rounded,
-                    tooltip: context.l10n.common_exit_pip,
-                    onPressed: () => unawaited(_exitPip()),
+        // Faded-out buttons leave focus; DesktopPipKeyboardControls keeps every
+        // action on the keyboard.
+        ExcludeFocus(
+          excluding: !_showControls,
+          child: IgnorePointer(
+            ignoring: !_showControls,
+            child: AnimatedOpacity(
+              opacity: _showControls ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: Stack(
+                children: [
+                  const Positioned.fill(
+                    child: IgnorePointer(child: _PipControlGradient()),
                   ),
-                ),
-                Positioned(
-                  left: 8,
-                  right: 8,
-                  bottom: 4,
-                  child: DesktopPipTransportControls(
-                    key: ValueKey(controller),
-                    controller: controller,
-                    canPlayPrevious: source.canPlayPrevious,
-                    canPlayNext: source.canPlayNext,
-                    onTogglePlayback: widget.onTogglePlayback,
-                    onSeek: widget.onSeek,
-                    onPrevious: widget.onPrevious,
-                    onNext: widget.onNext,
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: _PipIconButton(
+                      icon: Icons.picture_in_picture_alt_rounded,
+                      tooltip: context.l10n.common_exit_pip,
+                      onPressed: () => unawaited(_exitPip()),
+                    ),
                   ),
-                ),
-              ],
+                  Positioned(
+                    left: 8,
+                    right: 8,
+                    bottom: 4,
+                    child: DesktopPipTransportControls(
+                      key: ValueKey(controller),
+                      controller: controller,
+                      canPlayPrevious: source.canPlayPrevious,
+                      canPlayNext: source.canPlayNext,
+                      onTogglePlayback: widget.onTogglePlayback,
+                      onSeek: widget.onSeek,
+                      onPrevious: widget.onPrevious,
+                      onNext: widget.onNext,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

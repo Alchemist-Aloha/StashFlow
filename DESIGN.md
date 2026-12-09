@@ -134,6 +134,13 @@ components:
     rounded: "{rounded.none}"
     height: "66px"
     width: "100%"
+  button-segmented-selected:
+    backgroundColor: "{colors.primary-container-dark}"
+    textColor: "{colors.on-primary-container-dark}"
+    padding: "4px 8px"
+  fab:
+    backgroundColor: "{colors.primary-container-dark}"
+    textColor: "{colors.on-primary-container-dark}"
   chrome-player-chip:
     backgroundColor: "rgba(0, 0, 0, 0.55)"
     textColor: "{colors.on-primary-light}"
@@ -261,7 +268,10 @@ they intentionally do not prescribe a weight or line height.
 [Responsive](lib/core/utils/responsive.dart) defines mobile below 600 logical px,
 tablet from 600 to below 1200, and desktop at 1200 and above. The shell uses a
 72-high bottom navigation bar on mobile and a selected-label navigation rail
-on wider layouts. The mini-player band is 66 high.
+on wider layouts. The compact bar shows at most five destinations; with more
+visible tabs, the first four stay direct and a trailing More destination opens
+the rest in a bottom sheet. The mini-player band is a fixed 66 high, and the
+same constant feeds the published bottom inset.
 
 [GridUtils](lib/core/presentation/widgets/grid_utils.dart) supplies scaled
 small outer padding and cross-axis gaps, medium main-axis gaps, two columns
@@ -271,6 +281,9 @@ ratios are clamped to 0.5–2.5. Square source video has a mobile 9:16 treatment
 
 The shared spacing ladder is small / medium / large (8 / 16 / 24 at scale 1),
 with half-small gaps where needed. Buttons have a scaled 48 minimum height.
+Hit areas do not shrink with the UI scale on touch platforms: controls inherit
+the theme's platform `materialTapTargetSize` (48 on touch, shrink-wrapped on
+desktop), and `SectionHeader` rows keep a 48 minimum height there.
 Radii, breakpoints, and the mini-player band are not globally scaled tokens;
 do not claim that every literal in the incumbent implementation scales.
 
@@ -278,6 +291,10 @@ Floating chrome must reserve scroll clearance. The shell publishes the
 mini-player inset in both bottom `padding` and `viewPadding`; floating actions
 and sheets clear it without restoring system padding already consumed by
 navigation. Layout must remain usable as `appGlobalScaleProvider` changes.
+
+**The Full-Target Rule.** A control may look compact; its hit area may not.
+Never force `MaterialTapTargetSize.shrinkWrap` or `VisualDensity.compact` on a
+touch control to make a row fit.
 
 ## Elevation & Depth
 
@@ -338,6 +355,16 @@ and ripple behavior. Do not replace these with brightness filters. Overlay
 commit actions use `ElevatedButton` repainted primary/onPrimary through
 `BottomSheetPanelActions`; that is distinct from the themed `FilledButton`.
 
+Segmented buttons select into Primary Container / On Primary Container with
+small horizontal and half-small vertical padding. The FAB uses the same
+container pair; one FAB per surface.
+
+On Android TV only, the theme adds a visible focus treatment to filled,
+outlined, text, icon, and elevated buttons: a 2.5-wide primary border plus a
+primary overlay at 24% (FAB focus at 32% with raised focus elevation). Focused
+list tiles take medium corners. Desktop and touch keep Material's default focus
+states.
+
 ### Chips
 Unselected chips use Surface Container High with On Surface labels.
 Selection changes to Primary Container and On Primary Container without
@@ -350,6 +377,10 @@ Media cards are artwork-first: medium clipped corners, Primary Container
 at 30% alpha, no shadow, thumbnail scrim, configurable bold title, and
 optional metadata/avatar rows. Generic `Card` uses opaque Surface Container
 Highest at elevation 0; it is not the media-card fill recipe.
+
+Thumbnail badges sit on the media scrim with white foreground; rating badges
+use the scrim amber in both themes and expose one localized semantics label
+("Rating: N / 5") instead of a bare number.
 
 ### Section Panel
 [SectionPanel](lib/core/presentation/widgets/section_panel.dart) owns the neutral
@@ -367,8 +398,13 @@ and text scaling; the theme does not impose a fixed 48-high field.
 
 ### Navigation
 Mobile: 72-high NavigationBar, labels visible, primary-container selection.
+With more than five visible tabs, the fifth slot is a More destination
+(horizontal-ellipsis icon) that opens the overflow tabs as a list in a modal
+bottom sheet and stays selected while one of them is active.
 Wider layouts: NavigationRail, selected-only labels, secondary-container
 selection, medium indicator corners, and a vertical divider.
+Android page transitions use the branch-aware predictive-back builder; other
+platforms keep Material's default transitions.
 
 List headers are translucent; plain detail/settings/tool bars are flat.
 Performer, studio, tag, and gallery details omit the app-bar title so identity
@@ -387,6 +423,22 @@ App bars, mini player, action pills, and translucent media chrome use the
 same `FrostedSurface` with context-appropriate tint, corners, and optional
 border/shadow. Opaque panels and translucent chrome must not be conflated.
 
+Snackbars float on Inverse Surface with small corners and `bodyMedium` copy in
+On Inverse Surface, so their text follows the font-size factor.
+
+### Hidden Chrome and Motion
+Chrome that slides, fades, or clips out of view also leaves keyboard and D-pad
+traversal through `ExcludeFocus`: the auto-hidden list app bar, collapsed tag
+chips below the visible rows, hidden video-player controls, and faded desktop
+PiP buttons. Off Android TV, any key on the player reveals its controls, and
+auto-hide waits while a player control holds keyboard focus.
+
+Looping decorative motion stops when the system disables animations: the
+mini-player title marquee then renders as a single ellipsized line.
+
+**The Hidden-Is-Unfocusable Rule.** If a sighted user cannot see a control, a
+keyboard or D-pad user cannot land on it.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -397,6 +449,8 @@ border/shadow. Opaque panels and translucent chrome must not be conflated.
 - **Do** reserve scroll and safe-area clearance for floating chrome.
 - **Do** keep artwork metadata readable with the shared scrim.
 - **Do** keep the existing quiet visual direction while honoring user appearance preferences.
+- **Do** wrap slid-out, faded, or clipped chrome in `ExcludeFocus` so focus follows what is visible.
+- **Do** stop looping decorative motion when the system disables animations.
 
 ### Don't:
 - **Don't** treat the baseline teal/dark preview values as fixed application colors.
@@ -407,3 +461,5 @@ border/shadow. Opaque panels and translucent chrome must not be conflated.
 - **Don't** rebuild FrostedSurface or SectionPanel styling at individual call sites.
 - **Don't** use amber alone to communicate meaning; pair rating color with readable labels.
 - **Don't** rely on decorative hairlines as the sole indicator of state.
+- **Don't** force `shrinkWrap` tap targets or compact density on touch controls.
+- **Don't** add more than five destinations to the compact navigation bar; overflow goes to the More sheet.
