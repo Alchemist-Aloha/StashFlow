@@ -1902,5 +1902,14 @@
   "tv_player_quick_settings": "Player settings",
   "tv_image_zoom_toggle": "Toggle zoom",
   "tv_toggle_slideshow": "Toggle slideshow",
-  "tv_navigation_menu": "Navigation menu"
+  "tv_navigation_menu": "Navigation menu",
+  "mini_player_semantics_label": "Now playing: {title}. Open scene details.",
+  "@mini_player_semantics_label": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settings_server_url_required": "Enter the server URL."
 }

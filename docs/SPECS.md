@@ -166,6 +166,14 @@ states, and overlays must retain accessible contrast.
 - Interactive icons require a tooltip or semantic label.
 - Keyboard focus order, touch targets, screen-reader labels, and disabled-state
   meaning must remain clear at every supported scale.
+- Touch platforms keep 48 dp hit areas when the UI scale shrinks a control's
+  visible size: compact buttons inherit the theme's platform tap-target size
+  instead of forcing `shrinkWrap`.
+- Content that is slid out, clipped, or otherwise hidden leaves keyboard and
+  D-pad traversal (for example the auto-hidden list app bar and collapsed tag
+  chips below the visible rows).
+- Looping decorative motion, such as the mini-player title marquee, stops and
+  renders statically when the system disables animations.
 
 ## Navigation and interaction
 
@@ -188,7 +196,10 @@ The customizable navigation model contains eight tab types:
 
 Groups, Images, and Markers are hidden by default, including when absent from
 an older saved configuration. Users may reorder tabs and change
-visibility, but at least one usable destination must remain. UI indices must map
+visibility, but at least one usable destination must remain. The compact
+bottom bar shows at most five destinations: with more than five visible tabs,
+the first four stay direct and the rest open from a trailing More sheet, which
+stays selected while one of its tabs is active. UI indices must map
 explicitly to the router's fixed branch indices. Selecting a destination first
 unwinds trailing pages pushed from other features on the outgoing branch (for
 example, a gallery and image viewer opened from performer details). Returning
@@ -800,7 +811,9 @@ The fullscreen image viewer supports:
   buttons into one row;
 - original-file warming for the next two and previous image (outside web),
   with the next and previous images kept decoded in memory until they stop
-  being neighbours or the viewer closes; clips are never prefetched as images;
+  being neighbours or the viewer closes, next first, within a shared 64 MiB
+  RGBA budget (larger neighbours stay warm on disk only); clips are never
+  prefetched as images;
 - responsive manual transitions independent of slideshow timing, with repeated
   keyboard input advancing from the intended destination and touch swipes
   resynchronizing navigation to the displayed page;

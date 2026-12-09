@@ -35,6 +35,9 @@ LinearGradient playerEdgeGradient({required bool atBottom}) => LinearGradient(
 );
 
 /// Shared button treatment for controls over the video image.
+///
+/// The tap target follows the theme, so touch platforms keep a 48 dp hit area
+/// even when the UI scale shrinks the visible button.
 ButtonStyle playerOverlayButtonStyle(BuildContext context) {
   final dimensions = context.dimensions;
   final base = IconButton.styleFrom(
@@ -46,7 +49,6 @@ ButtonStyle playerOverlayButtonStyle(BuildContext context) {
     minimumSize: Size.square(dimensions.buttonHeight),
     iconSize: 24 * dimensions.fontSizeFactor,
     shape: const CircleBorder(),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
   if (!AndroidTvScope.of(context)) {
     return base;
@@ -110,7 +112,6 @@ class VideoTransportControls extends StatelessWidget {
       padding: EdgeInsets.zero,
       minimumSize: Size.square(size),
       shape: const CircleBorder(),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     if (!AndroidTvScope.of(context)) {
       return base;

@@ -25,6 +25,7 @@ class _MarqueeTextState extends State<MarqueeText> {
   int _scrollGeneration = 0;
   // Cancellable, unlike Future.delayed, so no timer outlives the widget.
   Timer? _pauseTimer;
+  bool? _reduceMotion;
 
   @override
   void initState() {
@@ -37,21 +38,33 @@ class _MarqueeTextState extends State<MarqueeText> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion != null && _reduceMotion != reduceMotion) _restart();
+    _reduceMotion = reduceMotion;
+  }
+
+  @override
   void didUpdateWidget(MarqueeText oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.text != widget.text ||
         oldWidget.scrollDuration != widget.scrollDuration ||
         oldWidget.pauseDuration != widget.pauseDuration) {
-      _scrollGeneration++;
-      _pauseTimer?.cancel();
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(_startScrolling(_scrollGeneration));
-      });
+      _restart();
     }
+  }
+
+  void _restart() {
+    _scrollGeneration++;
+    _pauseTimer?.cancel();
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_startScrolling(_scrollGeneration));
+    });
   }
 
   Future<void> _startScrolling(int generation) async {
@@ -104,6 +117,16 @@ class _MarqueeTextState extends State<MarqueeText> {
 
   @override
   Widget build(BuildContext context) {
+    // Reduce Motion: a static, ellipsized line; the full text stays in
+    // semantics. Without a scroll client the marquee loop never starts.
+    if (_reduceMotion ?? false) {
+      return Text(
+        widget.text,
+        style: widget.style,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
+    }
     return RepaintBoundary(
       child: SingleChildScrollView(
         controller: _scrollController,

@@ -1408,5 +1408,7 @@
   "tv_player_quick_settings": "플레이어 설정",
   "tv_image_zoom_toggle": "확대/축소 전환",
   "tv_toggle_slideshow": "슬라이드쇼 전환",
-  "tv_navigation_menu": "탐색 메뉴"
+  "tv_navigation_menu": "탐색 메뉴",
+  "mini_player_semantics_label": "지금 재생 중: {title}. 장면 세부 정보 열기.",
+  "settings_server_url_required": "서버 URL을 입력하세요."
 }

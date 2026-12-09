@@ -1408,5 +1408,7 @@
   "tv_player_quick_settings": "Impostazioni lettore",
   "tv_image_zoom_toggle": "Attiva/disattiva zoom",
   "tv_toggle_slideshow": "Attiva/disattiva presentazione",
-  "tv_navigation_menu": "Menu di navigazione"
+  "tv_navigation_menu": "Menu di navigazione",
+  "mini_player_semantics_label": "In riproduzione: {title}. Apri i dettagli della scena.",
+  "settings_server_url_required": "Inserisci l'URL del server."
 }

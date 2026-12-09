@@ -648,6 +648,20 @@ void main() {
       find.byKey(const ValueKey('scene_preview_activate_scene-a')),
       findsOneWidget,
     );
+    expect(
+      tester.getSemantics(
+        find.byKey(const ValueKey('scene_preview_play_scene-a')),
+      ),
+      matchesSemantics(
+        label: 'Play',
+        isButton: true,
+        isFocusable: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        hasTapAction: true,
+        hasFocusAction: true,
+      ),
+    );
     expect(find.byTooltip('Pause preview'), findsNothing);
   });
 

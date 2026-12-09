@@ -1429,5 +1429,7 @@
   "tv_player_quick_settings": "Player-Einstellungen",
   "tv_image_zoom_toggle": "Zoom umschalten",
   "tv_toggle_slideshow": "Diashow umschalten",
-  "tv_navigation_menu": "Navigationsmenü"
+  "tv_navigation_menu": "Navigationsmenü",
+  "mini_player_semantics_label": "Aktuelle Wiedergabe: {title}. Szenendetails öffnen.",
+  "settings_server_url_required": "Geben Sie die Server-URL ein."
 }

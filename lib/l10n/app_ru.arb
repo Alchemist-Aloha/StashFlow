@@ -1408,5 +1408,7 @@
   "tv_player_quick_settings": "Настройки плеера",
   "tv_image_zoom_toggle": "Переключить масштаб",
   "tv_toggle_slideshow": "Переключить слайд-шоу",
-  "tv_navigation_menu": "Меню навигации"
+  "tv_navigation_menu": "Меню навигации",
+  "mini_player_semantics_label": "Сейчас воспроизводится: {title}. Открыть сведения о сцене.",
+  "settings_server_url_required": "Введите URL сервера."
 }

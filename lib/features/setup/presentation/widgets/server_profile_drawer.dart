@@ -361,7 +361,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'URL is required';
+                              return l10n.settings_server_url_required;
                             }
                             return null;
                           },

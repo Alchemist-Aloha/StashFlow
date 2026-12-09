@@ -1408,5 +1408,7 @@
   "tv_player_quick_settings": "プレーヤー設定",
   "tv_image_zoom_toggle": "ズーム切り替え",
   "tv_toggle_slideshow": "スライドショー切り替え",
-  "tv_navigation_menu": "ナビゲーションメニュー"
+  "tv_navigation_menu": "ナビゲーションメニュー",
+  "mini_player_semantics_label": "再生中: {title}。シーンの詳細を開く。",
+  "settings_server_url_required": "サーバーの URL を入力してください。"
 }

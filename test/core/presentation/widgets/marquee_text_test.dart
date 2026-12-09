@@ -113,4 +113,29 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     });
   });
+
+  testWidgets('MarqueeText stays static when animations are disabled', (
+    tester,
+  ) async {
+    const text = 'A title far too long to fit in one hundred pixels';
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(disableAnimations: true),
+        child: buildTestWidget(
+          const MarqueeText(
+            text: text,
+            pauseDuration: Duration(milliseconds: 1),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.byType(SingleChildScrollView), findsNothing);
+    expect(
+      tester.widget<Text>(find.text(text)).overflow,
+      TextOverflow.ellipsis,
+    );
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 }

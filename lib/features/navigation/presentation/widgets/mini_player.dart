@@ -67,7 +67,7 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
 
     return Semantics(
       button: true,
-      label: 'Now playing: $displayTitle. Tap to open scene details.',
+      label: context.l10n.mini_player_semantics_label(displayTitle),
       child: FrostedSurface(
         height: MiniPlayer.height,
         // Library artwork runs behind this band, so the tint stays translucent

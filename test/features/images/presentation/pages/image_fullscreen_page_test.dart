@@ -493,6 +493,38 @@ void main() {
       expect(imageCache.liveImageCount, 0);
     });
 
+    testWidgets('skips pinning neighbours beyond the decode budget', (
+      tester,
+    ) async {
+      final imageCache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      entity.Image still(String id, int width, int height) => entity.Image(
+        id: id,
+        files: [
+          entity.ImageFile(width: width, height: height, path: '$id.jpg'),
+        ],
+        paths: entity.ImagePaths(image: 'http://stash.test/$id.jpg'),
+      );
+      mockRepository.withData([
+        still('1', 6000, 4000), // 24 MP previous: over the remaining budget.
+        still('2', 1000, 1000),
+        still('3', 3264, 2448), // 8 MP next: fits.
+      ]);
+      await pumpTestWidget(
+        tester,
+        child: const ImageFullscreenPage(imageId: '2'),
+        overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
+      );
+      await _pumpFrames(tester);
+      // Current page plus the next image only.
+      expect(imageCache.liveImageCount, 2);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpFrames(tester);
+      imageCache.clear();
+    });
+
     testWidgets('adjacent clips are not decoded or prefetched as images', (
       tester,
     ) async {
@@ -676,7 +708,7 @@ void main() {
       expect(source, contains('StashImage.cacheManager'));
       expect(source, contains('.drain<void>()'));
       expect(source, isNot(contains('precacheImage(')));
-      expect(source, contains('for (final i in [index - 1, index + 1])'));
+      expect(source, contains('for (final i in [index + 1, index - 1])'));
     });
 
     test('delegates desktop fullscreen transitions to DesktopFullscreen', () {

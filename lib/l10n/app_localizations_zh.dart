@@ -4157,6 +4157,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => '导航菜单';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。打开场景详情。';
+  }
+
+  @override
+  String get settings_server_url_required => '请输入服务器 URL。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -8311,6 +8319,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get tv_navigation_menu => '导航菜单';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。打开场景详情。';
+  }
+
+  @override
+  String get settings_server_url_required => '请输入服务器 URL。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -12474,4 +12490,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tv_navigation_menu => '導覽選單';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。開啟場景詳細資料。';
+  }
+
+  @override
+  String get settings_server_url_required => '請輸入伺服器 URL。';
 }

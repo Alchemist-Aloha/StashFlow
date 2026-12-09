@@ -86,6 +86,10 @@ void main() {
 
         expect(titleInset('action'), titleInset('plain'));
         expect(
+          tester.getSize(find.byType(TextButton)).height,
+          greaterThanOrEqualTo(kMinInteractiveDimension),
+        );
+        expect(
           tester.getSize(find.byKey(const Key('action'))).height,
           tester.getSize(find.byKey(const Key('plain'))).height,
         );

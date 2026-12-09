@@ -7568,6 +7568,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Navigation menu'**
   String get tv_navigation_menu;
+
+  /// No description provided for @mini_player_semantics_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing: {title}. Open scene details.'**
+  String mini_player_semantics_label(String title);
+
+  /// No description provided for @settings_server_url_required.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server URL.'**
+  String get settings_server_url_required;
 }
 
 class _AppLocalizationsDelegate

@@ -1408,5 +1408,7 @@
   "tv_player_quick_settings": "Ajustes del reproductor",
   "tv_image_zoom_toggle": "Alternar zoom",
   "tv_toggle_slideshow": "Alternar presentación",
-  "tv_navigation_menu": "Menú de navegación"
+  "tv_navigation_menu": "Menú de navegación",
+  "mini_player_semantics_label": "Reproduciendo ahora: {title}. Abrir los detalles de la escena.",
+  "settings_server_url_required": "Introduce la URL del servidor."
 }

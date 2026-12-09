@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderWrap;
+
 import '../../../../core/data/preferences/one_time_tips.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../widgets/scene_onboarding_dialogs.dart';
@@ -1750,19 +1752,26 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                   runSpacing: AppTheme.spacingSmall,
                   children: [
                     for (final index in tagIndexes)
-                      ActionChip(
-                        label: Text(
-                          scene.tagNames[index],
-                          style: context.textTheme.bodySmall,
+                      _ClippedTagFocusGuard(
+                        clipHeight: _tagsExpanded
+                            ? null
+                            : _collapsedTagRowsHeight,
+                        child: ActionChip(
+                          label: Text(
+                            scene.tagNames[index],
+                            style: context.textTheme.bodySmall,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            if (index < scene.tagIds.length) {
+                              unawaited(
+                                context.push(
+                                  '/tags/tag/${scene.tagIds[index]}',
+                                ),
+                              );
+                            }
+                          },
                         ),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          if (index < scene.tagIds.length) {
-                            unawaited(
-                              context.push('/tags/tag/${scene.tagIds[index]}'),
-                            );
-                          }
-                        },
                       ),
                   ],
                 ),
@@ -2408,6 +2417,47 @@ class _PanelDragHandle extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Removes a collapsed tag chip from focus while it lies below the visible
+/// rows: clipped chips still occupy layout over the following sections, where
+/// D-pad traversal would otherwise land on them invisibly.
+class _ClippedTagFocusGuard extends StatefulWidget {
+  const _ClippedTagFocusGuard({required this.clipHeight, required this.child});
+
+  /// Visible height of the enclosing clipped `Wrap`; null when expanded.
+  final double? clipHeight;
+  final Widget child;
+
+  @override
+  State<_ClippedTagFocusGuard> createState() => _ClippedTagFocusGuardState();
+}
+
+class _ClippedTagFocusGuardState extends State<_ClippedTagFocusGuard> {
+  bool _clipped = false;
+
+  void _measure() {
+    final clipHeight = widget.clipHeight;
+    final box = context.findRenderObject();
+    final wrap = context.findAncestorRenderObjectOfType<RenderWrap>();
+    if (!mounted || clipHeight == null || box is! RenderBox || wrap == null) {
+      return;
+    }
+    final top = box.localToGlobal(Offset.zero, ancestor: wrap).dy;
+    final clipped = top >= clipHeight;
+    if (clipped != _clipped) setState(() => _clipped = clipped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.clipHeight != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+    return ExcludeFocus(
+      excluding: widget.clipHeight != null && _clipped,
+      child: widget.child,
     );
   }
 }

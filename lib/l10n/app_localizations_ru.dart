@@ -4363,4 +4363,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => 'Меню навигации';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return 'Сейчас воспроизводится: $title. Открыть сведения о сцене.';
+  }
+
+  @override
+  String get settings_server_url_required => 'Введите URL сервера.';
 }

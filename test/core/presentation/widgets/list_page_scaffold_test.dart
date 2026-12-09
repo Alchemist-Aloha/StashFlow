@@ -663,10 +663,15 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -300));
       await tester.pumpAndSettle();
       expect(tester.widget<AnimatedSlide>(slide).offset, const Offset(0, -1));
+      ExcludeFocus barFocus() => tester.widget<ExcludeFocus>(
+        find.descendant(of: slide, matching: find.byType(ExcludeFocus)).first,
+      );
+      expect(barFocus().excluding, isTrue);
 
       await tester.drag(find.byType(ListView).first, const Offset(0, 100));
       await tester.pumpAndSettle();
       expect(tester.widget<AnimatedSlide>(slide).offset, Offset.zero);
+      expect(barFocus().excluding, isFalse);
     });
 
     testWidgets('frosts the auto-hide bar while rows scroll behind it', (

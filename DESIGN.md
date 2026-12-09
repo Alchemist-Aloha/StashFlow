@@ -208,7 +208,7 @@ near-neutral surfaces as well as the accent.
 - **True Black steps**: black base surfaces, subtle lift, and card lift;
   `onSurface` becomes white, while secondary ink and outlines use explicit
   True Black overrides. Accent roles remain seed-derived.
-- **Rating Amber**: rating icons and numeric values, paired with a readable label.
+- **Rating Amber**: rating icons and numeric values, paired with a readable label. Thumbnail badges sit on the black scrim in both themes, so they always use the dark amber (`AppTheme.scrimRatingColor`).
 - **Error**: destructive actions and failures; use Material's semantic role.
 - **Media Scrim**: black at 60% behind white thumbnail metadata.
   Video-player floating chrome uses a separate 55% black tint.

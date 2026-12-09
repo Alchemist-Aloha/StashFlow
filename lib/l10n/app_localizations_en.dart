@@ -4317,4 +4317,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => 'Navigation menu';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return 'Now playing: $title. Open scene details.';
+  }
+
+  @override
+  String get settings_server_url_required => 'Enter the server URL.';
 }

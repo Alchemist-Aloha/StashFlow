@@ -71,6 +71,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   // Listeners pin the previous and next images decoded, beyond the image
   // cache's byte budget, so paging either way shows them without a decode.
   final Map<String, (ImageStream, ImageStreamListener)> _decodedNeighbours = {};
+
+  /// RGBA bytes the pinned neighbours may hold together (about two 8 MP
+  /// images); unknown dimensions count as zero.
+  static const _neighbourDecodeBudgetBytes = 64 * 1024 * 1024;
   Timer? _slideshowTimer;
   final _keyboardFocusNode = FocusNode(debugLabel: 'image_keyboard_shortcuts');
   FocusNode? _tvHeaderFocusNode;
@@ -1031,13 +1035,20 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     int index,
     Map<String, String> headers,
   ) {
-    final wanted = <String>{
-      for (final i in [index - 1, index + 1])
-        if (i >= 0 && i < items.length && !items[i].isClip)
-          if (items[i].paths.image ?? items[i].paths.preview case final url?
-              when url.isNotEmpty)
-            url,
-    };
+    // Next before previous, so forward paging wins when the budget is tight.
+    // Neighbours that do not fit stay warm on disk and decode on arrival.
+    var budget = _neighbourDecodeBudgetBytes;
+    final wanted = <String>{};
+    for (final i in [index + 1, index - 1]) {
+      if (i < 0 || i >= items.length || items[i].isClip) continue;
+      final url = items[i].paths.image ?? items[i].paths.preview;
+      if (url == null || url.isEmpty) continue;
+      final file = items[i].files.firstOrNull;
+      final bytes = file == null ? 0 : file.width * file.height * 4;
+      if (bytes > budget) continue;
+      budget -= bytes;
+      wanted.add(url);
+    }
     // Pin new neighbours before releasing old ones: the page just left is
     // still mounted, so its decoded image is reused as the new previous.
     final configuration = createLocalImageConfiguration(context);

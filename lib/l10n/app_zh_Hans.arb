@@ -1394,5 +1394,7 @@
   "tv_player_quick_settings": "播放器设置",
   "tv_image_zoom_toggle": "切换缩放",
   "tv_toggle_slideshow": "切换幻灯片",
-  "tv_navigation_menu": "导航菜单"
+  "tv_navigation_menu": "导航菜单",
+  "mini_player_semantics_label": "正在播放：{title}。打开场景详情。",
+  "settings_server_url_required": "请输入服务器 URL。"
 }

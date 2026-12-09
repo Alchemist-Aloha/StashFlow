@@ -632,6 +632,42 @@ void main() {
     );
   });
 
+  testWidgets('a full top-right layout stays clear of Back on a phone', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 220);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prefs = await SharedPreferences.getInstance();
+    addTearDown(() => prefs.remove(PlayerControlsLayoutNotifier.inlineKey));
+    await prefs.setString(
+      PlayerControlsLayoutNotifier.inlineKey,
+      jsonEncode([
+        for (final id in ['fullscreen', 'playlist', 'speed', 'random'])
+          {'id': id, 'visible': true, 'placement': 'topRight'},
+      ]),
+    );
+    await _pumpControls(
+      tester,
+      scene: _buildScene(),
+      scale: 1.5,
+      onInlineBack: () {},
+      onRandomScene: () {},
+    );
+
+    expect(tester.takeException(), isNull);
+    final controls = tester.getRect(
+      find.byKey(const Key('video_top_right_controls')),
+    );
+    expect(controls.right, lessThanOrEqualTo(390));
+    expect(
+      controls.left,
+      greaterThanOrEqualTo(
+        tester.getRect(find.byKey(const Key('inline_video_back_button'))).right,
+      ),
+    );
+  });
+
   testWidgets('inline controls follow the saved button layout', (tester) async {
     final prefs = await SharedPreferences.getInstance();
     addTearDown(() => prefs.remove(PlayerControlsLayoutNotifier.inlineKey));

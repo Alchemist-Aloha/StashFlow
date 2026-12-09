@@ -1423,6 +1423,19 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
           onKeyEvent: ownsTvInput ? _handleTvKeyEvent : null,
           child: LayoutBuilder(
             builder: (context, constraints) {
+              // Top-right buttons scroll within 60% of the player so a full
+              // custom layout at large UI scale never pushes past the title
+              // and Back, matching the scrollable bottom row.
+              final topRightControls = ConstrainedBox(
+                key: const Key('video_top_right_controls'),
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.6,
+                ),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: utilityControls(PlayerControlPlacement.topRight),
+                ),
+              );
               return BackdropGroup(
                 child: Stack(
                   children: [
@@ -1865,9 +1878,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                             child: AnimatedOpacity(
                               opacity: _controlsVisible ? 1 : 0,
                               duration: const Duration(milliseconds: 180),
-                              child: utilityControls(
-                                PlayerControlPlacement.topRight,
-                              ),
+                              child: topRightControls,
                             ),
                           ),
                         ),
@@ -1922,9 +1933,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    utilityControls(
-                                      PlayerControlPlacement.topRight,
-                                    ),
+                                    topRightControls,
                                   ],
                                 ),
                               ),
