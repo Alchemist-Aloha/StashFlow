@@ -1609,7 +1609,8 @@ Encryption and cloud synchronization are outside the current backup scope.
 Stable and nightly builds share `.github/workflows/reusable-release.yml`.
 Version-tag pushes (`v*`) publish stable releases; pushes to `dev` publish
 nightly builds. Pushes to `main` do not create release candidates.
-Android, Linux, web, and release jobs use Ubuntu 26.04. CI uses Flutter 3.50.2
+Android, Linux, web, and release jobs use Ubuntu 26.04. CI uses Flutter 3.50.1
+(3.50.2 renders Linux multi-view secondary windows, such as desktop PiP, black)
 and resolves dependencies with
 `flutter pub get`
 Pub fetches the pinned media-kit fork from GitHub. Linux installs system graphics/audio runtime
