@@ -95,11 +95,12 @@ The [Live Web App Demo](https://alchemist-aloha.github.io/StashFlow/) is for try
 
 ---
 
-## 📚 Internal Docs
+## 📚 Documentation
 
-For more info, see:
-
-- [Project wiki page](https://github.com/Alchemist-Aloha/StashFlow/wiki)
+- [User wiki](https://github.com/Alchemist-Aloha/StashFlow/wiki) — installation, settings, and usage
+- [Release notes](docs/update/) — changes by version
+- [Contributing](CONTRIBUTING.md) — development workflow and pull requests
+- [Building from source](docs/wiki/Building-from-Source.md) and [testing](docs/TESTING.md)
 
 ## Star History
 
