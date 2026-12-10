@@ -549,6 +549,8 @@ void main() {
         isFalse,
         reason: 'native playback needs real app mode',
       );
+      await verifyStashFixture();
+
       final platform = PathProviderPlatform.instance;
       var supportPath = _hostSupportDir;
       if (supportPath.isEmpty) {
