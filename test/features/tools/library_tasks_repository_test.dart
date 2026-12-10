@@ -305,26 +305,4 @@ void main() {
       );
     },
   );
-
-  const endpoint = String.fromEnvironment('STASH_TEST_ENDPOINT');
-  test(
-    'live endpoint reads configuration, directory and queue without mutations',
-    () async {
-      final liveClient = GraphQLClient(
-        cache: GraphQLCache(),
-        link: HttpLink(endpoint),
-      );
-      addTearDown(liveClient.link.dispose);
-      final live = LibraryTasksRepository(liveClient);
-      final settings = await live.loadSettings();
-      expect(settings.scan.keys, unorderedEquals(scanOptionKeys));
-      expect(settings.generate.keys, unorderedEquals(generateOptionKeys));
-      if (settings.libraryPaths.isNotEmpty) {
-        final path = settings.libraryPaths.first;
-        expect((await live.directory(path)).path, path);
-      }
-      await live.jobs();
-    },
-    skip: endpoint.isEmpty,
-  );
 }

@@ -16,7 +16,8 @@ import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_onboarding_dialogs.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 
-class FakeGraphQLSceneRepository implements GraphQLSceneRepository {
+class FakeGraphQLSceneRepository extends Fake
+    implements GraphQLSceneRepository {
   final List<Scene> _scenes;
 
   FakeGraphQLSceneRepository(this._scenes);

@@ -30,35 +30,42 @@ class SectionHeader extends StatelessWidget {
             horizontal: context.dimensions.spacingMedium,
             vertical: context.dimensions.spacingSmall,
           ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: context.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: context.colors.onSurface,
-              ),
-            ),
-          ),
-          if (onViewAll != null)
-            TextButton(
-              // Compact so headers with an action match the height of those
-              // without one instead of padding the title by 12px each side.
-              style: TextButton.styleFrom(
-                minimumSize: Size.zero,
-                padding: EdgeInsets.symmetric(
-                  horizontal: context.dimensions.spacingSmall,
-                ),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                visualDensity: VisualDensity.compact,
-              ),
-              onPressed: onViewAll,
+      // On touch platforms the action keeps a 48 dp target; every header takes
+      // that height so headers with and without an action stay aligned.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight:
+              Theme.of(context).materialTapTargetSize ==
+                  MaterialTapTargetSize.padded
+              ? kMinInteractiveDimension
+              : 0,
+        ),
+        child: Row(
+          children: [
+            Expanded(
               child: Text(
-                actionLabel ?? AppLocalizations.of(context)!.common_view_all,
+                title,
+                style: context.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: context.colors.onSurface,
+                ),
               ),
             ),
-        ],
+            if (onViewAll != null)
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: context.dimensions.spacingSmall,
+                  ),
+                ),
+                onPressed: onViewAll,
+                child: Text(
+                  actionLabel ?? AppLocalizations.of(context)!.common_view_all,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

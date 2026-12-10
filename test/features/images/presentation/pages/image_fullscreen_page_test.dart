@@ -54,6 +54,24 @@ class MockHttpOverrides extends HttpOverrides {
   MockSpec<HttpClientResponse>(),
   MockSpec<HttpHeaders>(),
 ])
+/// Asserts the footer pills show the 1-based position and the total.
+void _expectPosition(int position, int total) {
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('image_position_pill')),
+      matching: find.text('$position'),
+    ),
+    findsOneWidget,
+  );
+  expect(
+    find.descendant(
+      of: find.byKey(const Key('image_total_pill')),
+      matching: find.text('$total'),
+    ),
+    findsOneWidget,
+  );
+}
+
 void main() {
   late MockGraphQLImageRepository mockRepository;
   late MockHttpClient mockHttpClient;
@@ -152,8 +170,11 @@ void main() {
               final header = find.byKey(const Key('image_viewer_header'));
               final footer = find.byKey(const Key('image_viewer_footer'));
               final media = find.byType(Video);
-              final slider = find.byType(Slider);
               final controls = find.byKey(const Key('image_clip_controls'));
+              final slider = find.descendant(
+                of: controls,
+                matching: find.byType(Slider),
+              );
               final videoRect = tester.getRect(media);
               final videoState = tester.state(media);
               expect(videoRect, Offset.zero & size);
@@ -179,7 +200,7 @@ void main() {
               expect(player.seeks, hasLength(1));
               expect(header, findsOneWidget);
               expect(footer, findsOneWidget);
-              expect(find.text('1 / 2'), findsOneWidget);
+              _expectPosition(1, 2);
               final videoTap = Offset(
                 dockedControls.right + 1,
                 size.height / 2,
@@ -209,10 +230,6 @@ void main() {
               expect(footer, findsOneWidget);
               expect(tester.getRect(media), videoRect);
               expect(tester.getRect(controls), dockedControls);
-              await tester.tap(
-                find.byKey(const Key('image_header_expand_button')),
-              );
-              await tester.pumpAndSettle();
               expect(
                 find.byKey(const Key('image_o_count_button')),
                 findsOneWidget,
@@ -225,13 +242,6 @@ void main() {
                 tester.getRect(controls).bottom,
                 lessThan(tester.getRect(footer).top),
               );
-              final expandButton = find.byKey(
-                const Key('image_header_expand_button'),
-              );
-              expect(
-                tester.getSize(expandButton).shortestSide,
-                greaterThanOrEqualTo(48),
-              );
               final info = find.byKey(const Key('image_info_button'));
               await tester.ensureVisible(info);
               await tester.pumpAndSettle();
@@ -239,7 +249,7 @@ void main() {
               expect(tester.state(media), same(videoState));
               expect(sessions, 1);
               mockRepository.withEmpty();
-              // The expanded header can cover the old midpoint on short screens.
+              // Swipe between the chrome so short screens stay on the media.
               final swipeStart = Offset(
                 24,
                 (tester.getRect(header).bottom + tester.getRect(footer).top) /
@@ -262,7 +272,7 @@ void main() {
               );
               await tester.pumpAndSettle();
               expect(find.byType(ImageClipPlayer), findsNothing);
-              expect(find.text('2 / 2'), findsOneWidget);
+              _expectPosition(2, 2);
               expect(
                 find.byKey(const Key('image_o_count_button')),
                 findsOneWidget,
@@ -451,6 +461,70 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('pins previous and next images decoded until closed', (
+      tester,
+    ) async {
+      // Earlier tests leave pending loads in the shared cache.
+      final imageCache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      mockRepository.withData([
+        for (final id in ['1', '2', '3'])
+          entity.Image(
+            id: id,
+            files: const [],
+            paths: entity.ImagePaths(image: 'http://stash.test/$id.png'),
+          ),
+      ]);
+      await pumpTestWidget(
+        tester,
+        child: const ImageFullscreenPage(imageId: '2'),
+        overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
+      );
+      await _pumpFrames(tester);
+      // Current page plus both neighbours; PageView builds only the current.
+      expect(imageCache.liveImageCount, 3);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpFrames(tester);
+      // Test downloads never finish; drop their pending holds so only the
+      // viewer's own pins could keep an image live.
+      imageCache.clear();
+      expect(imageCache.liveImageCount, 0);
+    });
+
+    testWidgets('skips pinning neighbours beyond the decode budget', (
+      tester,
+    ) async {
+      final imageCache = PaintingBinding.instance.imageCache
+        ..clear()
+        ..clearLiveImages();
+      entity.Image still(String id, int width, int height) => entity.Image(
+        id: id,
+        files: [
+          entity.ImageFile(width: width, height: height, path: '$id.jpg'),
+        ],
+        paths: entity.ImagePaths(image: 'http://stash.test/$id.jpg'),
+      );
+      mockRepository.withData([
+        still('1', 6000, 4000), // 24 MP previous: over the remaining budget.
+        still('2', 1000, 1000),
+        still('3', 3264, 2448), // 8 MP next: fits.
+      ]);
+      await pumpTestWidget(
+        tester,
+        child: const ImageFullscreenPage(imageId: '2'),
+        overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
+      );
+      await _pumpFrames(tester);
+      // Current page plus the next image only.
+      expect(imageCache.liveImageCount, 2);
+
+      await tester.pumpWidget(const SizedBox());
+      await _pumpFrames(tester);
+      imageCache.clear();
+    });
+
     testWidgets('adjacent clips are not decoded or prefetched as images', (
       tester,
     ) async {
@@ -622,7 +696,7 @@ void main() {
       },
     );
 
-    test('warms adjacent files without decoding them', () {
+    test('warms adjacent files and decodes only direct neighbours', () {
       final source = File(
         'lib/features/images/presentation/pages/image_fullscreen_page.dart',
       ).readAsStringSync();
@@ -634,6 +708,7 @@ void main() {
       expect(source, contains('StashImage.cacheManager'));
       expect(source, contains('.drain<void>()'));
       expect(source, isNot(contains('precacheImage(')));
+      expect(source, contains('for (final i in [index + 1, index - 1])'));
     });
 
     test('delegates desktop fullscreen transitions to DesktopFullscreen', () {
@@ -702,8 +777,6 @@ void main() {
           final buttonRects = [
             'image_previous_button',
             'image_slideshow_button',
-            if (platform == TargetPlatform.windows)
-              'image_fullscreen_toggle_button',
             'image_next_button',
           ].map((key) => tester.getRect(find.byKey(Key(key)))).toList();
           final gap = buttonRects[1].left - buttonRects[0].right;
@@ -734,16 +807,19 @@ void main() {
               ),
               findsOneWidget,
             );
-            final slideshow = tester.getRect(
-              find.byKey(const Key('image_slideshow_button')),
-            );
+            // Fullscreen joins the utility group at the trailing end.
             final fullscreen = tester.getRect(toggle);
-            expect(fullscreen.center.dy, slideshow.center.dy);
-            expect(fullscreen.left, greaterThan(slideshow.right));
+            final next = tester.getRect(
+              find.byKey(const Key('image_next_button')),
+            );
+            expect(fullscreen.center.dy, next.center.dy);
             expect(
-              fullscreen.right,
-              lessThan(
-                tester.getRect(find.byKey(const Key('image_next_button'))).left,
+              fullscreen.left,
+              greaterThan(
+                tester
+                        .getRect(find.byKey(const Key('image_info_button')))
+                        .right -
+                    1,
               ),
             );
             await tester.tap(toggle);
@@ -938,7 +1014,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('1 / 2'), findsOneWidget);
+      _expectPosition(1, 2);
 
       final keyboardFocus = tester.widget<Focus>(
         find.byKey(const Key('image_keyboard_shortcuts')),
@@ -1025,90 +1101,83 @@ void main() {
       },
     );
 
-    testWidgets(
-      'expanded O-count survives navigation and publishes only to its image',
-      (tester) async {
-        final repository = _PendingOCounterRepository();
-        await _pumpKeyboardGallery(tester, repository, count: 3);
-        final expand = find.byKey(const Key('image_header_expand_button'));
-        final count = find.byKey(const Key('image_o_count_button'));
-        final next = find.byKey(const Key('image_next_button'));
-        final previous = find.byKey(const Key('image_previous_button'));
-        expect(count, findsNothing);
-        expect(tester.widget<IconButton>(previous).onPressed, isNull);
-        await tester.tap(expand);
-        await tester.pump();
-        expect(
-          find.descendant(of: count, matching: find.text('0')),
-          findsOneWidget,
-        );
-        await tester.tap(count);
-        await tester.pump();
-        expect(repository.incrementImageOCalls, ['1']);
-        final ratingButton = tester.widget<IconButton>(
-          find.descendant(
-            of: find.byKey(const Key('image_rate_button')),
-            matching: find.byType(IconButton),
-          ),
-        );
-        expect(tester.widget<IconButton>(count).style, ratingButton.style);
-        expect(tester.widget<IconButton>(count).onPressed, isNull);
-        await tester.tap(count);
-        expect(repository.incrementImageOCalls, ['1']);
+    testWidgets('O-count survives navigation and publishes only to its image', (
+      tester,
+    ) async {
+      final repository = _PendingOCounterRepository();
+      await _pumpKeyboardGallery(tester, repository, count: 3);
+      final count = find.byKey(const Key('image_o_count_button'));
+      final next = find.byKey(const Key('image_next_button'));
+      final previous = find.byKey(const Key('image_previous_button'));
+      expect(tester.widget<IconButton>(previous).onPressed, isNull);
+      expect(
+        find.descendant(of: count, matching: find.text('0')),
+        findsOneWidget,
+      );
+      await tester.tap(count);
+      await tester.pump();
+      expect(repository.incrementImageOCalls, ['1']);
+      final ratingButton = tester.widget<IconButton>(
+        find.descendant(
+          of: find.byKey(const Key('image_rate_button')),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(tester.widget<IconButton>(count).style, ratingButton.style);
+      expect(tester.widget<IconButton>(count).onPressed, isNull);
+      await tester.tap(count);
+      expect(repository.incrementImageOCalls, ['1']);
 
-        await tester.tap(next);
-        await _pumpFrames(tester);
-        expect(_currentImageId(tester), '2');
-        expect(count, findsOneWidget);
-        expect(tester.widget<IconButton>(count).onPressed, isNotNull);
-        repository.result.complete(7);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-        expect(
-          find.descendant(of: count, matching: find.text('0')),
-          findsOneWidget,
-        );
-        await tester.tap(previous);
-        await _pumpFrames(tester);
-        expect(_currentImageId(tester), '1');
-        expect(
-          find.descendant(of: count, matching: find.text('7')),
-          findsOneWidget,
-        );
+      await tester.tap(next);
+      await _pumpFrames(tester);
+      expect(_currentImageId(tester), '2');
+      expect(count, findsOneWidget);
+      expect(tester.widget<IconButton>(count).onPressed, isNotNull);
+      repository.result.complete(7);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(
+        find.descendant(of: count, matching: find.text('0')),
+        findsOneWidget,
+      );
+      await tester.tap(previous);
+      await _pumpFrames(tester);
+      expect(_currentImageId(tester), '1');
+      expect(
+        find.descendant(of: count, matching: find.text('7')),
+        findsOneWidget,
+      );
 
-        // Toggling the whole overlay does not reset the title expansion.
-        await tester.tapAt(const Offset(10, 300));
-        await _pumpFrames(tester);
-        expect(count, findsNothing);
-        await tester.tapAt(const Offset(10, 300));
-        await _pumpFrames(tester);
-        expect(
-          find.descendant(of: count, matching: find.text('7')),
-          findsOneWidget,
-        );
-        await tester.tap(expand);
-        await tester.pump();
-        expect(count, findsNothing);
-        expect(
-          ProviderScope.containerOf(
-            tester.element(find.byType(ImageFullscreenPage)),
-          ).read(imageListProvider).requireValue.map((image) => image.id),
-          ['1', '2', '3'],
-        );
-        expect(tester.widget<IconButton>(next).onPressed, isNotNull);
-        await tester.tap(next);
-        await _pumpFrames(tester);
-        expect(_currentImageId(tester), '2');
-        expect(count, findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
+      // Toggling the whole overlay keeps the published count.
+      await tester.tapAt(const Offset(10, 300));
+      await _pumpFrames(tester);
+      expect(count, findsNothing);
+      await tester.tapAt(const Offset(10, 300));
+      await _pumpFrames(tester);
+      expect(
+        find.descendant(of: count, matching: find.text('7')),
+        findsOneWidget,
+      );
+      expect(
+        ProviderScope.containerOf(
+          tester.element(find.byType(ImageFullscreenPage)),
+        ).read(imageListProvider).requireValue.map((image) => image.id),
+        ['1', '2', '3'],
+      );
+      expect(tester.widget<IconButton>(next).onPressed, isNotNull);
+      await tester.tap(next);
+      await _pumpFrames(tester);
+      expect(_currentImageId(tester), '2');
+      expect(
+        find.descendant(of: count, matching: find.text('0')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('failed O-count stays unchanged and can retry', (tester) async {
       await _pumpKeyboardGallery(tester, mockRepository, count: 3);
       mockRepository.withError('increment failed');
-      await tester.tap(find.byKey(const Key('image_header_expand_button')));
-      await tester.pump();
       final count = find.byKey(const Key('image_o_count_button'));
       await tester.tap(count);
       await tester.pump();
@@ -1200,7 +1269,10 @@ void main() {
         const left = LogicalKeyboardKey.arrowLeft;
         final header = find.byKey(const Key('image_viewer_header'));
         final footer = find.byKey(const Key('image_viewer_footer'));
-        final expand = find.byKey(const Key('image_header_expand_button'));
+        final rate = find.descendant(
+          of: find.byKey(const Key('image_rate_button')),
+          matching: find.byType(IconButton),
+        );
         final next = find.byKey(const Key('image_next_button'));
         final slideshow = find.byKey(const Key('image_slideshow_button'));
         FocusNode? buttonFocus(Finder button) =>
@@ -1236,9 +1308,7 @@ void main() {
         expect(_currentImageId(tester), '2');
 
         await press(LogicalKeyboardKey.arrowUp);
-        expect(buttonFocus(expand)?.hasPrimaryFocus, isTrue);
-        await press(confirm);
-        expect(find.byKey(const Key('image_info_button')), findsOneWidget);
+        expect(buttonFocus(rate)?.hasPrimaryFocus, isTrue);
         await back();
         expect(header, findsNothing);
         expect(_currentImageId(tester), '2');
@@ -1251,7 +1321,7 @@ void main() {
             tester.element(
               find.descendant(
                 of: next,
-                matching: find.byIcon(Icons.chevron_right_rounded),
+                matching: find.byIcon(Icons.skip_next_rounded),
               ),
             ),
           ).hasPrimaryFocus,
@@ -1293,6 +1363,27 @@ void main() {
       },
     );
 
+    testWidgets('progress bar scrubs to an image and shows its position', (
+      tester,
+    ) async {
+      await _pumpKeyboardGallery(tester, mockRepository, count: 5);
+      final bar = find.byKey(const Key('image_progress_bar'));
+      _expectPosition(1, 5);
+
+      final rect = tester.getRect(bar);
+      final gesture = await tester.startGesture(rect.centerLeft);
+      await gesture.moveTo(rect.centerRight);
+      await tester.pump();
+      // The pill follows the thumb before the pager moves.
+      _expectPosition(5, 5);
+      expect(_currentImageId(tester), '1');
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(_currentImageId(tester), '5');
+      _expectPosition(5, 5);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('rapid arrow presses advance once per input', (tester) async {
       await _pumpKeyboardGallery(tester, mockRepository, count: 5);
 
@@ -1310,12 +1401,18 @@ void main() {
       tester,
     ) async {
       await _pumpKeyboardGallery(tester, mockRepository, count: 5);
-      await tester.tap(find.byKey(const Key('image_header_expand_button')));
-      await tester.pump();
 
       await tester.tap(find.byKey(const Key('image_slideshow_button')));
       await tester.pumpAndSettle();
-      await tester.drag(find.byType(Slider).first, const Offset(-1000, 0));
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byType(Slider),
+            )
+            .first,
+        const Offset(-1000, 0),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
@@ -1450,7 +1547,7 @@ void main() {
     });
 
     testWidgets(
-      'places actions above progress and opens metadata from header',
+      'places rating up top, utilities below progress, and opens metadata',
       (tester) async {
         tester.view.physicalSize = const Size(320, 700);
         tester.view.devicePixelRatio = 1;
@@ -1489,54 +1586,43 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.byKey(const Key('image_rate_button')), findsNothing);
-        expect(find.byKey(const Key('image_info_button')), findsNothing);
-        await tester.tap(find.byKey(const Key('image_header_expand_button')));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 100));
+        final header = find.byKey(const Key('image_viewer_header'));
+        final footer = find.byKey(const Key('image_viewer_footer'));
         final rateButton = find.byKey(const Key('image_rate_button'));
         final progressBar = find.byKey(const Key('image_progress_bar'));
-        expect(find.byKey(const Key('image_info_button')), findsOneWidget);
-        expect(rateButton, findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('image_viewer_header')),
-            matching: rateButton,
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: find.byKey(const Key('image_viewer_footer')),
-            matching: find.byType(IconButton),
-          ),
-          findsNWidgets(3),
-        );
-        final actionRects = [
-          'image_rate_button',
-          'image_o_count_button',
-          'image_download_button',
-          'image_info_button',
-        ].map((key) => tester.getRect(find.byKey(Key(key)))).toList();
-        final actionRow = tester.getRect(
-          find.ancestor(of: rateButton, matching: find.byType(Row)).first,
-        );
-        expect(actionRects.first.left, actionRow.left);
-        expect(actionRects.last.right, actionRow.right);
-        expect(actionRow.width, greaterThan(250));
-        final gap = actionRects[1].left - actionRects[0].right;
-        for (var i = 1; i < actionRects.length; i++) {
-          expect(actionRects[i].center.dy, actionRects.first.center.dy);
+        // Rating and O-count stay top-right; download and info sit in the footer.
+        for (final key in ['image_rate_button', 'image_o_count_button']) {
           expect(
-            actionRects[i].left - actionRects[i - 1].right,
-            closeTo(gap, 0.01),
+            find.descendant(of: header, matching: find.byKey(Key(key))),
+            findsOneWidget,
           );
         }
-        expect(find.byKey(const Key('image_slideshow_button')), findsOneWidget);
-        expect(progressBar, findsOneWidget);
+        for (final key in ['image_download_button', 'image_info_button']) {
+          expect(
+            find.descendant(of: footer, matching: find.byKey(Key(key))),
+            findsOneWidget,
+          );
+        }
+        final headerRect = tester.getRect(header);
         expect(
-          tester.getTopLeft(progressBar).dy,
-          greaterThan(tester.getCenter(rateButton).dy),
+          tester.getCenter(rateButton).dx,
+          greaterThan(headerRect.center.dx),
+        );
+        expect(
+          tester.getRect(find.byKey(const Key('image_o_count_button'))).left,
+          greaterThan(tester.getRect(rateButton).right - 1),
+        );
+        _expectPosition(1, 1);
+        expect(progressBar, findsOneWidget);
+        expect(tester.widget<Slider>(progressBar).onChanged, isNull);
+        final info = tester.getRect(find.byKey(const Key('image_info_button')));
+        expect(info.top, greaterThan(tester.getRect(progressBar).bottom - 1));
+        expect(
+          tester
+              .getRect(find.byKey(const Key('image_slideshow_button')))
+              .center
+              .dy,
+          info.center.dy,
         );
 
         await tester.tap(find.byKey(const Key('image_info_button')));

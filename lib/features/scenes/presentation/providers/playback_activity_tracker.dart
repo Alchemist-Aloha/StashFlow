@@ -33,13 +33,16 @@ class PlaybackActivityTracker {
   double _accumulatedDuration = 0;
   String? _activeSceneId;
   ResumePositionProvider? _resumePositionProvider;
+  Duration? _lastCheckpoint;
 
   void resetForSceneChange() {
+    dispose();
     _playCountIncremented = false;
     _accumulatedDuration = 0;
     _playStartTime = null;
     _activeSceneId = null;
     _resumePositionProvider = null;
+    _lastCheckpoint = null;
   }
 
   void start({
@@ -98,12 +101,11 @@ class PlaybackActivityTracker {
       _playStartTime = null;
     }
 
-    if (_accumulatedDuration > 0) {
-      await _saveActivity(
-        sceneId: sceneId,
-        resumePositionProvider: resumePositionProvider,
-      );
-    }
+    // Closing while paused still needs to persist a seek since the last save.
+    await _saveActivity(
+      sceneId: sceneId,
+      resumePositionProvider: resumePositionProvider,
+    );
   }
 
   void dispose() {
@@ -120,7 +122,9 @@ class PlaybackActivityTracker {
     final effectiveSceneId = sceneId ?? _activeSceneId;
     final effectiveResumeProvider =
         resumePositionProvider ?? _resumePositionProvider;
-    if (effectiveSceneId == null || effectiveResumeProvider == null) {
+    if (effectiveSceneId == null ||
+        effectiveSceneId != _activeSceneId ||
+        effectiveResumeProvider == null) {
       return;
     }
 
@@ -132,10 +136,12 @@ class PlaybackActivityTracker {
     }
 
     final resumePosition = effectiveResumeProvider();
-    if (durationToSave < 0.1 && resumePosition == Duration.zero) {
+    if (durationToSave < 0.1 &&
+        resumePosition == (_lastCheckpoint ?? Duration.zero)) {
       return;
     }
 
+    _lastCheckpoint = resumePosition;
     final resumeTime = resumePosition.inMilliseconds / 1000.0;
     _accumulatedDuration = 0;
 

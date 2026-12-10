@@ -784,6 +784,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get common_disable_autoscroll => '禁用自动滚动';
 
   @override
+  String get request_timed_out => '请求超时，请重试。';
+
+  @override
+  String get request_network_failed => '无法连接到服务器，请检查地址和网络连接。';
+
+  @override
+  String get request_access_denied => '访问被拒绝，请检查服务器凭据和权限。';
+
+  @override
+  String get request_invalid_response => '服务器返回了意外的响应。';
+
+  @override
+  String get request_server_failed => '服务器无法完成请求。';
+
+  @override
+  String get request_failed => '无法完成请求。';
+
+  @override
   String get common_retry => '重试';
 
   @override
@@ -4139,6 +4157,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => '导航菜单';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。打开场景详情。';
+  }
+
+  @override
+  String get settings_server_url_required => '请输入服务器 URL。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -4918,6 +4944,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get common_disable_autoscroll => '禁用自动滚动';
+
+  @override
+  String get request_timed_out => '请求超时，请重试。';
+
+  @override
+  String get request_network_failed => '无法连接到服务器，请检查地址和网络连接。';
+
+  @override
+  String get request_access_denied => '访问被拒绝，请检查服务器凭据和权限。';
+
+  @override
+  String get request_invalid_response => '服务器返回了意外的响应。';
+
+  @override
+  String get request_server_failed => '服务器无法完成请求。';
+
+  @override
+  String get request_failed => '无法完成请求。';
 
   @override
   String get common_retry => '重试';
@@ -8275,6 +8319,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get tv_navigation_menu => '导航菜单';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。打开场景详情。';
+  }
+
+  @override
+  String get settings_server_url_required => '请输入服务器 URL。';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -9056,6 +9108,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get common_disable_autoscroll => '停用自動捲動';
+
+  @override
+  String get request_timed_out => '請求逾時，請重試。';
+
+  @override
+  String get request_network_failed => '無法連線至伺服器，請檢查位址和網路連線。';
+
+  @override
+  String get request_access_denied => '存取遭拒，請檢查伺服器憑證和權限。';
+
+  @override
+  String get request_invalid_response => '伺服器傳回了非預期的回應。';
+
+  @override
+  String get request_server_failed => '伺服器無法完成請求。';
+
+  @override
+  String get request_failed => '無法完成請求。';
 
   @override
   String get common_retry => '重試';
@@ -12420,4 +12490,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get tv_navigation_menu => '導覽選單';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return '正在播放：$title。開啟場景詳細資料。';
+  }
+
+  @override
+  String get settings_server_url_required => '請輸入伺服器 URL。';
 }

@@ -152,10 +152,11 @@ class _ImageClipPlayerState extends ConsumerState<ImageClipPlayer>
         // mpv also reports recoverable decoder/seek errors here.
         _log('playback', StateError(error), StackTrace.current);
       });
-      final url = ref.read(webMediaUrlProvider)(widget.url);
-      final headers = ref.read(mediaPlaybackHeadersProvider);
+      final prepare = ref.read(preparePlaybackRequestProvider);
       final settings = PlayerSettingsStore(ref.read(sharedPreferencesProvider));
       await (() async {
+        final request = await prepare(widget.url);
+        if (!mounted || !identical(_player, player) || _failed) return;
         await session.controller.platform.future;
         if (!mounted || !identical(_player, player) || _failed) return;
         await settings.applyMpvProperties(player);
@@ -163,7 +164,7 @@ class _ImageClipPlayerState extends ConsumerState<ImageClipPlayer>
         await player.setPlaylistMode(PlaylistMode.single);
         if (!mounted || !identical(_player, player) || _failed) return;
         await player.open(
-          createPlaybackMedia(url, httpHeaders: headers),
+          createPlaybackMedia(request.url, httpHeaders: request.headers),
           play: false,
         );
         if (!mounted || !identical(_player, player) || _failed) return;

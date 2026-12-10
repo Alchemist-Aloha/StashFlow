@@ -122,7 +122,7 @@ class AppColors extends ThemeExtension<AppColors> {
       outline: scheme.outline,
       cardBackground: scheme.surfaceContainerHighest,
       ratingColor: brightness == Brightness.dark
-          ? Colors.amber.shade300
+          ? AppTheme.scrimRatingColor
           : Colors.amber.shade700,
     );
   }
@@ -237,6 +237,10 @@ class AppTheme {
   /// behind a dark header — where it still holds the title at 5.7:1 while
   /// leaving enough of the backdrop visible for the blur to read as glass.
   /// Raising this toward opaque hides the blur; lowering it puts text at risk.
+  /// Rating amber for the shared black thumbnail scrim in either theme; it
+  /// keeps at least 3:1 even when white artwork shows through the scrim.
+  static final scrimRatingColor = Colors.amber.shade300;
+
   static const frostedChromeAlpha = 0.72;
 
   /// Alpha of the tint on chrome that floats over scrolling media, such as the

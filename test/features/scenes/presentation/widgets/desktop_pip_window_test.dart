@@ -238,15 +238,15 @@ void main() {
     expect(window.ratio, 16 / 9);
   });
 
-  testWidgets('Wayland timeout restores resizing and ratio lock', (
+  testWidgets('Wayland resize veto keeps compositor size and ratio lock', (
     tester,
   ) async {
     final window = _FakePipWindow();
     final update = applyDesktopPipWindowAspectRatio(window, 1, isWayland: true);
-    final failure = expectLater(update, throwsA(isA<TimeoutException>()));
+    final done = expectLater(update, completes);
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
-    await failure;
+    await done;
     expect(window.minimum, desktopPipMinimumSize(1));
     expect(window.maximum, const Size(50000, 50000));
     expect(window.ratio, 1);

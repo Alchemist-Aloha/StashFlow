@@ -1,3 +1,5 @@
+/// Library reads, media, scraping, editing and playback activity with API key auth.
+///
 /// End-to-end checks against a real Stash server seeded by
 /// https://github.com/Alchemist-Aloha/stash-test-server.
 ///
@@ -16,22 +18,13 @@
 @Tags(['e2e'])
 library;
 
-import 'dart:convert';
-import 'dart:io';
+import 'dart:async';
 
-import 'package:cookie_jar/cookie_jar.dart';
-import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
-import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
-import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
-import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
-import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/galleries/data/repositories/graphql_gallery_repository.dart';
 import 'package:stash_app_flutter/features/groups/data/repositories/graphql_group_repository.dart';
@@ -41,172 +34,28 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scen
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_activity_tracker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
 import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
 import 'package:stash_app_flutter/features/studios/data/repositories/graphql_studio_repository.dart';
 import 'package:stash_app_flutter/features/tags/data/repositories/graphql_tag_repository.dart';
 
-final Map<String, String> _env = Platform.environment;
-final String? _skipReason = (_env['STASH_URL'] ?? '').isEmpty
-    ? 'STASH_URL not set; start stash-test-server to run e2e tests'
-    : null;
+import 'package:stash_app_flutter/features/tools/data/library_tasks_repository.dart';
+import 'package:stash_app_flutter/features/tools/domain/library_task.dart';
 
-String _requireEnv(String name) {
-  final value = _env[name];
-  if (value == null || value.isEmpty) {
-    throw StateError('$name must be set for e2e tests');
-  }
-  return value;
-}
+import 'package:stash_app_flutter/core/data/repositories/graphql_saved_filter_repository.dart';
 
-/// In-memory replacement for the platform keychain.
-class _MemoryFlutterSecureStorage extends FlutterSecureStorage {
-  final Map<String, String> _values = {};
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async => _values[key];
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (value == null) {
-      _values.remove(key);
-    } else {
-      _values[key] = value;
-    }
-  }
-
-  @override
-  Future<void> delete({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    _values.remove(key);
-  }
-}
-
-/// Fixture profile shared with stash-test-server (`fixtures/profile.json`).
-class _Fixture {
-  _Fixture(this.json);
-
-  final Map<String, dynamic> json;
-
-  Map<String, dynamic> get expected => json['expected'] as Map<String, dynamic>;
-
-  int count(String key) => expected[key] as int;
-
-  Map<String, dynamic> get scenes => json['scenes'] as Map<String, dynamic>;
-
-  Map<String, dynamic> scene(String key) => scenes[key] as Map<String, dynamic>;
-
-  List<String> names(String section) => [
-    for (final entry in json[section] as List<dynamic>)
-      (entry as Map<String, dynamic>)['name'] as String,
-  ];
-
-  /// Titles of the handcrafted organized scenes; generated bulk scenes add more.
-  List<String> get organizedSceneTitles => [
-    for (final scene in scenes.values.cast<Map<String, Object?>>())
-      if (scene['organized'] == true) scene['title'] as String,
-  ];
-
-  List<String> get sceneTitles => [
-    for (final entry in scenes.values)
-      if ((entry as Map<String, dynamic>)['title'] case final String title)
-        title,
-  ];
-}
-
-Future<_Fixture> _loadFixture() async {
-  final file = File(_requireEnv('STASH_FIXTURE'));
-  final decoded = jsonDecode(await file.readAsString());
-  return _Fixture(decoded as Map<String, dynamic>);
-}
-
-/// Builds the same profile-bound GraphQL client the app uses for [profile].
-Future<({GraphQLClient client, ProviderContainer container})> _clientFor(
-  ServerProfile profile,
-  Map<String, String> credentials,
-) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
-  final secureStorage = AppSecureStorage(
-    secureStorage: _MemoryFlutterSecureStorage(),
-    sharedPreferences: prefs,
-  );
-  for (final MapEntry(:key, :value) in credentials.entries) {
-    await secureStorage.write(key: 'profile_${profile.id}_$key', value: value);
-  }
-  final container = ProviderContainer(
-    overrides: [
-      sharedPreferencesProvider.overrideWithValue(prefs),
-      secureStorageProvider.overrideWithValue(secureStorage),
-    ],
-  );
-  final client = await container.read(
-    profileGraphqlClientProvider(profile).future,
-  );
-  return (client: client, container: container);
-}
-
-/// Requests [path] (relative or absolute) with [headers].
-///
-/// Returns the status code and the number of body bytes received, so callers
-/// can assert that generated media is actually served, not just routed.
-Future<({int status, int bytes})> _fetch(
-  String path,
-  Map<String, String> headers, {
-  String? range,
-}) async {
-  final uri = Uri.parse(_requireEnv('STASH_URL')).resolve(path);
-  final client = HttpClient();
-  try {
-    final request = await client.getUrl(uri);
-    headers.forEach(request.headers.set);
-    if (range != null) request.headers.set(HttpHeaders.rangeHeader, range);
-    final response = await request.close();
-    final bytes = await response.fold<int>(0, (n, chunk) => n + chunk.length);
-    return (status: response.statusCode, bytes: bytes);
-  } finally {
-    client.close(force: true);
-  }
-}
-
-Matcher _served([List<int> statuses = const [200]]) =>
-    isA<({int status, int bytes})>()
-        .having((r) => r.status, 'status', isIn(statuses))
-        .having((r) => r.bytes, 'bytes', greaterThan(0));
+import 'support/stash_e2e.dart';
 
 void main() {
-  late _Fixture fixture;
+  late Fixture fixture;
 
   setUpAll(() async {
-    if (_skipReason != null) return;
-    fixture = await _loadFixture();
+    if (skipReason != null) return;
+    fixture = await loadFixture();
   });
 
-  group('API key profile', skip: _skipReason, () {
+  group('API key profile', skip: skipReason, () {
     late GraphQLClient client;
     late ProviderContainer container;
     late Map<String, Scene> scenesByTitle;
@@ -215,11 +64,11 @@ void main() {
       final profile = ServerProfile(
         id: 'e2e-api-key',
         name: 'stash-test-server',
-        baseUrl: _requireEnv('STASH_URL'),
+        baseUrl: requireEnv('STASH_URL'),
         authMode: AuthMode.apiKey,
       );
-      final built = await _clientFor(profile, {
-        'api_key': _requireEnv('STASH_API_KEY'),
+      final built = await clientFor(profile, {
+        'api_key': requireEnv('STASH_API_KEY'),
       });
       client = built.client;
       container = built.container;
@@ -311,9 +160,9 @@ void main() {
         expect(marker.sceneId, scenesByTitle['Coastal Drift']!.id);
         expect(marker.primaryTagName, 'Ocean');
         expect((marker.seconds, marker.endSeconds), (12.0, 20.0));
-        final headers = {'ApiKey': _requireEnv('STASH_API_KEY')};
-        expect(await _fetch(marker.screenshot!, headers), _served());
-        expect(await _fetch(marker.preview!, headers), _served());
+        final headers = {'ApiKey': requireEnv('STASH_API_KEY')};
+        expect(await fetchMedia(marker.screenshot!, headers), served());
+        expect(await fetchMedia(marker.preview!, headers), served());
       },
     );
 
@@ -355,15 +204,15 @@ void main() {
     test('serves generated media and streams with API key auth', () async {
       final scene = await GraphQLSceneRepository(client)
           .getSceneById(scenesByTitle['Coastal Drift']!.id);
-      final headers = {'ApiKey': _requireEnv('STASH_API_KEY')};
+      final headers = {'ApiKey': requireEnv('STASH_API_KEY')};
 
-      expect(await _fetch(scene.paths.screenshot!, headers), _served());
-      expect(await _fetch(scene.paths.preview!, headers), _served());
-      expect(await _fetch(scene.paths.sprite!, headers), _served());
-      expect(await _fetch(scene.paths.vtt!, headers), _served());
+      expect(await fetchMedia(scene.paths.screenshot!, headers), served());
+      expect(await fetchMedia(scene.paths.preview!, headers), served());
+      expect(await fetchMedia(scene.paths.sprite!, headers), served());
+      expect(await fetchMedia(scene.paths.vtt!, headers), served());
       expect(
-        await _fetch(scene.paths.stream!, headers, range: 'bytes=0-1023'),
-        _served([200, 206]),
+        await fetchMedia(scene.paths.stream!, headers, range: 'bytes=0-1023'),
+        served([200, 206]),
       );
     });
 
@@ -435,6 +284,82 @@ void main() {
       expect(spinner.isClip, isFalse);
     });
 
+    test('maps studio, tag, gallery and image fields from Stash', () async {
+      Map<String, dynamic> entry(String section, String key, String value) =>
+          (fixture.json[section] as List<dynamic>)
+              .cast<Map<String, dynamic>>()
+              .singleWhere((e) => e[key] == value);
+
+      final studioRepo = GraphQLStudioRepository(client);
+      final studios = await studioRepo.findStudios(perPage: 100);
+      final auroraWant = entry('studios', 'name', 'Aurora Pictures');
+      final auroraItem = studios.singleWhere(
+        (s) => s.name == 'Aurora Pictures',
+      );
+      expect(auroraItem.favorite, auroraWant['favorite']);
+      final aurora = await studioRepo.getStudioById(
+        auroraItem.id,
+        refresh: true,
+      );
+      expect(aurora.aliases, auroraWant['aliases']);
+      expect(aurora.tags.map((t) => t.name), auroraWant['tags']);
+      final meridian = await studioRepo.getStudioById(
+        studios.singleWhere((s) => s.name == 'Meridian Media Group').id,
+        refresh: true,
+      );
+      expect(meridian.urls, entry('studios', 'name', meridian.name)['urls']);
+      expect(
+        meridian.childStudios.map((s) => s.name),
+        containsAll(['Aurora Pictures', 'Northwind Studio']),
+      );
+
+      final tagRepo = GraphQLTagRepository(client);
+      final tags = await tagRepo.findTags(perPage: 100);
+      final abstract = await tagRepo.getTagById(
+        tags.singleWhere((t) => t.name == 'Abstract').id,
+        refresh: true,
+      );
+      expect(abstract.favorite, isTrue);
+      expect(
+        abstract.children.map((t) => t.name),
+        containsAll(['Fractal', 'Geometry']),
+      );
+      final geometry = await tagRepo.getTagById(
+        tags.singleWhere((t) => t.name == 'Geometry').id,
+        refresh: true,
+      );
+      expect(geometry.aliases, entry('tags', 'name', 'Geometry')['aliases']);
+
+      final galleryRepo = GraphQLGalleryRepository(client);
+      final oceanWant = entry('galleries', 'title', 'Ocean Studies');
+      final oceanItem = (await galleryRepo.findGalleries(perPage: 100))
+          .singleWhere((g) => g.title == 'Ocean Studies');
+      expect(oceanItem.imageCount, greaterThan(0));
+      expect(oceanItem.studioName, oceanWant['studio']);
+      expect(oceanItem.performerNames, oceanWant['performers']);
+      final ocean = await galleryRepo.getGalleryById(
+        oceanItem.id,
+        refresh: true,
+      );
+      expect(ocean.code, oceanWant['code']);
+
+      final imageRepo = GraphQLImageRepository(client);
+      final images = await imageRepo.findImages(perPage: 100);
+      final sunrise = images.singleWhere((i) => i.title == 'Sunrise Gradient');
+      expect(sunrise.files.single.size, greaterThan(0));
+      expect(sunrise.files.single.format, isNotEmpty);
+      expect(sunrise.isClip, isFalse);
+      expect(sunrise.paths.thumbnail, contains('/image/${sunrise.id}/'));
+      expect(sunrise.performerNames, ['Mara Quill']);
+      expect(
+        images.singleWhere((i) => i.title == 'Rings').studioName,
+        'Northwind Studio',
+      );
+      final detail = await imageRepo.getImageById(sunrise.id, refresh: true);
+      expect(detail.title, sunrise.title);
+      expect(detail.performerNames, sunrise.performerNames);
+    });
+
     test(
       'loads gallery chapters, group hierarchy and performer fields',
       () async {
@@ -481,6 +406,31 @@ void main() {
           .getSceneById(scenesByTitle['Coastal Drift']!.id, refresh: true);
       expect(scene.customFields, want['custom_fields']);
       expect(scene.stashIds, hasLength(1));
+    });
+
+    test('reads library task configuration, directories and jobs', () async {
+      final tasks = LibraryTasksRepository(client);
+      final settings = await tasks.loadSettings();
+      expect(settings.scan.keys, unorderedEquals(scanOptionKeys));
+      expect(settings.generate.keys, unorderedEquals(generateOptionKeys));
+      expect(settings.libraryPaths, isNotEmpty);
+      final path = settings.libraryPaths.first;
+      expect((await tasks.directory(path)).path, path);
+      await tasks.jobs();
+    });
+
+    test('reads saved filters for each requested mode', () async {
+      final filters = GraphQLSavedFilterRepository(client);
+      for (final want
+          in (fixture.json['saved_filters'] as List<dynamic>)
+              .cast<Map<String, dynamic>>()) {
+        final found = await filters.findAll<Map<String, dynamic>>(
+          mode: want['mode'] as String,
+          fromRaw: (raw) => raw,
+        );
+        expect(found.map((f) => f['mode']).toSet(), {want['mode']});
+        expect(found.map((f) => f['name']), contains(want['name']));
+      }
     });
 
     test('finds the phash duplicate pair', () async {
@@ -583,11 +533,171 @@ void main() {
       },
     );
 
+    test('scene editor clears fields without organizing the scene', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Ember Field']!.id,
+      );
+      expect(original.organized, isFalse);
+      expect(original.studioId, isNotNull);
+      addTearDown(
+        () => updateFixtureScene(client, {
+          'id': original.id,
+          'title': original.title,
+          'details': original.details,
+          'urls': original.urls,
+          'studio_id': original.studioId,
+          'organized': original.organized,
+        }),
+      );
+      await updateFixtureScene(client, {
+        'id': original.id,
+        'details': 'Description to clear',
+        'urls': ['https://example.com/scene-to-edit'],
+      });
+
+      await scenes.saveSceneEdits(
+        sceneId: original.id,
+        title: '',
+        details: '',
+        date: original.date,
+        urls: const [],
+        performerIds: original.performerIds,
+        tagIds: original.tagIds,
+        studioId: null,
+      );
+
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(
+        {
+          'title': saved.title,
+          'details': saved.details ?? '',
+          'urls': saved.urls,
+          'studio': saved.studioId,
+          'organized': saved.organized,
+        },
+        {
+          'title': '',
+          'details': '',
+          'urls': <String>[],
+          'studio': null,
+          'organized': false,
+        },
+      );
+      expect(saved.date, original.date);
+      expect(saved.rating100, original.rating100);
+    });
+
+    test('closing after a paused seek to zero saves that position', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Coastal Drift']!.id,
+      );
+      restoreSceneActivity(client, scenes, original);
+
+      var now = DateTime.utc(2026);
+      var position = const Duration(seconds: 20);
+      final tracker = PlaybackActivityTracker(
+        now: () => now,
+        isMounted: () => true,
+        incrementPlayCount: scenes.incrementScenePlayCount,
+        saveSceneActivity: (id, resume, elapsed) => scenes.saveSceneActivity(
+          id,
+          resumeTime: resume,
+          playDuration: elapsed,
+        ),
+        refreshSceneDetails: (_) {},
+        log: (_) {},
+      );
+      addTearDown(tracker.dispose);
+      tracker.start(
+        sceneId: original.id,
+        resumePositionProvider: () => position,
+      );
+      now = now.add(const Duration(seconds: 1));
+      await tracker.stop();
+      expect((await scenes.getSceneById(original.id)).resumeTime, 20);
+
+      position = Duration.zero;
+      await tracker.stop();
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(saved.resumeTime, 0);
+      expect(saved.playDuration, original.playDuration! + 1);
+    });
+
+    test('a delayed checkpoint cannot overwrite a newer pause', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final original = await scenes.getSceneById(
+        scenesByTitle['Coastal Drift']!.id,
+      );
+      restoreSceneActivity(client, scenes, original);
+      final firstAtProxy = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final proxy = await stashProxy(
+        beforeForward: (_) async {
+          if (firstAtProxy.isCompleted) return;
+          firstAtProxy.complete();
+          await releaseFirst.future;
+        },
+      );
+      final viaProxy = await clientFor(
+        ServerProfile(
+          id: 'delayed-checkpoint',
+          baseUrl: 'http://127.0.0.1:${proxy.port}',
+          authMode: AuthMode.apiKey,
+        ),
+        {'api_key': requireEnv('STASH_API_KEY')},
+      );
+      addTearDown(viaProxy.container.dispose);
+      final delayedScenes = GraphQLSceneRepository(viaProxy.client);
+      var now = DateTime.utc(2026);
+      var position = const Duration(seconds: 4);
+      final tracker = PlaybackActivityTracker(
+        now: () => now,
+        isMounted: () => true,
+        incrementPlayCount: delayedScenes.incrementScenePlayCount,
+        saveSceneActivity: (id, resume, elapsed) => delayedScenes
+            .saveSceneActivity(id, resumeTime: resume, playDuration: elapsed),
+        refreshSceneDetails: (_) {},
+        log: (_) {},
+      );
+      addTearDown(tracker.dispose);
+      void playBriefly() {
+        tracker.start(
+          sceneId: original.id,
+          resumePositionProvider: () => position,
+        );
+        now = now.add(const Duration(seconds: 1));
+      }
+
+      playBriefly();
+      final first = tracker.stop();
+      Future<void>? second;
+      try {
+        await firstAtProxy.future.timeout(const Duration(seconds: 3));
+        position = const Duration(seconds: 13);
+        playBriefly();
+        second = tracker.stop();
+        // If the newer save can overtake the first, let it reach Stash first.
+        await Future.any([
+          second,
+          Future<void>.delayed(const Duration(seconds: 2)),
+        ]);
+      } finally {
+        releaseFirst.complete();
+        await Future.wait([first, ?second]);
+      }
+
+      final saved = await scenes.getSceneById(original.id, refresh: true);
+      expect(saved.resumeTime, 13);
+      expect(saved.playDuration, original.playDuration! + 2);
+    });
+
     test('rejects an invalid API key', () async {
-      final built = await _clientFor(
+      final built = await clientFor(
         ServerProfile(
           id: 'e2e-bad-key',
-          baseUrl: _requireEnv('STASH_URL'),
+          baseUrl: requireEnv('STASH_URL'),
           authMode: AuthMode.apiKey,
         ),
         {'api_key': 'not-a-valid-key'},
@@ -595,78 +705,14 @@ void main() {
       addTearDown(built.container.dispose);
       await expectLater(
         GraphQLSceneRepository(built.client).findScenesPage(perPage: 1),
-        throwsA(anything),
-      );
-    });
-  });
-
-  group('password profile', skip: _skipReason, () {
-    test('logs in and queries with the session cookie', () async {
-      final url = _requireEnv('STASH_URL');
-      final graphqlEndpoint = Uri.parse(normalizeGraphqlServerUrl(url));
-
-      // Mirrors AuthService.create(), minus the on-disk cookie jar.
-      final cookieJar = CookieJar();
-      final dio = Dio(
-        BaseOptions(
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 500,
+        throwsA(
+          isA<AppGraphQLException>().having(
+            (error) => error.kind,
+            'kind',
+            GraphQLFailureKind.unauthorized,
+          ),
         ),
-      )..interceptors.add(CookieManager(cookieJar));
-      final auth = AuthService(dio: dio, cookieJar: cookieJar);
-
-      final loggedIn = await auth.login(
-        graphqlEndpoint: graphqlEndpoint,
-        username: _requireEnv('STASH_USERNAME'),
-        password: _requireEnv('STASH_PASSWORD'),
       );
-      expect(loggedIn, isTrue, reason: 'Stash /login rejected fixture creds');
-
-      final cookieHeader = await auth.cookieHeaderFor(
-        requestUri: graphqlEndpoint,
-      );
-      expect(cookieHeader, isNotEmpty);
-
-      final built = await _clientFor(
-        ServerProfile(
-          id: 'e2e-password',
-          baseUrl: url,
-          authMode: AuthMode.password,
-        ),
-        {
-          'username': _requireEnv('STASH_USERNAME'),
-          'password': _requireEnv('STASH_PASSWORD'),
-          'cookie_header': cookieHeader,
-        },
-      );
-      addTearDown(built.container.dispose);
-
-      final page = await GraphQLSceneRepository(built.client)
-          .findScenesPage(perPage: 1);
-      expect(page.totalCount, fixture.count('scenes'));
-    });
-
-    test('rejects a wrong password', () async {
-      final cookieJar = CookieJar();
-      final dio = Dio(
-        BaseOptions(
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 500,
-        ),
-      )..interceptors.add(CookieManager(cookieJar));
-      final auth = AuthService(dio: dio, cookieJar: cookieJar);
-      final endpoint = Uri.parse(
-        normalizeGraphqlServerUrl(_requireEnv('STASH_URL')),
-      );
-      final loggedIn = await auth.login(
-        graphqlEndpoint: endpoint,
-        username: _requireEnv('STASH_USERNAME'),
-        password: 'definitely-wrong',
-      );
-      final cookie = await auth.cookieHeaderFor(requestUri: endpoint);
-      expect(loggedIn && cookie.isNotEmpty, isFalse);
     });
   });
 }

@@ -805,6 +805,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get common_disable_autoscroll => 'Auto-Scroll aus';
 
   @override
+  String get request_timed_out =>
+      'Die Anfrage hat zu lange gedauert. Versuche es erneut.';
+
+  @override
+  String get request_network_failed =>
+      'Der Server ist nicht erreichbar. Prüfe die Adresse und deine Verbindung.';
+
+  @override
+  String get request_access_denied =>
+      'Zugriff verweigert. Prüfe deine Zugangsdaten und Berechtigungen.';
+
+  @override
+  String get request_invalid_response =>
+      'Der Server hat eine unerwartete Antwort gesendet.';
+
+  @override
+  String get request_server_failed =>
+      'Der Server konnte die Anfrage nicht abschließen.';
+
+  @override
+  String get request_failed => 'Die Anfrage konnte nicht abgeschlossen werden.';
+
+  @override
   String get common_retry => 'Wiederholen';
 
   @override
@@ -4349,4 +4372,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => 'Navigationsmenü';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return 'Aktuelle Wiedergabe: $title. Szenendetails öffnen.';
+  }
+
+  @override
+  String get settings_server_url_required => 'Geben Sie die Server-URL ein.';
 }

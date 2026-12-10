@@ -197,7 +197,7 @@ class _GalleryDetailsPageState extends ConsumerState<GalleryDetailsPage> {
           ),
           loading: () => const LinearProgressIndicator(),
           error: (error, stack) => ErrorStateView(
-            message: context.l10n.common_error(error.toString()),
+            message: context.requestErrorMessage(error),
             onRetry: () =>
                 ref.invalidate(galleryDetailsProvider(widget.galleryId)),
           ),
@@ -390,7 +390,7 @@ class _CompactGalleryDetails extends ConsumerWidget {
                         style: TextButton.styleFrom(
                           padding: EdgeInsets.zero,
                           minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          // Theme tap target: 48 dp on touch, compact on desktop.
                           alignment: Alignment.centerLeft,
                         ),
                         onPressed: gallery.studioId == null

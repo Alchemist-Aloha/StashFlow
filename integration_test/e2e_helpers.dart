@@ -131,20 +131,32 @@ Future<void> fillProfile(
   await tester.enterText(field(l10n.common_url), stashUrl);
 }
 
+Future<String> _checkProfileConnection(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  // Test Connection announces its result in the drawer, regardless of locale
+  // or whether it succeeded. Do not wait for a particular error prefix.
+  final announcement = find.descendant(
+    of: find.byType(ServerProfileDrawer),
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.liveRegion == true,
+    ),
+  );
+  final result = find.descendant(of: announcement, matching: find.byType(Text));
+  await tapWhenReady(tester, find.text(l10n.settings_server_test));
+  await tester.pump(); // Replace the result from any previous check.
+  await pumpUntil(tester, result);
+  return tester.widget<Text>(result).data!;
+}
+
 Future<void> testAndSaveProfile(
   WidgetTester tester,
   AppLocalizations l10n,
   String name,
 ) async {
-  final drawer = find.byType(ServerProfileDrawer);
-  Finder result(RegExp pattern) =>
-      find.descendant(of: drawer, matching: find.textContaining(pattern));
-  final error = result(RegExp(r'^Error'));
-  final retrying = error.evaluate().isNotEmpty;
-  await tapWhenReady(tester, find.text(l10n.settings_server_test));
-  if (retrying) await pumpUntil(tester, error, gone: true);
-  await pumpUntil(tester, result(RegExp(r'^(v?\d+\.\d+|Error)')));
-  expect(error, findsNothing);
+  final result = await _checkProfileConnection(tester, l10n);
+  expect(result, matches(r'^v?\d+\.\d+'), reason: 'expected a Stash version');
   await tapWhenReady(tester, find.text(l10n.common_save));
   await pumpUntil(tester, field(l10n.common_url), gone: true);
   await pumpUntil(tester, find.text(name));
@@ -166,8 +178,10 @@ Future<void> switchToPasswordProfile(
   await pumpUntil(tester, username);
   await tester.enterText(username, stashUsername);
   await tester.enterText(password, 'definitely-wrong');
-  await tapWhenReady(tester, find.text(l10n.settings_server_test));
-  await pumpUntil(tester, find.text('Error: Login failed. Check credentials.'));
+  expect(
+    await _checkProfileConnection(tester, l10n),
+    l10n.request_access_denied,
+  );
   expect(password, findsOneWidget);
   await tapWhenReady(tester, password);
   await tester.enterText(password, stashPassword);

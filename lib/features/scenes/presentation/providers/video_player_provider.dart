@@ -24,6 +24,7 @@ import 'scene_list_provider.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
 import '../../data/repositories/stream_resolver.dart';
 import '../../data/repositories/playback_media.dart';
+import '../../data/repositories/stash_player.dart';
 import '../../data/repositories/stream_prewarmer.dart';
 import 'playback_activity_tracker.dart';
 import 'playback_session_controller.dart';
@@ -352,9 +353,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Tracking ID to avoid redundant logging of the first frame for the same scene.
   String? _firstFrameLoggedSceneId;
 
-  /// Mutex-like flag to prevent overlapping "Play Next" transitions,
-  /// especially when triggered by multiple listeners (e.g. video finish + UI button).
-  bool _isTransitioning = false;
+  /// Identity of the in-flight queue transition. Deletion can supersede it.
+  Object? _queueTransition;
 
   /// Whether the mini player is the surface currently hosting playback.
   /// Kept out of [GlobalPlayerState] because it changes during widget build and
@@ -418,6 +418,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     _audioFocus = ref.watch(playbackAudioFocusProvider);
     _audioFocus.onInterruption = _onAudioInterruption;
     _sessionController = PlaybackSessionController(
+      createPlayer: () =>
+          StashPlayer(prepareRequest: ref.read(preparePlaybackRequestProvider)),
       createVideoController: (player) => VideoController(
         player,
         configuration: PlayerSettingsStore(ref.read(sharedPreferencesProvider))
@@ -1695,7 +1697,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         source: 'player_provider',
       );
       if (ref.mounted && startupToken == _playSceneGeneration) {
-        stop();
+        await _stop();
       } else if (!isTestMode && startupSessionCreated) {
         await player.dispose();
       }
@@ -2103,6 +2105,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   Future<void> seek(Duration position) => _seekFromMediaNotification(position);
 
   void stop({bool dismissNotification = true}) {
+    unawaited(_stop(dismissNotification: dismissNotification));
+  }
+
+  Future<void> _stop({bool dismissNotification = true}) async {
+    _queueTransition = null;
     _queuePrewarmGeneration++;
     if (ref.mounted) {
       ref.read(streamPrewarmerProvider.notifier).cancelAllExcept({});
@@ -2118,7 +2125,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       unawaited(PipMode.exitIfAvailable());
     }
 
-    unawaited(_disposeControllers());
+    final disposal = _disposeControllers();
     if (!isTestMode) {
       unawaited(WakelockPlus.disable());
     }
@@ -2126,7 +2133,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     _lastIsPlaying = null;
     _notificationArtGeneration++;
     _cleanupNotificationArt();
-    if (!ref.mounted) return;
+    if (!ref.mounted) return disposal;
 
     state = GlobalPlayerState(
       playEndBehavior: state.playEndBehavior,
@@ -2145,6 +2152,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       resumePlayPosition: state.resumePlayPosition,
     );
     if (dismissNotification) mediaHandler?.dismiss();
+    await disposal;
   }
 
   /// Disposes the active session. [keepAudioFocus] is for handing off to a new
@@ -2351,7 +2359,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   Future<void> _applyVideoEndBehavior(String completedSceneId) async {
-    if (state.activeScene?.id != completedSceneId) return;
+    if (state.activeScene?.id != completedSceneId || _queueTransition != null) {
+      return;
+    }
 
     switch (state.playEndBehavior) {
       case VideoEndBehavior.stop:
@@ -2387,122 +2397,147 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
         // Do NOT exit full screen when moving to the next video,
         // so the next video also starts in full screen.
-        if (_isTransitioning) return;
-        if (!await playNext() && state.activeScene?.id == completedSceneId) {
+        if (!await playNext() &&
+            _queueTransition == null &&
+            state.activeScene?.id == completedSceneId) {
           stop();
         }
     }
   }
 
-  Future<bool> playNext() async {
-    AppLogStore.instance.add(
-      'PlayerState playNext: CALLED, _isTransitioning=$_isTransitioning, activeScene=${state.activeScene?.id}',
-      source: 'player_provider',
-    );
-    if (!ref.mounted) {
-      AppLogStore.instance.add(
-        'PlayerState playNext: ref not mounted, returning',
-        source: 'player_provider',
-      );
-      return false;
-    }
-    if (_isTransitioning) {
-      AppLogStore.instance.add(
-        'PlayerState playNext: already transitioning, skipping',
-        source: 'player_provider',
-      );
-      return false;
-    }
-
-    _isTransitioning = true;
-    try {
-      // Captured before playScene: changing the active scene makes the shell
-      // briefly mount the mini player during the route transition, which must
-      // not be mistaken for playback that actually lives in the mini player.
-      final startedInMiniPlayer = _isMiniPlayerVisible;
-      final queueNotifier = ref.read(playbackQueueProvider.notifier);
-      final queueId = queueNotifier.state.activeQueueId;
-      final target = findQueuePlaybackTarget(
-        queueState: queueNotifier.state,
-        delta: 1,
-        activeSceneId: state.activeScene?.id,
-      );
-      if (target == null) return false;
-
-      final resolver = ref.read(streamResolverProvider);
-      final choice = await resolver(target.scene);
-      if (choice == null) return false;
-
-      final mediaHeaders = ref.read(mediaPlaybackHeadersProvider);
-      await playScene(
-        target.scene,
-        choice.url,
-        mimeType: choice.mimeType,
-        streamLabel: choice.label,
-        streamSource: 'autoplay-next',
-        httpHeaders: mediaHeaders,
-      );
-
-      if (state.activeScene?.id == target.scene.id) {
-        queueNotifier.findAndSetIndex(target.scene.id, queueId: queueId);
-        // Trigger navigation synchronization so background details match active scene.
-        // Skip for TikTok mode (its PageView handles navigation) and when
-        // playback started in the mini player, which must keep playing in place.
-        if (state.viewMode != PlayerViewMode.tiktok && !startedInMiniPlayer) {
-          _replaceRoute('/scenes/scene/${target.scene.id}');
-        }
-        return true;
-      }
-      return false;
-    } finally {
-      _isTransitioning = false;
-    }
-  }
+  Future<bool> playNext() => _stepInQueue(1);
 
   Future<void> playPrevious() async {
-    AppLogStore.instance.add(
-      'PlayerState playPrevious: CALLED, _isTransitioning=$_isTransitioning, activeScene=${state.activeScene?.id}',
-      source: 'player_provider',
+    await _stepInQueue(-1);
+  }
+
+  Future<bool> _stepInQueue(int delta) async {
+    if (!ref.mounted || _queueTransition != null) return false;
+    final queue = ref.read(playbackQueueProvider);
+    final target = findQueuePlaybackTarget(
+      queueState: queue,
+      delta: delta,
+      activeSceneId: state.activeScene?.id,
     );
-    if (!ref.mounted || _isTransitioning) return;
+    if (target == null) return false;
 
-    _isTransitioning = true;
+    // Capture the surface before startup can briefly mount the mini player.
+    return _playQueuedScene(
+      target.scene,
+      queue.activeQueueId,
+      source: delta > 0 ? 'autoplay-next' : 'autoplay-prev',
+      replaceDetails: !_isMiniPlayerVisible,
+    );
+  }
+
+  /// Removes confirmed deletions from playback queues and reloads the scene
+  /// list. If the active scene was deleted, plays its first surviving successor.
+  ///
+  /// Returns true if playback advanced. Only the deleted scene's details page
+  /// should request a route replacement; other surfaces stay in place.
+  Future<bool> reconcileDeletedScenes(
+    Set<String> sceneIds, {
+    bool replaceDetails = false,
+  }) async {
+    if (sceneIds.isEmpty) return false;
+    final activeId = state.activeScene?.id;
+    final activeDeleted = sceneIds.contains(activeId);
+    final queue = ref.read(playbackQueueProvider.notifier);
+    final snapshot = queue.state;
+    Scene? successor;
+    if (activeDeleted) {
+      final sequence = snapshot.sequence;
+      var index = snapshot.currentIndex;
+      if (index < 0 ||
+          index >= sequence.length ||
+          sequence[index].id != activeId) {
+        index = sequence.indexWhere((scene) => scene.id == activeId);
+      }
+      if (index >= 0) {
+        for (var i = index + 1; i < sequence.length; i++) {
+          if (!sceneIds.contains(sequence[i].id)) {
+            successor = sequence[i];
+            break;
+          }
+        }
+      }
+    }
+    queue.removeScenes(sceneIds);
     try {
-      final startedInMiniPlayer = _isMiniPlayerVisible;
-      final queueNotifier = ref.read(playbackQueueProvider.notifier);
-      final queueId = queueNotifier.state.activeQueueId;
-      final target = findQueuePlaybackTarget(
-        queueState: queueNotifier.state,
-        delta: -1,
-        activeSceneId: state.activeScene?.id,
+      if (!activeDeleted) return false;
+      // The deleted scene can no longer receive playback checkpoints.
+      _activityTracker.resetForSceneChange();
+      if (successor != null) {
+        return await _playQueuedScene(
+          successor,
+          snapshot.activeQueueId,
+          source: 'delete-next',
+          replaceDetails: replaceDetails,
+          pauseDeletedScene: true,
+        );
+      }
+    } on Object catch (error, stackTrace) {
+      AppLogStore.instance.addError(
+        'advanceAfterSceneDeletion',
+        error,
+        stackTrace,
+        source: 'player_provider',
       );
-      if (target == null) return;
+    } finally {
+      if (ref.mounted) {
+        // Replace the list only after the queue has committed the successor.
+        if (ref.read(sceneListProvider.exists)) {
+          ref.read(sceneListProvider.notifier).removeDeletedScenes(sceneIds);
+        }
+        if (activeDeleted && state.activeScene?.id == activeId) await _stop();
+      }
+    }
+    return false;
+  }
 
-      final resolver = ref.read(streamResolverProvider);
-      final choice = await resolver(target.scene);
-      if (choice == null) return;
-
-      final mediaHeaders = ref.read(mediaPlaybackHeadersProvider);
+  Future<bool> _playQueuedScene(
+    Scene scene,
+    String queueId, {
+    required String source,
+    required bool replaceDetails,
+    bool pauseDeletedScene = false,
+  }) async {
+    final transition = _queueTransition = Object();
+    final startingSceneId = state.activeScene?.id;
+    final startingGeneration = _playSceneGeneration;
+    bool ownsTransition() => ref.mounted && _queueTransition == transition;
+    try {
+      if (pauseDeletedScene) await _handleMediaPauseCommand();
+      if (!ownsTransition()) return false;
+      final choice = await ref.read(streamResolverProvider)(scene);
+      if (choice == null ||
+          !ownsTransition() ||
+          state.activeScene?.id != startingSceneId ||
+          _playSceneGeneration != startingGeneration) {
+        return false;
+      }
+      final queue = ref.read(playbackQueueProvider.notifier);
+      if (queue.state.queues[queueId]?.sequence.any((s) => s.id == scene.id) !=
+          true) {
+        return false;
+      }
       await playScene(
-        target.scene,
+        scene,
         choice.url,
         mimeType: choice.mimeType,
         streamLabel: choice.label,
-        streamSource: 'autoplay-prev',
-        httpHeaders: mediaHeaders,
+        streamSource: source,
+        httpHeaders: ref.read(mediaPlaybackHeadersProvider),
       );
+      if (!ownsTransition() || state.activeScene?.id != scene.id) return false;
 
-      if (state.activeScene?.id == target.scene.id) {
-        queueNotifier.findAndSetIndex(target.scene.id, queueId: queueId);
-        // Trigger navigation synchronization.
-        // Skip for TikTok mode (its PageView handles navigation) and when
-        // playback started in the mini player, which must keep playing in place.
-        if (state.viewMode != PlayerViewMode.tiktok && !startedInMiniPlayer) {
-          _replaceRoute('/scenes/scene/${target.scene.id}');
-        }
+      queue.findAndSetIndex(scene.id, queueId: queueId);
+      if (replaceDetails && state.viewMode != PlayerViewMode.tiktok) {
+        _replaceRoute('/scenes/scene/${scene.id}');
       }
+      return true;
     } finally {
-      _isTransitioning = false;
+      if (_queueTransition == transition) _queueTransition = null;
     }
   }
 }

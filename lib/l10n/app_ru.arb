@@ -187,6 +187,12 @@
   "common_clear_logs": "очистить логи",
   "common_enable_autoscroll": "автопрокрутка вкл",
   "common_disable_autoscroll": "автопрокрутка выкл",
+  "request_timed_out": "Время ожидания запроса истекло. Попробуйте ещё раз.",
+  "request_network_failed": "Не удалось связаться с сервером. Проверьте адрес и подключение.",
+  "request_access_denied": "Доступ запрещён. Проверьте учётные данные и разрешения на сервере.",
+  "request_invalid_response": "Сервер прислал неожиданный ответ.",
+  "request_server_failed": "Сервер не смог выполнить запрос.",
+  "request_failed": "Не удалось выполнить запрос.",
   "common_retry": "Повторить",
   "common_no_items": "Элементы не найдены",
   "common_none": "Нет",
@@ -1402,5 +1408,7 @@
   "tv_player_quick_settings": "Настройки плеера",
   "tv_image_zoom_toggle": "Переключить масштаб",
   "tv_toggle_slideshow": "Переключить слайд-шоу",
-  "tv_navigation_menu": "Меню навигации"
+  "tv_navigation_menu": "Меню навигации",
+  "mini_player_semantics_label": "Сейчас воспроизводится: {title}. Открыть сведения о сцене.",
+  "settings_server_url_required": "Введите URL сервера."
 }

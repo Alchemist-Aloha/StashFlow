@@ -42,12 +42,13 @@ jobs:
           cache: true
 
       # flutter test runs native-asset build hooks (e.g. cnativeapi) for the host.
-      - name: Install Linux build dependencies
+      - name: Install Linux build and libmpv runtime dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config \
             libgtk-3-dev libx11-dev libxi-dev liblzma-dev libstdc++-12-dev \
-            libsecret-1-dev
+            libsecret-1-dev libva-drm2 libva-x11-2 libva-wayland2 libvdpau1 \
+            libpulse0 libxss1 libxv1 libegl1 libgbm1 libwayland-egl1
 
       - name: Install dependencies
         run: flutter pub get
@@ -62,7 +63,7 @@ jobs:
           STASH_USERNAME: ${{ steps.stash.outputs.username }}
           STASH_PASSWORD: ${{ steps.stash.outputs.password }}
           STASH_FIXTURE: ${{ steps.stash.outputs.fixture }}
-        run: flutter test test/e2e --reporter expanded
+        run: flutter test test/e2e --dart-define=RUN_NATIVE_PLAYER=true --reporter expanded
 
       - name: Upload Stash log
         if: failure()

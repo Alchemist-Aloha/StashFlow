@@ -1,3 +1,5 @@
+import 'package:flutter/rendering.dart' show RenderWrap;
+
 import '../../../../core/data/preferences/one_time_tips.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../widgets/scene_onboarding_dialogs.dart';
@@ -335,6 +337,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   }
 
   Future<void> _showDeleteSceneDialog(Scene scene) async {
+    final player = ref.read(playerStateProvider.notifier);
     var mode = _SceneDeleteMode.metadataOnly;
     var isDeleting = false;
 
@@ -446,7 +449,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                               ScaffoldMessenger.of(dialogContext).showSnackBar(
                                 SnackBar(
                                   content: Text(
-                                    'Failed to delete scene: ${e.toString()}',
+                                    dialogContext.requestErrorMessage(e),
                                   ),
                                 ),
                               );
@@ -469,13 +472,15 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       },
     );
 
-    if (deleted != true || !mounted) return;
-
-    ref.read(playbackQueueProvider.notifier).removeScene(scene.id);
+    if (deleted != true) return;
+    final advanced = await player.reconcileDeletedScenes({
+      scene.id,
+    }, replaceDetails: true);
+    if (!mounted) return;
     ref.invalidate(sceneDetailsProvider(scene.id));
-    _invalidateSceneListUnlessRandom();
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(context.l10n.scene_deleted)));
+    if (advanced || ModalRoute.of(context)?.isCurrent != true) return;
 
     final router = GoRouter.of(context);
     if (router.canPop()) {
@@ -532,7 +537,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.scene_details_failed_to_create_marker(e.toString()),
+              context.l10n.scene_details_failed_to_create_marker(
+                context.requestErrorMessage(e),
+              ),
             ),
           ),
         );
@@ -595,7 +602,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.l10n.scene_details_failed_to_delete_marker(e.toString()),
+              context.l10n.scene_details_failed_to_delete_marker(
+                context.requestErrorMessage(e),
+              ),
             ),
           ),
         );
@@ -730,7 +739,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.failed_to_save(e.toString()))),
+          SnackBar(
+            content: Text(
+              context.l10n.failed_to_save(context.requestErrorMessage(e)),
+            ),
+          ),
         );
       }
     }
@@ -1138,7 +1151,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
               },
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (err, stack) => ErrorStateView(
-                message: context.l10n.common_error(err.toString()),
+                message: context.requestErrorMessage(err),
                 onRetry: () =>
                     ref.refresh(sceneDetailsProvider(widget.sceneId)),
               ),
@@ -1379,7 +1392,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.details_failed_update_rating(e.toString()),
+            context.l10n.details_failed_update_rating(
+              context.requestErrorMessage(e),
+            ),
           ),
         ),
       );
@@ -1513,7 +1528,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                     SnackBar(
                       content: Text(
                         context.l10n.details_failed_increment_o_count(
-                          e.toString(),
+                          context.requestErrorMessage(e),
                         ),
                       ),
                     ),
@@ -1737,19 +1752,26 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                   runSpacing: AppTheme.spacingSmall,
                   children: [
                     for (final index in tagIndexes)
-                      ActionChip(
-                        label: Text(
-                          scene.tagNames[index],
-                          style: context.textTheme.bodySmall,
+                      _ClippedTagFocusGuard(
+                        clipHeight: _tagsExpanded
+                            ? null
+                            : _collapsedTagRowsHeight,
+                        child: ActionChip(
+                          label: Text(
+                            scene.tagNames[index],
+                            style: context.textTheme.bodySmall,
+                          ),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () {
+                            if (index < scene.tagIds.length) {
+                              unawaited(
+                                context.push(
+                                  '/tags/tag/${scene.tagIds[index]}',
+                                ),
+                              );
+                            }
+                          },
                         ),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () {
-                          if (index < scene.tagIds.length) {
-                            unawaited(
-                              context.push('/tags/tag/${scene.tagIds[index]}'),
-                            );
-                          }
-                        },
                       ),
                   ],
                 ),
@@ -1887,9 +1909,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         source: 'scene_details_page',
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.common_error(e.toString()))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.requestErrorMessage(e))));
     }
   }
 
@@ -2395,6 +2417,47 @@ class _PanelDragHandle extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Removes a collapsed tag chip from focus while it lies below the visible
+/// rows: clipped chips still occupy layout over the following sections, where
+/// D-pad traversal would otherwise land on them invisibly.
+class _ClippedTagFocusGuard extends StatefulWidget {
+  const _ClippedTagFocusGuard({required this.clipHeight, required this.child});
+
+  /// Visible height of the enclosing clipped `Wrap`; null when expanded.
+  final double? clipHeight;
+  final Widget child;
+
+  @override
+  State<_ClippedTagFocusGuard> createState() => _ClippedTagFocusGuardState();
+}
+
+class _ClippedTagFocusGuardState extends State<_ClippedTagFocusGuard> {
+  bool _clipped = false;
+
+  void _measure() {
+    final clipHeight = widget.clipHeight;
+    final box = context.findRenderObject();
+    final wrap = context.findAncestorRenderObjectOfType<RenderWrap>();
+    if (!mounted || clipHeight == null || box is! RenderBox || wrap == null) {
+      return;
+    }
+    final top = box.localToGlobal(Offset.zero, ancestor: wrap).dy;
+    final clipped = top >= clipHeight;
+    if (clipped != _clipped) setState(() => _clipped = clipped);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.clipHeight != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
+    return ExcludeFocus(
+      excluding: widget.clipHeight != null && _clipped,
+      child: widget.child,
     );
   }
 }

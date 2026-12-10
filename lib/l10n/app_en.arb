@@ -297,6 +297,12 @@
   "common_clear_logs": "Clear logs",
   "common_enable_autoscroll": "Enable auto-scroll",
   "common_disable_autoscroll": "Disable auto-scroll",
+  "request_timed_out": "The request timed out. Try again.",
+  "request_network_failed": "Could not reach the server. Check the address and your connection.",
+  "request_access_denied": "Access denied. Check your server credentials and permissions.",
+  "request_invalid_response": "The server sent an unexpected response.",
+  "request_server_failed": "The server could not complete the request.",
+  "request_failed": "Could not complete the request.",
   "common_retry": "Retry",
   "common_no_items": "No items found",
   "common_none": "None",
@@ -1896,5 +1902,14 @@
   "tv_player_quick_settings": "Player settings",
   "tv_image_zoom_toggle": "Toggle zoom",
   "tv_toggle_slideshow": "Toggle slideshow",
-  "tv_navigation_menu": "Navigation menu"
+  "tv_navigation_menu": "Navigation menu",
+  "mini_player_semantics_label": "Now playing: {title}. Open scene details.",
+  "@mini_player_semantics_label": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "settings_server_url_required": "Enter the server URL."
 }

@@ -801,6 +801,27 @@ class AppLocalizationsRu extends AppLocalizations {
   String get common_disable_autoscroll => 'автопрокрутка выкл';
 
   @override
+  String get request_timed_out =>
+      'Время ожидания запроса истекло. Попробуйте ещё раз.';
+
+  @override
+  String get request_network_failed =>
+      'Не удалось связаться с сервером. Проверьте адрес и подключение.';
+
+  @override
+  String get request_access_denied =>
+      'Доступ запрещён. Проверьте учётные данные и разрешения на сервере.';
+
+  @override
+  String get request_invalid_response => 'Сервер прислал неожиданный ответ.';
+
+  @override
+  String get request_server_failed => 'Сервер не смог выполнить запрос.';
+
+  @override
+  String get request_failed => 'Не удалось выполнить запрос.';
+
+  @override
   String get common_retry => 'Повторить';
 
   @override
@@ -4342,4 +4363,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get tv_navigation_menu => 'Меню навигации';
+
+  @override
+  String mini_player_semantics_label(String title) {
+    return 'Сейчас воспроизводится: $title. Открыть сведения о сцене.';
+  }
+
+  @override
+  String get settings_server_url_required => 'Введите URL сервера.';
 }

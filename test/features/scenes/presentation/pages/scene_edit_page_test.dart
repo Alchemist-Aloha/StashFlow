@@ -12,33 +12,6 @@ import 'package:stash_app_flutter/features/tags/presentation/providers/tag_list_
 
 import '../../../../helpers/test_helpers.dart';
 
-import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
-
-class CallTrackingMockGraphQLSceneRepository
-    extends MockGraphQLSceneRepository {
-  bool saveCalled = false;
-  ScrapedScene? lastScraped;
-  List<String>? lastPerformerIds;
-  List<String>? lastTagIds;
-  String? lastStudioId;
-
-  @override
-  Future<void> saveScrapedScene({
-    required String sceneId,
-    required ScrapedScene scraped,
-    bool mergeValues = false,
-    List<String>? performerIds,
-    List<String>? tagIds,
-    String? studioId,
-  }) async {
-    saveCalled = true;
-    lastScraped = scraped;
-    lastPerformerIds = performerIds;
-    lastTagIds = tagIds;
-    lastStudioId = studioId;
-  }
-}
-
 class _SceneUpdateClient extends GraphQLClient {
   _SceneUpdateClient()
     : super(cache: GraphQLCache(), link: HttpLink('http://localhost/graphql'));
@@ -124,11 +97,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = CallTrackingMockGraphQLSceneRepository();
+    final client = _SceneUpdateClient();
 
     await pumpTestWidget(
       tester,
-      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+      overrides: [
+        sceneRepositoryProvider.overrideWithValue(
+          GraphQLSceneRepository(client),
+        ),
+      ],
       child: SceneEditPage(scene: testScene),
     );
     await tester.pumpAndSettle();
@@ -157,33 +134,49 @@ void main() {
       const Duration(seconds: 1),
     ); // Finish saving and show snackbar
 
-    expect(mockRepo.saveCalled, isTrue);
-    expect(mockRepo.lastScraped?.title, 'New Title');
-    expect(mockRepo.lastScraped?.details, 'New Details');
+    expect(client.input?['title'], 'New Title');
+    expect(client.input?['details'], 'New Details');
   });
 
-  testWidgets('SceneEditPage does not fail save when refresh misses', (
-    tester,
-  ) async {
+  testWidgets('clearing scene editor fields is saved', (tester) async {
     tester.view.physicalSize = const Size(1200, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = CallTrackingMockGraphQLSceneRepository();
+    final client = _SceneUpdateClient();
 
     await pumpTestWidget(
       tester,
-      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
-      child: SceneEditPage(scene: testScene),
+      overrides: [
+        sceneRepositoryProvider.overrideWithValue(
+          GraphQLSceneRepository(client),
+        ),
+      ],
+      child: SceneEditPage(
+        scene: testScene.copyWith(
+          organized: false,
+          studioId: 'studio-1',
+          studioName: 'Studio One',
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), '');
+    await tester.enterText(find.widgetWithText(TextField, 'Details'), '');
+    await tester.tap(find.byTooltip('Clear'));
+    await tester.tap(find.byTooltip('Remove URL'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.save));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(mockRepo.saveCalled, isTrue);
-    expect(find.textContaining('Failed to update scene'), findsNothing);
+    expect(find.text('Scene updated successfully'), findsOneWidget);
+    expect(client.input, containsPair('title', ''));
+    expect(client.input, containsPair('details', ''));
+    expect(client.input, containsPair('studio_id', null));
+    expect(client.input, containsPair('urls', isEmpty));
+    expect(client.input, isNot(contains('organized')));
   });
 
   testWidgets('SceneEditPage adds and removes URLs', (tester) async {
@@ -191,11 +184,15 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    final mockRepo = CallTrackingMockGraphQLSceneRepository();
+    final client = _SceneUpdateClient();
 
     await pumpTestWidget(
       tester,
-      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+      overrides: [
+        sceneRepositoryProvider.overrideWithValue(
+          GraphQLSceneRepository(client),
+        ),
+      ],
       child: SceneEditPage(scene: testScene),
     );
     await tester.pumpAndSettle();
@@ -223,7 +220,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(mockRepo.lastScraped?.urls, ['http://newurl.com']);
+    expect(client.input?['urls'], ['http://newurl.com']);
   });
 
   testWidgets('SceneEditPage keeps existing tags when adding a tag', (
@@ -237,7 +234,7 @@ void main() {
       tagIds: ['tag-old'],
       tagNames: ['Old Tag'],
     );
-    final mockRepo = CallTrackingMockGraphQLSceneRepository();
+    final client = _SceneUpdateClient();
     final tagRepo = MockGraphQLTagRepository()
       ..setData([
         const Tag(
@@ -263,7 +260,9 @@ void main() {
     await pumpTestWidget(
       tester,
       overrides: [
-        sceneRepositoryProvider.overrideWithValue(mockRepo),
+        sceneRepositoryProvider.overrideWithValue(
+          GraphQLSceneRepository(client),
+        ),
         tagRepositoryProvider.overrideWithValue(tagRepo),
       ],
       child: SceneEditPage(scene: sceneWithTag),
@@ -281,7 +280,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
 
-    expect(mockRepo.lastTagIds, ['tag-old', 'tag-new']);
+    expect(client.input?['tag_ids'], ['tag-old', 'tag-new']);
   });
 
   testWidgets(
@@ -291,7 +290,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
-      final mockRepo = CallTrackingMockGraphQLSceneRepository();
+      final client = _SceneUpdateClient();
       final studioRepo = MockGraphQLStudioRepository()
         ..setData([
           const Studio(
@@ -308,7 +307,9 @@ void main() {
       await pumpTestWidget(
         tester,
         overrides: [
-          sceneRepositoryProvider.overrideWithValue(mockRepo),
+          sceneRepositoryProvider.overrideWithValue(
+            GraphQLSceneRepository(client),
+          ),
           studioRepositoryProvider.overrideWithValue(studioRepo),
         ],
         child: SceneEditPage(scene: testScene),
@@ -326,7 +327,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
 
-      expect(mockRepo.lastStudioId, 'studio-1');
+      expect(client.input?['studio_id'], 'studio-1');
     },
   );
 }

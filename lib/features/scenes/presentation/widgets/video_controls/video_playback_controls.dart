@@ -22,7 +22,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../../core/data/services/cast_service.dart';
 import '../../../../../core/utils/pip_mode.dart';
 
+/// Scrim that keeps fullscreen media chrome legible over any frame.
+LinearGradient playerEdgeGradient({required bool atBottom}) => LinearGradient(
+  begin: atBottom ? Alignment.bottomCenter : Alignment.topCenter,
+  end: atBottom ? Alignment.topCenter : Alignment.bottomCenter,
+  colors: [
+    Colors.grey.shade900.withAlpha(235),
+    Colors.grey.shade800.withAlpha(150),
+    Colors.grey.shade700.withAlpha(36),
+    Colors.transparent,
+  ],
+);
+
 /// Shared button treatment for controls over the video image.
+///
+/// The tap target follows the theme, so touch platforms keep a 48 dp hit area
+/// even when the UI scale shrinks the visible button.
 ButtonStyle playerOverlayButtonStyle(BuildContext context) {
   final dimensions = context.dimensions;
   final base = IconButton.styleFrom(
@@ -34,7 +49,6 @@ ButtonStyle playerOverlayButtonStyle(BuildContext context) {
     minimumSize: Size.square(dimensions.buttonHeight),
     iconSize: 24 * dimensions.fontSizeFactor,
     shape: const CircleBorder(),
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
   if (!AndroidTvScope.of(context)) {
     return base;
@@ -98,7 +112,6 @@ class VideoTransportControls extends StatelessWidget {
       padding: EdgeInsets.zero,
       minimumSize: Size.square(size),
       shape: const CircleBorder(),
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
     if (!AndroidTvScope.of(context)) {
       return base;

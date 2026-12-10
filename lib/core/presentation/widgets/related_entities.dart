@@ -174,7 +174,7 @@ class _RelatedEntitiesSectionState
       loading: () => null,
       error: (error, _) => [
         Text(
-          context.l10n.common_error(error.toString()),
+          context.requestErrorMessage(error),
           style: context.textTheme.bodySmall,
         ),
       ],

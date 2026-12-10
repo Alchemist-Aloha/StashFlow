@@ -1,0 +1,74 @@
+import 'dart:async';
+
+import 'package:http/http.dart' as http;
+
+/// Applies one deadline to the request and response body, including session
+/// recovery. The abort signal follows the request through any auth replay.
+class GraphqlDeadlineClient extends http.BaseClient {
+  GraphqlDeadlineClient(this._client, this._deadline);
+
+  final http.Client _client;
+  final Duration _deadline;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final original = request as http.Request;
+    final abort = Completer<void>();
+    final timer = Timer(_deadline, abort.complete);
+    TimeoutException timedOut() =>
+        TimeoutException('GraphQL request timed out', _deadline);
+    final outgoing =
+        http.AbortableRequest(
+            original.method,
+            original.url,
+            abortTrigger: abort.future,
+          )
+          ..bodyBytes = original.bodyBytes
+          ..headers.addAll(original.headers)
+          ..followRedirects = original.followRedirects;
+
+    try {
+      final response = await Future.any([
+        _client.send(outgoing).then((response) async {
+          if (abort.isCompleted) {
+            await response.stream.listen(null).cancel();
+            throw timedOut();
+          }
+          return response;
+        }),
+        abort.future.then<http.StreamedResponse>((_) => throw timedOut()),
+      ]);
+
+      Stream<List<int>> body() async* {
+        try {
+          await for (final bytes in response.stream) {
+            yield bytes;
+          }
+        } on Object {
+          if (abort.isCompleted) throw timedOut();
+          rethrow;
+        } finally {
+          timer.cancel();
+        }
+      }
+
+      return http.StreamedResponse(
+        body(),
+        response.statusCode,
+        headers: response.headers,
+        request: response.request,
+        contentLength: response.contentLength,
+        reasonPhrase: response.reasonPhrase,
+        isRedirect: response.isRedirect,
+        persistentConnection: response.persistentConnection,
+      );
+    } on Object {
+      timer.cancel();
+      if (abort.isCompleted) throw timedOut();
+      rethrow;
+    }
+  }
+
+  @override
+  void close() => _client.close();
+}

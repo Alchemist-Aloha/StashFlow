@@ -6,7 +6,6 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../../../core/data/auth/auth_mode.dart';
 import '../../../../core/data/auth/auth_provider.dart';
-import '../../../../core/data/auth/auth_service.dart';
 import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../domain/models/server_profile.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -15,6 +14,7 @@ import '../../../../core/tv/tv_focus_widgets.dart';
 import '../providers/connection_provider.dart';
 import '../providers/server_profiles_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/utils/l10n_extensions.dart';
 
 class ServerProfileDrawer extends ConsumerStatefulWidget {
   final ServerProfile? profile;
@@ -40,6 +40,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
   bool _allowSelfSignedCertificates = false;
   bool _isTesting = false;
   String? _testResult;
+  bool _testFailed = false;
   bool _obscureApiKey = true;
   bool _obscurePassword = true;
   bool _showAdvancedAuth = false;
@@ -134,13 +135,13 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
     setState(() {
       _isTesting = true;
       _testResult = null;
+      _testFailed = false;
     });
 
     try {
       final baseUrl = _urlController.text.trim();
       final username = _usernameController.text.trim();
       final password = _passwordController.text;
-      var cookieHeader = '';
 
       final tempProfile = ServerProfile(
         id: 'test',
@@ -150,41 +151,12 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
         allowSelfSignedCertificates: _allowSelfSignedCertificates,
       );
 
-      if (_authMode == AuthMode.password) {
-        setState(() => _testResult = 'Attempting login...');
-        final service = await AuthService.create(profile: tempProfile);
-        final endpointUri = Uri.parse(baseUrl);
-        final loggedIn = await service.login(
-          graphqlEndpoint: endpointUri,
-          username: username,
-          password: password,
-        );
-
-        if (!mounted) return;
-        if (!loggedIn) {
-          setState(
-            () => _testResult = 'Error: Login failed. Check credentials.',
-          );
-          return;
-        }
-
-        cookieHeader = await service.cookieHeaderFor(requestUri: endpointUri);
-        if (!mounted) return;
-        if (cookieHeader.isEmpty) {
-          setState(
-            () => _testResult = 'Error: Login failed. Check credentials.',
-          );
-          return;
-        }
-      }
-
       final profilesNotifier = ref.read(serverProfilesProvider.notifier);
       await profilesNotifier.updateProfileCredentials(
         profileId: 'test',
         apiKey: _apiKeyController.text,
         username: username,
         password: password,
-        cookieHeader: cookieHeader,
       );
 
       // We only need to refresh the top-level status provider.
@@ -198,7 +170,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
       setState(() {
         _testResult = result;
       });
-    } on Exception catch (e, stackTrace) {
+    } on Object catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'testConnection',
         e,
@@ -207,7 +179,8 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
       );
       if (!mounted) return;
       setState(() {
-        _testResult = 'Error: $e';
+        _testResult = context.requestErrorMessage(e);
+        _testFailed = true;
       });
     } finally {
       if (mounted) {
@@ -280,8 +253,6 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
           setState(() => _loginFailed = true);
           return;
         }
-      } else {
-        await authNotifier.refreshCookieHeader();
       }
       if (!mounted) return;
     }
@@ -390,7 +361,7 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'URL is required';
+                              return l10n.settings_server_url_required;
                             }
                             return null;
                           },
@@ -422,19 +393,22 @@ class _ServerProfileDrawerState extends ConsumerState<ServerProfileDrawer> {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: _testResult!.startsWith('Error')
+                        color: _testFailed
                             ? Theme.of(context).colorScheme.errorContainer
                             : Theme.of(context).colorScheme.secondaryContainer,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Text(
-                        _testResult!,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          color: _testResult!.startsWith('Error')
-                              ? Theme.of(context).colorScheme.onErrorContainer
-                              : Theme.of(context)
-                                    .colorScheme
-                                    .onSecondaryContainer,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          _testResult!,
+                          style: context.textTheme.bodyMedium?.copyWith(
+                            color: _testFailed
+                                ? Theme.of(context).colorScheme.onErrorContainer
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer,
+                          ),
                         ),
                       ),
                     ),

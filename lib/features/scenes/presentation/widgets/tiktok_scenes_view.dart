@@ -392,7 +392,9 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
       final headers = ref.read(mediaPlaybackHeadersProvider);
       final effectiveUrl = ref.read(webMediaUrlProvider)(choice.url);
 
-      final player = StashPlayer();
+      final player = StashPlayer(
+        prepareRequest: ref.read(preparePlaybackRequestProvider),
+      );
       final controller = VideoController(
         player,
         configuration: PlayerSettingsStore(ref.read(sharedPreferencesProvider))
@@ -601,8 +603,7 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, st) =>
-          Center(child: Text(context.l10n.common_error(e.toString()))),
+      error: (e, st) => Center(child: Text(context.requestErrorMessage(e))),
     );
   }
 }

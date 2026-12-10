@@ -287,7 +287,7 @@ class TagDetailsPage extends ConsumerWidget {
                             child: Center(child: CircularProgressIndicator()),
                           ),
                           error: (err, stack) => Text(
-                            context.l10n.common_error(err.toString()),
+                            context.requestErrorMessage(err),
                             style: context.textTheme.bodyMedium?.copyWith(
                               color: context.colors.onSurfaceVariant,
                             ),
@@ -333,7 +333,7 @@ class TagDetailsPage extends ConsumerWidget {
                     child: Center(child: CircularProgressIndicator()),
                   ),
                   error: (err, stack) => Text(
-                    context.l10n.common_error(err.toString()),
+                    context.requestErrorMessage(err),
                     style: context.textTheme.bodyMedium?.copyWith(
                       color: context.colors.onSurfaceVariant,
                     ),
@@ -376,7 +376,7 @@ class TagDetailsPage extends ConsumerWidget {
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (err, stack) => ErrorStateView(
-          message: context.l10n.common_error(err.toString()),
+          message: context.requestErrorMessage(err),
           onRetry: () => ref.invalidate(tagDetailsProvider(tagId)),
         ),
       ),

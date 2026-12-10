@@ -9,6 +9,7 @@ import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 import '../../widgets/settings_page_shell.dart';
 import '../../providers/update_provider.dart';
+import '../../widgets/app_update_dialog.dart';
 import '../../../../../core/utils/app_log_store.dart';
 
 class SupportSettingsPage extends ConsumerWidget {
@@ -30,6 +31,7 @@ class SupportSettingsPage extends ConsumerWidget {
                 .when(
                   data: (updateInfo) {
                     if (updateInfo != null && updateInfo.isUpdateAvailable) {
+                      final inApp = canInstallUpdateInApp(updateInfo);
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -45,10 +47,21 @@ class SupportSettingsPage extends ConsumerWidget {
                               subtitle:
                                   l10n.settings_support_update_to_subtitle,
                               trailing: Icon(
-                                Icons.open_in_new_rounded,
+                                inApp
+                                    ? Icons.download_rounded
+                                    : Icons.open_in_new_rounded,
                                 size: 18 * context.dimensions.fontSizeFactor,
                               ),
                               onTap: () async {
+                                if (inApp) {
+                                  await showDialog<void>(
+                                    context: context,
+                                    barrierDismissible: false,
+                                    builder: (_) =>
+                                        AppUpdateDialog(updateInfo: updateInfo),
+                                  );
+                                  return;
+                                }
                                 final url = Uri.parse(updateInfo.releaseUrl);
                                 try {
                                   if (await canLaunchUrl(url)) {

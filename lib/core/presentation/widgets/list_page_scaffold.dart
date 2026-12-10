@@ -1156,9 +1156,7 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                                     ),
                                   )
                                 : ErrorStateView(
-                                    message: context.l10n.common_error(
-                                      err.toString(),
-                                    ),
+                                    message: context.requestErrorMessage(err),
                                     onRetry: widget.onRefresh,
                                   ),
                           ),
@@ -1324,10 +1322,14 @@ class _AutoHideAppBarState extends State<_AutoHideAppBar> {
       onEnd: () {
         if (!widget.visible && _blur) setState(() => _blur = false);
       },
-      child: FrostedAppBar(
-        bar: widget.bar,
-        tintAlpha: AppTheme.frostedFloatingChromeAlpha,
-        blur: _blur,
+      // A slid-out bar must not keep its actions in keyboard traversal.
+      child: ExcludeFocus(
+        excluding: !widget.visible,
+        child: FrostedAppBar(
+          bar: widget.bar,
+          tintAlpha: AppTheme.frostedFloatingChromeAlpha,
+          blur: _blur,
+        ),
       ),
     );
   }

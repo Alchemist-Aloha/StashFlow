@@ -1,0 +1,79 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:graphql/client.dart';
+import 'package:http/http.dart' as http;
+import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_deadline_client.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
+
+class _Transport extends http.BaseClient {
+  _Transport(this.handler);
+  final Future<http.StreamedResponse> Function(http.AbortableRequest) handler;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      handler(request as http.AbortableRequest);
+}
+
+void main() {
+  for (final sendHeaders in [false, true]) {
+    test(
+      'aborts at 15 seconds ${sendHeaders ? 'during transfer' : 'before headers'}',
+      () {
+        fakeAsync((clock) {
+          var aborted = false;
+          final transport = _Transport((request) async {
+            final body = StreamController<List<int>>();
+            unawaited(
+              request.abortTrigger!.then((_) {
+                aborted = true;
+                if (sendHeaders) {
+                  body.addError(http.RequestAbortedException(request.url));
+                }
+                unawaited(body.close());
+              }),
+            );
+            if (sendHeaders) {
+              body.add([123]);
+            } else {
+              await request.abortTrigger;
+              throw http.RequestAbortedException(request.url);
+            }
+            return http.StreamedResponse(body.stream, 200);
+          });
+          final client = GraphQLClient(
+            link: HttpLink(
+              'http://localhost/graphql',
+              httpClient: GraphqlDeadlineClient(
+                transport,
+                graphqlRequestTimeout,
+              ),
+            ),
+            cache: GraphQLCache(),
+            queryRequestTimeout: null,
+          );
+          QueryResult? result;
+          unawaited(
+            client.query(QueryOptions(document: gql('{ __typename }'))).then((
+              value,
+            ) {
+              result = value;
+            }),
+          );
+          clock.flushMicrotasks();
+          clock.elapse(const Duration(seconds: 14));
+          expect(aborted, isFalse);
+          expect(result, isNull);
+          clock.elapse(const Duration(seconds: 1));
+          expect(aborted, isTrue);
+          expect(
+            normalizeGraphQLException(result!.exception!).kind,
+            GraphQLFailureKind.timeout,
+          );
+        });
+      },
+    );
+  }
+}

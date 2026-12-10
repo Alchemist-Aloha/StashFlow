@@ -220,6 +220,19 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     return scenes;
   }
 
+  /// Drops confirmed deletions from the visible list immediately, then reloads
+  /// pagination with the same sort seed.
+  void removeDeletedScenes(Set<String> sceneIds) {
+    final scenes = state.value;
+    if (scenes != null && scenes.any((scene) => sceneIds.contains(scene.id))) {
+      state = AsyncData([
+        for (final scene in scenes)
+          if (!sceneIds.contains(scene.id)) scene,
+      ]);
+    }
+    ref.invalidateSelf();
+  }
+
   /// Manually refreshes the scene list and generates a new random seed.
   Future<void> refresh() async {
     ref.read(sceneRandomSeedProvider.notifier).next();

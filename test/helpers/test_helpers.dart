@@ -33,7 +33,7 @@ import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_studio.dart';
 
-abstract class MockRepositoryState<T> {
+abstract class MockRepositoryState<T> extends Fake {
   List<T> data = [];
   bool shouldThrow = false;
   String errorMessage = 'Mock error';

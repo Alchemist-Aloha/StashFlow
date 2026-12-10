@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql_flutter/graphql_flutter.dart';
@@ -39,7 +40,6 @@ void main() {
       final client = container.read(graphqlClientProvider);
       final link = client.link as HttpLink;
 
-      expect(client.queryManager.requestTimeout, graphqlRequestTimeout);
       final expectedBase64 = base64Encode(utf8.encode('alice:secret'));
       expect(link.defaultHeaders['Authorization'], 'Basic $expectedBase64');
     });
@@ -62,7 +62,6 @@ void main() {
       final client = container.read(graphqlClientProvider);
       final link = client.link as HttpLink;
 
-      expect(client.queryManager.requestTimeout, graphqlRequestTimeout);
       expect(link.defaultHeaders['Authorization'], 'Bearer some-token');
     });
   });
@@ -124,19 +123,16 @@ void main() {
       );
     });
 
-    test(
-      'defaults to https:// and preserves path for domains with paths and no scheme',
-      () {
-        expect(
-          normalizeGraphqlServerUrl('example.com/api/graphql'),
-          'https://example.com/api/graphql',
-        );
-        expect(
-          normalizeGraphqlServerUrl('localhost:8080/stash'),
-          'https://localhost:8080/stash',
-        );
-      },
-    );
+    test('defaults to https:// and preserves path for domains with paths and no scheme', () {
+      expect(
+        normalizeGraphqlServerUrl('example.com/api/graphql'),
+        'https://example.com/api/graphql',
+      );
+      expect(
+        normalizeGraphqlServerUrl('localhost:8080/stash'),
+        'https://localhost:8080/stash',
+      );
+    });
 
     test('handles trailing slashes', () {
       expect(

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../utils/l10n_extensions.dart';
 import '../theme/app_theme.dart';
 
 /// Rounded translucent label drawn over a card thumbnail corner.
@@ -15,6 +16,7 @@ class ThumbnailBadge extends StatelessWidget {
     this.iconSize,
     this.bold = false,
     this.padding = const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+    this.semanticsLabel,
     super.key,
   });
 
@@ -25,8 +27,12 @@ class ThumbnailBadge extends StatelessWidget {
     required this.compact,
     super.key,
   }) : label = (rating100 / 20).toStringAsFixed(1),
+       semanticsLabel = context.l10n.images_rating(
+         (rating100 / 20).toStringAsFixed(1),
+       ),
        icon = Icons.star,
-       iconColor = context.colors.ratingColor,
+       // The badge always sits on the black scrim, whatever the app theme.
+       iconColor = AppTheme.scrimRatingColor,
        iconSize = compact ? 10 : 14,
        bold = true,
        padding = EdgeInsets.symmetric(
@@ -48,6 +54,10 @@ class ThumbnailBadge extends StatelessWidget {
   /// Padding at UI scale 1, scaled once when rendered.
   final EdgeInsetsGeometry padding;
 
+  /// Spoken replacement for the badge's visual content, when the label alone
+  /// lacks context (such as a bare rating number).
+  final String? semanticsLabel;
+
   /// Scaled inset of a badge from its thumbnail corner.
   static double inset(BuildContext context, {required bool compact}) =>
       context.dimensions.spacingSmall * (compact ? 0.5 : 1);
@@ -62,7 +72,7 @@ class ThumbnailBadge extends StatelessWidget {
               fontWeight: bold ? FontWeight.bold : null,
             );
     final icon = this.icon;
-    return Container(
+    final badge = Container(
       padding: padding * dims.fontSizeFactor,
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.6),
@@ -82,6 +92,13 @@ class ThumbnailBadge extends StatelessWidget {
           Text(label, style: style),
         ],
       ),
+    );
+    final semanticsLabel = this.semanticsLabel;
+    if (semanticsLabel == null) return badge;
+    return Semantics(
+      label: semanticsLabel,
+      excludeSemantics: true,
+      child: badge,
     );
   }
 }

@@ -187,6 +187,12 @@
   "common_clear_logs": "cancella log",
   "common_enable_autoscroll": "attiva auto-scroll",
   "common_disable_autoscroll": "disattiva auto-scroll",
+  "request_timed_out": "La richiesta è scaduta. Riprova.",
+  "request_network_failed": "Impossibile raggiungere il server. Controlla l’indirizzo e la connessione.",
+  "request_access_denied": "Accesso negato. Controlla le credenziali e le autorizzazioni sul server.",
+  "request_invalid_response": "Il server ha inviato una risposta inattesa.",
+  "request_server_failed": "Il server non ha potuto completare la richiesta.",
+  "request_failed": "Impossibile completare la richiesta.",
   "common_retry": "Riprova",
   "common_no_items": "Nessun elemento trovato",
   "common_none": "Nessuno",
@@ -1402,5 +1408,7 @@
   "tv_player_quick_settings": "Impostazioni lettore",
   "tv_image_zoom_toggle": "Attiva/disattiva zoom",
   "tv_toggle_slideshow": "Attiva/disattiva presentazione",
-  "tv_navigation_menu": "Menu di navigazione"
+  "tv_navigation_menu": "Menu di navigazione",
+  "mini_player_semantics_label": "In riproduzione: {title}. Apri i dettagli della scena.",
+  "settings_server_url_required": "Inserisci l'URL del server."
 }

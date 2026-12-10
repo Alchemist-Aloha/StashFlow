@@ -6,6 +6,9 @@ import '../../utils/l10n_extensions.dart';
 import '../theme/app_theme.dart';
 import 'frosted_surface.dart';
 
+/// Shared expanded height for the library's sort, filter, and preset panels.
+const libraryPanelHeightFactor = 0.88;
+
 Future<T?> showFrostedPanelBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,

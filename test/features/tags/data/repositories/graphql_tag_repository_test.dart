@@ -100,51 +100,5 @@ void main() {
         '2026-01-01',
       );
     });
-
-    test('getTagById returns a tag on success', () async {
-      final data = {
-        'findTag': {
-          'id': '1',
-          'name': 'Test Tag',
-          'description': 'Tag description',
-          'image_path': 'http://localhost:9999/tag.jpg',
-          'scene_count': 10,
-          'image_count': 0,
-          'gallery_count': 0,
-          'performer_count': 0,
-          'favorite': true,
-          'aliases': ['Alias'],
-          'parents': [
-            {'id': '2', 'name': 'Parent', '__typename': 'Tag'},
-          ],
-          'children': [
-            {'id': '3', 'name': 'Child', '__typename': 'Tag'},
-          ],
-          '__typename': 'Tag',
-        },
-        '__typename': 'Query',
-      };
-
-      final mockQueryResult = QueryResult<Query$FindTag>(
-        source: QueryResultSource.network,
-        data: data,
-        options: Options$Query$FindTag(
-          variables: Variables$Query$FindTag(id: '1'),
-        ),
-      );
-
-      when(mockClient.query<Query$FindTag>(any))
-          .thenAnswer((_) async => mockQueryResult);
-
-      final result = await repository.getTagById('1');
-
-      expect(result, isA<Tag>());
-      expect(result.id, '1');
-      expect(result.name, 'Test Tag');
-      expect(result.favorite, true);
-      expect(result.aliases, ['Alias']);
-      expect(result.parents, [const TagRelation(id: '2', name: 'Parent')]);
-      expect(result.children, [const TagRelation(id: '3', name: 'Child')]);
-    });
   });
 }

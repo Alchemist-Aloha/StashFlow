@@ -67,6 +67,9 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   the theme; the action keeps a minimum 48-logical-pixel touch target. Horizontal
   strips measure this same recipe, including action height, rather than keeping
   a separate set of fixed row dimensions.
+- Scene and gallery card titles that overflow their two lines keep their start
+  and end: earlier lines wrap naturally and the last line elides its middle, so
+  file-stem suffixes stay visible.
 - Scene tagger and deduplicator share `SceneToolLayout`. Its spacing, panel
   widths, and manual icon sizes follow the UI scale; the side-column breakpoint
   reserves the corresponding scaled width. Pagination labels wrap within the
@@ -163,6 +166,16 @@ states, and overlays must retain accessible contrast.
 - Interactive icons require a tooltip or semantic label.
 - Keyboard focus order, touch targets, screen-reader labels, and disabled-state
   meaning must remain clear at every supported scale.
+- Touch platforms keep 48 dp hit areas when the UI scale shrinks a control's
+  visible size: compact buttons inherit the theme's platform tap-target size
+  instead of forcing `shrinkWrap`.
+- Content that is slid out, clipped, faded out, or otherwise hidden leaves
+  keyboard and D-pad traversal (for example the auto-hidden list app bar,
+  collapsed tag chips below the visible rows, hidden player controls, and
+  faded desktop PiP buttons). Off Android TV, any key on the player reveals its
+  hidden controls, and auto-hide waits while a control holds keyboard focus.
+- Looping decorative motion, such as the mini-player title marquee, stops and
+  renders statically when the system disables animations.
 
 ## Navigation and interaction
 
@@ -185,7 +198,10 @@ The customizable navigation model contains eight tab types:
 
 Groups, Images, and Markers are hidden by default, including when absent from
 an older saved configuration. Users may reorder tabs and change
-visibility, but at least one usable destination must remain. UI indices must map
+visibility, but at least one usable destination must remain. The compact
+bottom bar shows at most five destinations: with more than five visible tabs,
+the first four stay direct and the rest open from a trailing More sheet, which
+stays selected while one of its tabs is active. UI indices must map
 explicitly to the router's fixed branch indices. Selecting a destination first
 unwinds trailing pages pushed from other features on the outgoing branch (for
 example, a gallery and image viewer opened from performer details). Returning
@@ -421,6 +437,8 @@ Sort/filter sheets must:
   options expand and collapse, up to 88% of the modal route's available height
   rather than the full `MediaQuery` screen height; overflow scrolls inside the
   panel while actions and the outside dismiss area remain reachable;
+- give filter and saved preset panels that same expanded height, leaving their
+  actions visible while the contents scroll;
 - show the active-filter count accurately;
 - support reset and persisted defaults where offered;
 - preserve search, sort direction, and feature-specific criteria together;
@@ -569,6 +587,10 @@ scrolling content. In the scene information panel opened from
 card long-press or details, release date, rating, O-count, play count, and
 organized/interactive status belong in Details; file duration and size belong
 in Technical. These values do not appear in a separate summary chip row.
+
+Saving manual scene edits preserves organized status. Clearing the title,
+description, studio, or last URL persists the removal instead of retaining
+the previous value. Applying a scraper result still marks the scene organized.
 
 Layout contract:
 
@@ -777,16 +799,23 @@ The fullscreen image viewer supports:
   fullscreen keybind (default F) toggles fullscreen,
   leaving fullscreen on close only when the viewer entered it; web keeps
   requesting immersive system UI on open;
-- a collapsible title action row with the shared rating control, O-count
-  increment (icon and number only, styled like the rating button), download
-  (outside web), and details, spread across the available width with scrolling
-  when needed; expansion survives manual navigation, slideshow advances, and
-  hiding/showing viewer overlays;
+- fullscreen-player chrome shared with the video player (edge scrim,
+  transparent white overlay buttons, counter pills, slim progress slider): the
+  header holds Back, the title, and top-right rating and O-count (icon and
+  number only, styled like the rating button);
 - server-confirmed O-count updates patch every live image browser without
   refetching, reordering, or reseeding; pending increments are disabled per image,
   and failed requests leave the displayed count unchanged;
-- an evenly spaced bottom previous/slideshow/next row with correct endpoint
-  behavior, with desktop fullscreen next to slideshow;
+- a footer with current-position and total-count pills above a progress
+  slider that scrubs to an image (clamped to loaded items), then
+  previous/slideshow/next leading and download (outside web), details, and
+  desktop fullscreen trailing; short, wide viewports fold pills, slider, and
+  buttons into one row;
+- original-file warming for the next two and previous image (outside web),
+  with the next and previous images kept decoded in memory until they stop
+  being neighbours or the viewer closes, next first, within a shared 64 MiB
+  RGBA budget (larger neighbours stay warm on disk only); clips are never
+  prefetched as images;
 - responsive manual transitions independent of slideshow timing, with repeated
   keyboard input advancing from the intended destination and touch swipes
   resynchronizing navigation to the displayed page;
@@ -863,9 +892,14 @@ widgets must never compete for ownership.
 Responsibilities:
 
 - `video_player_provider.dart` owns session lifecycle and global player state.
+  Closing or leaving a paused scene saves a changed resume position, including
+  a seek back to zero. Checkpoints for the same scene are written in order so
+  a slow save cannot replace a newer position or drop elapsed play time.
 - `SceneVideoPlayer` decides when an inline scene may acquire playback.
   Inline containers are no wider than 16:9, including placeholders and loading
-  states; narrower video ratios retain their existing sizing. Video and scene
+  states; narrower video ratios retain their existing sizing. When the layout
+  caps the inline height, the container keeps the full available width so
+  controls are not squeezed, and the video is letterboxed inside it. Video and scene
   screenshots use contain fit against black, so wider content fits the player
   width without cropping and has black bars above and below. Fullscreen, feed,
   and PiP sizing are unchanged.
@@ -1003,8 +1037,8 @@ landscape and keyboard insets. Actions stay below the scrollable form when
 height permits and join its scroll area on short viewports. Model catalogs
 scroll their loading/error/retry states as well as results.
 The dialog stages speech-model, source/output-language, preferred downloaded
-translation-model, ASR-thread (1–8, also used by translation), audio-window
-(4–12 seconds), VAD-threshold (0.2–0.8), subtitle-delay (±5 seconds),
+translation-model, ASR-thread (1–8, default 4, also used by translation), audio-window
+(4–12 seconds, default 8), Silero VAD threshold (0.2–0.8, default 0.4), subtitle-delay (±5 seconds),
 hardware-acceleration and bilingual-display settings. Cancel
 changes neither preferences nor active inference; Apply commits one configuration.
 The next dialog restores the last applied models and inference options, including
@@ -1017,11 +1051,15 @@ for its trained languages. Short/noisy/mixed-language phrases may need a fixed
 language. A fixed source language disables automatic language detection and
 its dialog status; recognizer metadata cannot override the chosen language or
 translation routing. Selecting Auto enables detection again when applied.
-Offline recognizers use phrase-level VAD timing, not token timestamps.
+Offline recognizers use phrase-level VAD timing, not token timestamps; Whisper
+raises `max_tokens_per_second` to avoid CJK truncation, and SenseVoice enables
+inverse text normalization.
 Translation lazily loads the downloaded Marian model matching each phrase's
 source and selected output language, keeping the two most recently used models
-loaded, and translates each pair's phrases of a window in one batch. A missing
-pair stops with a localized recovery message, never a wrong-language fallback;
+loaded, normalizes all-uppercase Latin phrases to sentence case, and translates
+each pair's phrases of a window in one batch. A missing pair stops with a
+localized recovery message, never a wrong-language fallback (brief misdetected
+auto-language filler cues after an active language match pass through);
 same-language output passes through.
 
 Hardware acceleration (on by default; saved options without it default on)
@@ -1044,10 +1082,13 @@ ambient system text scaler; media-kit's default viewport-relative subtitle
 shrinking must be overridden so external SRT and generated captions retain the
 same configured font size even in small video surfaces.
 
-A separate, silent, untimed mpv PCM decoder serves configured windows with
-one-second context around them from one continuous segment that decodes ahead
-of transcription (at most 30 seconds past the latest request, then paused).
-A seek outside the decoded buffer, a source change, a failure or three minutes
+A separate, silent, untimed mpv PCM decoder serves configured contiguous windows
+from one continuous segment that decodes ahead of transcription (at most 30
+seconds past the latest request, then paused); the worker preserves Silero VAD
+and streaming recognizer state across contiguous windows (resetting on seeks,
+discontinuities, or end-of-media flush) and distributes cross-boundary cues to
+overlapping cached windows. Streaming recognizers skip near-silent windows via
+an energy gate. A seek outside the decoded buffer, a source change, a failure or three minutes
 of audio opens a new segment. It reuses the active media URL, headers and
 audio-track ID; it never changes audible playback settings. PCM output must
 be accepted before opening media. ASR (sherpa-onnx) and translation
@@ -1064,9 +1105,11 @@ the segment closes. Native errors
 are replaced with localized recovery messages, never authenticated URLs or
 transcript logs. Model removal first stops inference and releases its resources.
 
-The local `packages/stashflow_translation` package builds pinned CTranslate2
-and SentencePiece sources using CMake and Dart code assets, with a CPU Ruy
-backend, no Python runtime and no bundled weights. x86_64 targets compile
+The standalone Dart package [`marian_native`](https://github.com/Alchemist-Aloha/marian_native) builds
+pinned CTranslate2 and SentencePiece sources using CMake and Dart code assets,
+with a CPU Ruy backend, no Python runtime and no bundled weights. It takes a
+local model directory; StashFlow owns discovery, downloads and language routing.
+x86_64 targets compile
 AVX/AVX2/AVX-512 kernels with runtime dispatch when CMake's processor agrees
 with the target; Apple targets add Accelerate for float32 GEMM (int8 stays on
 Ruy). CTranslate2 offers no non-CUDA GPU backend. Android retains all three
@@ -1142,6 +1185,9 @@ current indices.
 Queue invariants:
 
 - Fresh query state replaces the relevant sequence; pagination appends to it.
+  If the selected scene is still in the replacement sequence, keep it selected
+  by ID so refreshes (including after deleting the playing scene) retain
+  previous/next navigation.
 - Selecting a scene activates the queue that supplied it.
 - Next/previous uses the active queue order.
 - Playlist selection keeps one scene-details destination above the scene list
@@ -1159,6 +1205,11 @@ Queue invariants:
 - A failed stream resolution/open must not leave the active scene and queue
   index disagreeing. Successful navigation commits the target scene by ID to
   the queue that supplied it, without overwriting a newly selected queue.
+- A confirmed deletion removes the scene from playback queues and reloads the
+  scene list without showing deleted cards or changing the random sort seed.
+  Deleting the active scene plays the next surviving scene in its queue, or
+  stops if there is no playable successor. Deleting a different scene does not
+  interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
 - Best-effort prewarming probes the scene after the active video, not the queue
@@ -1255,8 +1306,13 @@ presentation that was active before entering.
   requests are also compositor-dependent on Wayland. The Linux runner removes
   PiP-only GTK decoration margins so the window dimensions describe the video
   client area. On Wayland, video-ratio changes briefly request equal minimum
-  and maximum dimensions, wait for native resize confirmation, then restore
-  free resizing and the ratio lock. Hyprland's `keep_aspect_ratio` rule preserves
+  and maximum dimensions, wait up to two seconds for native resize
+  confirmation, then restore free resizing and the ratio lock. A compositor
+  that vetoes the size (for example umbriel's `default_floating_size_px`) keeps
+  its size and PiP playback continues; if PiP opening fails after its window
+  appears, that window is closed rather than left empty. Because the Linux PiP
+  window is frameless, thin edge and corner strips start compositor resize
+  drags. Hyprland's `keep_aspect_ratio` rule preserves
   those proportions during edge dragging without a forced initial `size`.
 
 The Windows PiP runtime smoke uses a local video of at least 30 seconds to check
@@ -1452,10 +1508,23 @@ profile-bound clients, media headers, lists, details, caches, and playback URLs
 so data cannot leak across servers. Asynchronous credential loading and auth
 operations may update runtime state only for the profile revision that started
 them; switching profiles or disposing the provider discards stale completions.
-Password profiles reauthenticate with stored credentials on activation, including
-app startup. A saved raw Cookie header is not proof of a valid session; renewal
-clears it before login and publishes the new cookie to GraphQL and media only
-after success. Failed renewal leaves no stale runtime or stored cookie header.
+Password profiles reuse an unexpired cookie from the profile- and endpoint-scoped
+native cookie jar. GraphQL and native playback wait for credentials and login
+when necessary. Stash re-signs the session on every request; the app adopts a
+rolling cookie into the jar and media headers only after the stored one has used
+half its lifetime, without rebuilding the GraphQL client. The saved profile's
+auth mode is authoritative, including edits made while the profile was
+inactive. API key, bearer, and Basic GraphQL requests also wait for credential
+hydration, so the first request after launch or a profile switch is
+authenticated. A Stash auth rejection triggers
+one shared login and one replay. Native playback checks the session before
+opening a stream. If mpv reports an open failure and Stash rejects the player's
+cookie, it reopens once at the current position with the renewed session.
+Transient login failures get a short retry; later network requests can retry
+after connectivity returns. A failed credential read does not block edits or
+later login attempts, and does not store Android credentials in plaintext
+preferences. Native password login resolves same-host HTTP-to-HTTPS upgrades
+without forwarding a credential POST.
 On web the browser keeps the HttpOnly session cookie and the cookie jar stores
 nothing, so a successful login records an in-memory session marker in its
 place; requests use browser credentials and never send it. Web password login
@@ -1464,6 +1533,18 @@ build.
 Login and credential edits wait for credential hydration. Concurrent login calls
 share one attempt for the current credential revision; profile changes, credential
 edits, and logout prevent older login results from restoring runtime auth.
+Logout cancels pending login and clears the native jar before the best-effort
+server request. A rejected replay clears the session rather than leaving a
+cookie available to later requests. Native playback uses the cookie scoped to
+the actual media URL, including its path. Saved-profile connection checks read
+only the credentials used by that profile's auth mode.
+GraphQL HTTP requests have a 15-second deadline covering session recovery and
+response transfer. Expired requests are cancelled; a visible failure offers
+Retry instead of starting another automatic attempt. Library and detail loads
+show an inline error, while failed pagination and mutations use snackbars.
+Connection checks show their result inline. Error text is localized, with a
+short Stash validation message when safe to display; stack traces and transport
+payloads are not shown in the UI.
 Saving the active password profile closes the editor only after successful login.
 On failure, the editor retains the entered values and shows a localized error;
 the saved configuration remains available, and retries update the same profile.
@@ -1531,6 +1612,7 @@ Stable and nightly builds share `.github/workflows/reusable-release.yml`.
 Version-tag pushes (`v*`) publish stable releases; pushes to `dev` publish
 nightly builds. Pushes to `main` do not create release candidates.
 Android, Linux, web, and release jobs use Ubuntu 26.04. CI uses Flutter 3.50.1
+(3.50.2 renders Linux multi-view secondary windows, such as desktop PiP, black)
 and resolves dependencies with
 `flutter pub get`
 Pub fetches the pinned media-kit fork from GitHub. Linux installs system graphics/audio runtime
@@ -1615,7 +1697,8 @@ contain the target architecture; embedded universal libraries are allowed.
   intent filter, and `tv_banner` allow the same APK to launch on Android TV
   without restricting phones or tablets.
 - One-click updates: when the latest GitHub release has an APK for the device's
-  primary ABI, the startup update dialog offers Download & Install. The APK
+  primary ABI, the startup update dialog offers Download & Install; the Support
+  settings update card opens the same dialog instead of the release page. The APK
   downloads with visible progress and cancellation into the app cache
   `app_update/` folder (the only path `AppUpdateFileProvider` exposes),
   replacing earlier downloads; it must match the release asset's SHA-256
@@ -1658,9 +1741,9 @@ dependencies use the same static MSVC runtime. Windows ARM64 uses Ruy's fallback
 CPU detection because the pinned cpuinfo does not support that platform; other
 targets retain CPU detection.
 
-The translation hook places Windows CMake intermediates under the repository's
-`build/tr/<hook-cache-key>/` directory. This preserves configuration isolation
-while avoiding MSBuild tracking-file path limits in nested Ruy targets.
+The translation hook builds in a short, per-run Windows temporary directory to
+avoid MSBuild tracking-file path limits in nested Ruy targets. The completed DLL
+is stored in the Dart hook output, not in the consuming repository.
 
 Windows builds require the Visual Studio C++ desktop toolchain and C++ ATL
 for the active MSVC toolset and target architecture (x86/x64 or ARM64).
@@ -1783,6 +1866,16 @@ interaction where browser security permits it.
   sorted scene pagination, organized results, tagged marker media, and the two
   seeded duplicate files in one group. It reads marker writes back before deleting them; mutations must
   restore fixture state.
+- Live password tests cover recovery from rejected, expired, and rolling
+  sessions, logout, authenticated playback requests, cold-start retries, HTTPS
+  upgrades, and recovery after a platform credential-read failure.
+- Suites are split by area (`api_key_library`, `password_session`,
+  `profile_auth`) and share helpers from `test/e2e/support/stash_e2e.dart`.
+- Behavior that depends on how Stash responds (schema field mapping, login and
+  session cookies, saved filters, library tasks) is tested live in e2e. Unit
+  tests use fakes only for client-side logic: filter construction, response
+  validation, error classification, and transport timing or failures a real
+  server cannot produce on demand.
 - The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
   setup, then rejects and corrects a password and switches to that profile. It
   searches and filters the seeded library, applies a server-saved sort preset,
@@ -1792,6 +1885,11 @@ interaction where browser security permits it.
   the library tabs. A fresh server read checks the scene rating and playback
   checkpoint; teardown restores both rating and activity. Run it only against
   a seeded test server.
+- `STASH_E2E_DELETE_FILES=true` selects the GUI deletion check. Run it only on
+  a disposable seeded server with its own copy of the media: it deletes a file
+  during playback, navigates forward and back with the player's transport
+  controls, and verifies that returning to the list hides the deleted card
+  without reshuffling the remaining scenes.
 - The GUI test takes `STASH_URL`, `STASH_API_KEY`, `STASH_USERNAME`, and
   `STASH_PASSWORD` via `--dart-define`. It keeps profiles in memory and writes
   session cookies to a disposable support directory. The same workflow runs it

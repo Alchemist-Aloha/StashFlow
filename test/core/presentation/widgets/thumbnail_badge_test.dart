@@ -44,8 +44,9 @@ void main() {
         final context = tester.element(find.byType(ThumbnailBadge));
         final star = tester.widget<Icon>(find.byIcon(Icons.star));
         expect(star.size, (compact ? 10 : 14) * factor);
-        expect(star.color, context.colors.ratingColor);
+        expect(star.color, AppTheme.scrimRatingColor);
         expect(find.text('4.0'), findsOneWidget);
+        expect(find.bySemanticsLabel('Rating: 4.0 / 5'), findsOneWidget);
         expect(
           ThumbnailBadge.inset(context, compact: compact),
           (compact ? 4 : 8) * factor,

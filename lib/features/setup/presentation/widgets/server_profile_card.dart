@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
+
+import '../../../../core/utils/l10n_extensions.dart';
+
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../domain/models/server_profile.dart';
@@ -195,7 +198,7 @@ class ServerProfileCard extends ConsumerWidget {
             status.when(
               data: (version) => version,
               loading: () => l10n.settings_server_checking,
-              error: (e, _) => l10n.settings_server_failed(e.toString()),
+              error: (e, _) => context.requestErrorMessage(e),
             ),
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: status.when(
@@ -204,8 +207,7 @@ class ServerProfileCard extends ConsumerWidget {
                 error: (_, _) => Theme.of(context).colorScheme.error,
               ),
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+            maxLines: status.hasError ? null : 1,
           ),
         ),
       ],

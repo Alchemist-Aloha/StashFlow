@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/middle_ellipsis_text.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:go_router/go_router.dart';
@@ -1305,7 +1306,10 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/scenes/scene/s1');
     expect(queueState.sequence.map((scene) => scene.id), ['s1', 's2']);
     expect(queueState.currentIndex, 0);
-    expect(find.textContaining('Failed to delete scene'), findsOneWidget);
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Scaffold).first),
+    )!;
+    expect(find.text(l10n.request_failed), findsOneWidget);
   });
 
   testWidgets('SceneDetailsPage removes deleted scene from playback queue', (
@@ -1511,8 +1515,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump(); // The panel re-measures the video after layout.
 
-    // The video shrinks so the panel's handle strip stays below it.
-    final video = tester.getRect(find.byType(AspectRatio).first);
+    // The video shrinks so the panel's handle strip stays below it, while the
+    // player box keeps the column width so controls are not squeezed.
+    final video = tester.getRect(find.byType(SceneVideoPlayer));
+    expect(video.width, greaterThan(video.height));
     final panel = tester.getRect(find.byKey(const Key('scene_details_panel')));
     expect(video.height, lessThan(900));
     expect(panel.top, closeTo(video.bottom, 0.5));
@@ -1615,7 +1621,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      final sceneTitle = find.text(scene.title);
+      // Card titles may be middle-elided, so match the source title.
+      final sceneTitle = find.byWidgetPredicate(
+        (w) => w is MiddleEllipsisText && w.text == scene.title,
+      );
       await tester.longPress(sceneTitle);
       await checkAndCloseSceneSheet();
 

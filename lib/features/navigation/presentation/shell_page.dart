@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,6 +36,9 @@ import '../../setup/presentation/widgets/app_update_dialog.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/tv_navigation_rail.dart';
 import '../../scenes/presentation/widgets/global_fullscreen_overlay.dart';
+
+/// Material's maximum destination count for a compact navigation bar.
+const _maxCompactDestinations = 5;
 
 class ShellPage extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
@@ -534,14 +538,48 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       }
     }
 
-    final navigationDestinations = visibleTabs
-        .map(
-          (t) => NavigationDestination(
-            icon: Icon(t.type.icon),
-            label: t.type.localizedLabel(context),
+    // Material's compact bar holds at most five destinations; beyond that the
+    // first four stay direct and the rest move behind a trailing More item.
+    final overflowStart = visibleTabs.length > _maxCompactDestinations
+        ? _maxCompactDestinations - 1
+        : visibleTabs.length;
+    final overflowTabs = visibleTabs.sublist(overflowStart);
+    final navigationDestinations = [
+      for (final t in visibleTabs.take(overflowStart))
+        NavigationDestination(
+          icon: Icon(t.type.icon),
+          label: t.type.localizedLabel(context),
+        ),
+      if (overflowTabs.isNotEmpty)
+        NavigationDestination(
+          key: const Key('compact_navigation_more'),
+          icon: const Icon(Icons.more_horiz_rounded),
+          label: context.l10n.common_more,
+        ),
+    ];
+
+    Future<void> onCompactDestinationSelected(int barIndex) async {
+      if (barIndex < overflowStart) return onDestinationSelected(barIndex);
+      final selected = await showModalBottomSheet<int>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (var i = 0; i < overflowTabs.length; i++)
+                ListTile(
+                  leading: Icon(overflowTabs[i].type.icon),
+                  title: Text(overflowTabs[i].type.localizedLabel(context)),
+                  selected: overflowStart + i == currentUiIndex,
+                  onTap: () => Navigator.pop(sheetContext, overflowStart + i),
+                ),
+            ],
           ),
-        )
-        .toList();
+        ),
+      );
+      if (selected != null && mounted) await onDestinationSelected(selected);
+    }
 
     final navigationRailDestinations = visibleTabs
         .map(
@@ -861,9 +899,13 @@ class _ShellPageState extends ConsumerState<ShellPage> {
                               onTap: () => onDestinationSelected(0),
                             )
                           : NavigationBar(
-                              selectedIndex: currentUiIndex,
+                              selectedIndex: math.min(
+                                currentUiIndex,
+                                overflowStart,
+                              ),
                               destinations: navigationDestinations,
-                              onDestinationSelected: onDestinationSelected,
+                              onDestinationSelected:
+                                  onCompactDestinationSelected,
                               labelBehavior:
                                   NavigationDestinationLabelBehavior.alwaysShow,
                               height: 72,

@@ -1035,6 +1035,103 @@ void main() {
     expect(container.read(playerStateProvider).activeScene?.id, '1');
   });
 
+  test(
+    'deleting the first playing scene starts its immediate successor',
+    () async {
+      final scenes = [
+        createTestScene('1'),
+        createTestScene('2'),
+        createTestScene('3'),
+      ];
+      final queue = container.read(playbackQueueProvider.notifier);
+      final player = container.read(playerStateProvider.notifier);
+      queue.setSequence(scenes, 0);
+      await player.attachController(
+        scenes.first,
+        mockPlayer,
+        mockVideoController,
+      );
+      player.setPlayEndBehavior(VideoEndBehavior.stop);
+      resolvedChoice = const StreamChoice(
+        url: 'https://example.test/2.mp4',
+        mimeType: 'video/mp4',
+      );
+
+      expect(await player.reconcileDeletedScenes({'1'}), isTrue);
+      expect(container.read(playerStateProvider).activeScene?.id, '2');
+      expect(queue.state.sequence.map((scene) => scene.id), ['2', '3']);
+      expect(queue.state.currentIndex, 0);
+    },
+  );
+
+  test(
+    'deleting active and adjacent scenes advances past all deletions',
+    () async {
+      final scenes = [for (var i = 1; i <= 4; i++) createTestScene('$i')];
+      final queue = container.read(playbackQueueProvider.notifier);
+      final player = container.read(playerStateProvider.notifier);
+      queue.setSequence(scenes, 1);
+      await player.attachController(scenes[1], mockPlayer, mockVideoController);
+      resolvedChoice = const StreamChoice(
+        url: 'https://example.test/4.mp4',
+        mimeType: 'video/mp4',
+      );
+
+      expect(await player.reconcileDeletedScenes({'2', '3'}), isTrue);
+      expect(container.read(playerStateProvider).activeScene?.id, '4');
+      expect(queue.state.sequence.map((scene) => scene.id), ['1', '4']);
+      expect(queue.state.currentIndex, 1);
+    },
+  );
+
+  for (final hasSuccessor in [true, false]) {
+    test(
+      'deleting playback stops with ${hasSuccessor ? 'an unresolvable' : 'no'} successor',
+      () async {
+        final scenes = [createTestScene('1'), createTestScene('2')];
+        final queue = container.read(playbackQueueProvider.notifier);
+        final player = container.read(playerStateProvider.notifier);
+        queue.setSequence(scenes, hasSuccessor ? 0 : 1);
+        final current = queue.state.sequence[queue.state.currentIndex];
+        await player.attachController(current, mockPlayer, mockVideoController);
+        player.setPlayEndBehavior(VideoEndBehavior.loop);
+
+        expect(await player.reconcileDeletedScenes({current.id}), isFalse);
+        expect(container.read(playerStateProvider).activeScene, isNull);
+        expect(queue.state.sequence.single.id, isNot(current.id));
+      },
+    );
+  }
+
+  test(
+    'deleting another scene blocks an in-flight skip to that scene',
+    () async {
+      final scenes = [createTestScene('1'), createTestScene('2')];
+      final queue = container.read(playbackQueueProvider.notifier);
+      final player = container.read(playerStateProvider.notifier);
+      queue.setSequence(scenes, 0);
+      await player.attachController(
+        scenes.first,
+        mockPlayer,
+        mockVideoController,
+      );
+      pendingResolution = Completer<StreamChoice?>();
+      final skip = player.playNext();
+      expect(await player.reconcileDeletedScenes({'2'}), isFalse);
+      pendingResolution!.complete(
+        const StreamChoice(
+          url: 'https://example.test/2.mp4',
+          mimeType: 'video/mp4',
+        ),
+      );
+
+      expect(await skip, isFalse);
+      expect(container.read(playerStateProvider).player, same(mockPlayer));
+      expect(container.read(playerStateProvider).activeScene?.id, '1');
+      expect(queue.state.sequence.single.id, '1');
+    },
+  );
+
   test('next advances transactionally and preserves full screen', () async {
     final notifier = container.read(playerStateProvider.notifier);
     final queue = container.read(playbackQueueProvider.notifier);

@@ -91,7 +91,7 @@ void main() {
     final dialogSize = tester.getSize(find.byType(SceneSavedFilterDialog));
     final screenHeight =
         tester.view.physicalSize.height / tester.view.devicePixelRatio;
-    expect(dialogSize.height, lessThan(screenHeight * 0.8));
+    expect(dialogSize.height, closeTo(screenHeight * 0.88, 0.01));
 
     expect(find.text('Enter preset name'), findsNothing);
 
@@ -313,7 +313,12 @@ void main() {
     await tester.tap(find.byType(FilledButton).last);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('save boom'), findsOneWidget);
+    expect(
+      find.text('Failed to save filter: Could not complete the request.'),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     final deleteButton = find.byIcon(Icons.delete_outline);
     await tester.ensureVisible(deleteButton);
@@ -322,6 +327,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byType(FilledButton).last);
     await tester.pumpAndSettle();
+    expect(
+      find.text('Failed to delete preset: Could not complete the request.'),
+      findsOneWidget,
+    );
   });
 }
 

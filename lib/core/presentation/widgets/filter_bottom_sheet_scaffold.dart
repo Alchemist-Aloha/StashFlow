@@ -38,7 +38,7 @@ class FilterBottomSheetScaffold extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: FractionallySizedBox(
-          heightFactor: 0.9,
+          heightFactor: libraryPanelHeightFactor,
           child: FrostedPanel(
             borderRadius: const BorderRadius.vertical(
               top: Radius.circular(AppTheme.radiusExtraLarge),

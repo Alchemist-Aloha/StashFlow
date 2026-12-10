@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/media_card_text.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/middle_ellipsis_text.dart';
 
 import '../../../helpers/test_helpers.dart';
 
@@ -48,7 +49,15 @@ void main() {
           padding.padding,
           EdgeInsets.symmetric(horizontal: 8 * scale, vertical: 4 * scale),
         );
-        final title = tester.widget<Text>(find.textContaining('A long title'));
+        final title = tester.widget<Text>(
+          find.descendant(
+            of: find.byType(MiddleEllipsisText),
+            matching: find.byType(Text),
+          ),
+        );
+        // Overflowing titles keep their ending instead of cutting it off.
+        expect(title.data, contains(String.fromCharCode(0x2026)));
+        expect(title.data, endsWith('e'));
         expect(title.style?.fontSize, context.dimensions.cardTitleFontSize);
         expect(title.maxLines, MediaCardText.titleMaxLines);
         expect(

@@ -160,6 +160,12 @@
   "common_clear_logs": "清除日志",
   "common_enable_autoscroll": "启用自动滚动",
   "common_disable_autoscroll": "禁用自动滚动",
+  "request_timed_out": "请求超时，请重试。",
+  "request_network_failed": "无法连接到服务器，请检查地址和网络连接。",
+  "request_access_denied": "访问被拒绝，请检查服务器凭据和权限。",
+  "request_invalid_response": "服务器返回了意外的响应。",
+  "request_server_failed": "服务器无法完成请求。",
+  "request_failed": "无法完成请求。",
   "common_retry": "重试",
   "common_no_items": "未找到项目",
   "common_none": "无",
@@ -1388,5 +1394,7 @@
   "tv_player_quick_settings": "播放器设置",
   "tv_image_zoom_toggle": "切换缩放",
   "tv_toggle_slideshow": "切换幻灯片",
-  "tv_navigation_menu": "导航菜单"
+  "tv_navigation_menu": "导航菜单",
+  "mini_player_semantics_label": "正在播放：{title}。打开场景详情。",
+  "settings_server_url_required": "请输入服务器 URL。"
 }

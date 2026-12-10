@@ -187,6 +187,12 @@
   "common_clear_logs": "ログをクリア",
   "common_enable_autoscroll": "自動スクロール有効",
   "common_disable_autoscroll": "自動スクロール無効",
+  "request_timed_out": "リクエストがタイムアウトしました。もう一度お試しください。",
+  "request_network_failed": "サーバーに接続できません。アドレスとネットワーク接続を確認してください。",
+  "request_access_denied": "アクセスが拒否されました。サーバーの認証情報と権限を確認してください。",
+  "request_invalid_response": "サーバーから予期しない応答がありました。",
+  "request_server_failed": "サーバーがリクエストを完了できませんでした。",
+  "request_failed": "リクエストを完了できませんでした。",
   "common_retry": "再試行",
   "common_no_items": "項目が見つかりませんでした",
   "common_none": "なし",
@@ -1402,5 +1408,7 @@
   "tv_player_quick_settings": "プレーヤー設定",
   "tv_image_zoom_toggle": "ズーム切り替え",
   "tv_toggle_slideshow": "スライドショー切り替え",
-  "tv_navigation_menu": "ナビゲーションメニュー"
+  "tv_navigation_menu": "ナビゲーションメニュー",
+  "mini_player_semantics_label": "再生中: {title}。シーンの詳細を開く。",
+  "settings_server_url_required": "サーバーの URL を入力してください。"
 }

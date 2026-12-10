@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
+import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
@@ -151,7 +152,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = context.requestErrorMessage(error);
       });
     } finally {
       if (mounted) {
@@ -323,7 +324,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _loadError = error.toString();
+        _loadError = context.requestErrorMessage(error);
       });
     }
 
@@ -398,7 +399,11 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.failed_to_save(error.toString()))),
+        SnackBar(
+          content: Text(
+            context.l10n.failed_to_save(context.requestErrorMessage(error)),
+          ),
+        ),
       );
     }
   }
@@ -841,7 +846,9 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
               },
               loading: () => const LinearProgressIndicator(),
               error: (error, _) => Text(
-                context.l10n.unable_to_load_stash_boxes(error.toString()),
+                context.l10n.unable_to_load_stash_boxes(
+                  context.requestErrorMessage(error),
+                ),
               ),
             ),
           ],
@@ -1412,13 +1419,13 @@ class _ScenePreviewPlayerState extends ConsumerState<_ScenePreviewPlayer> {
     });
 
     try {
-      final headers = ref.read(mediaPlaybackHeadersProvider);
-      final effectiveStreamUrl = ref.read(webMediaUrlProvider)(streamUrl);
+      final request = await ref.read(preparePlaybackRequestProvider)(streamUrl);
+      if (!mounted || _player != player) return;
 
       await PlayerSettingsStore(ref.read(sharedPreferencesProvider))
           .applyMpvProperties(player);
       await player.open(
-        createPlaybackMedia(effectiveStreamUrl, httpHeaders: headers),
+        createPlaybackMedia(request.url, httpHeaders: request.headers),
         play: true,
       );
     } on Object catch (error, stackTrace) {
@@ -1462,6 +1469,7 @@ class _ScenePreviewPlayerState extends ConsumerState<_ScenePreviewPlayer> {
     final controller = _controller;
     final hasActiveVideo = widget.isActive && controller != null;
     final thumbnailUrl = _thumbnailUrl;
+    final dims = context.dimensions;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
@@ -1491,69 +1499,82 @@ class _ScenePreviewPlayerState extends ConsumerState<_ScenePreviewPlayer> {
                       ),
                   ],
                 )
-              : GestureDetector(
-                  onTap: _streamUrl == null ? null : widget.onActivate,
-                  behavior: HitTestBehavior.opaque,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (thumbnailUrl != null)
-                        StashImage(
-                          key: ValueKey(
-                            'scene_preview_thumbnail_${widget.scene.id}',
-                          ),
-                          imageUrl: thumbnailUrl,
-                          fit: BoxFit.cover,
-                        )
-                      else
-                        const Center(
-                          child: Icon(
-                            Icons.movie_outlined,
-                            color: Colors.white54,
-                            size: 40,
-                          ),
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (thumbnailUrl != null)
+                      StashImage(
+                        key: ValueKey(
+                          'scene_preview_thumbnail_${widget.scene.id}',
                         ),
-                      DecoratedBox(
+                        imageUrl: thumbnailUrl,
+                        fit: BoxFit.cover,
+                      )
+                    else
+                      const Center(
+                        child: Icon(
+                          Icons.movie_outlined,
+                          color: Colors.white54,
+                          size: 40,
+                        ),
+                      ),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    Center(
+                      child: Container(
+                        key: ValueKey(
+                          'scene_preview_activate_${widget.scene.id}',
+                        ),
+                        width: dims.buttonHeight + dims.spacingSmall,
+                        height: dims.buttonHeight + dims.spacingSmall,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.28),
+                          color: Colors.black.withValues(alpha: 0.5),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white24, width: 1.5),
+                        ),
+                        child: Icon(
+                          Icons.play_arrow_rounded,
+                          color: Colors.white,
+                          size: 36 * dims.fontSizeFactor,
                         ),
                       ),
-                      Center(
-                        child: Container(
-                          key: ValueKey(
-                            'scene_preview_activate_${widget.scene.id}',
-                          ),
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white24,
-                              width: 1.5,
+                    ),
+                    if (_error != null && _error!.isNotEmpty)
+                      Positioned(
+                        left: 8,
+                        right: 8,
+                        bottom: 8,
+                        child: Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(color: Colors.white70),
+                        ),
+                      ),
+                    // Topmost so the focus highlight and ripple show over
+                    // the artwork; also gives the control a spoken name.
+                    Positioned.fill(
+                      child: Semantics(
+                        button: true,
+                        enabled: _streamUrl != null,
+                        label: context.l10n.common_play,
+                        child: Material(
+                          type: MaterialType.transparency,
+                          child: InkWell(
+                            key: ValueKey(
+                              'scene_preview_play_${widget.scene.id}',
                             ),
-                          ),
-                          child: const Icon(
-                            Icons.play_arrow_rounded,
-                            color: Colors.white,
-                            size: 36,
+                            onTap: _streamUrl == null
+                                ? null
+                                : widget.onActivate,
                           ),
                         ),
                       ),
-                      if (_error != null && _error!.isNotEmpty)
-                        Positioned(
-                          left: 8,
-                          right: 8,
-                          bottom: 8,
-                          child: Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: Colors.white70),
-                          ),
-                        ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
         ),
       ),

@@ -97,4 +97,76 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('compact navigation moves tabs past four behind More', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({
+      'navigation_tabs_config': jsonEncode([
+        for (final type in NavigationTabType.values)
+          NavigationTab(type: type, visible: true).toJson(),
+      ]),
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final router = GoRouter(
+      initialLocation: '/scenes',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => ShellPage(navigationShell: shell),
+          branches: [
+            for (final type in NavigationTabType.values)
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(
+                    path: '/${type.id}',
+                    builder: (_, _) => Scaffold(body: Text('${type.id} list')),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      child: MaterialApp.router(
+        routerConfig: router,
+        localizationsDelegates: appLocalizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(bar.destinations, hasLength(5));
+    for (final destination in find.byType(NavigationDestination).evaluate()) {
+      expect(
+        tester.getSize(find.byWidget(destination.widget)).width,
+        greaterThanOrEqualTo(48),
+      );
+    }
+
+    await tester.tap(find.byKey(const Key('compact_navigation_more')));
+    await tester.pumpAndSettle();
+    final lastTab = NavigationTabType.values.last;
+    await tester.tap(
+      find.widgetWithText(
+        ListTile,
+        lastTab.localizedLabel(tester.element(find.byType(ShellPage))),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('${lastTab.id} list'), findsOneWidget);
+    expect(
+      tester.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      4,
+    );
+    expect(tester.takeException(), isNull);
+  });
 }

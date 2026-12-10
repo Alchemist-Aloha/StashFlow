@@ -16,12 +16,14 @@ class RatingButton extends StatelessWidget {
     this.onRatingSelected,
     this.style,
     this.showValue = true,
+    this.focusNode,
   });
 
   final int? rating100;
   final VoidCallback? onPressed;
   final ValueChanged<int>? onRatingSelected;
   final ButtonStyle? style;
+  final FocusNode? focusNode;
 
   /// Media overlays may display the score separately below the button.
   final bool showValue;
@@ -30,6 +32,7 @@ class RatingButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final rating = (rating100 ?? 0).clamp(0, 100);
     return IconButton(
+      focusNode: focusNode,
       tooltip:
           '${context.l10n.common_rate} · '
           '${context.l10n.images_rating((rating / 20).toStringAsFixed(2))}',

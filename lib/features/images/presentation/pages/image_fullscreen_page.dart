@@ -18,9 +18,13 @@ import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/marquee_text.dart';
 import '../../../../core/presentation/widgets/pagination_feedback.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
-import '../../../../core/presentation/widgets/frosted_surface.dart';
+import '../../../scenes/presentation/widgets/video_controls/video_playback_controls.dart'
+    show playerEdgeGradient, playerOverlayButtonStyle;
+import '../../../scenes/presentation/widgets/video_controls/video_progress_bar.dart'
+    show PlayerCounterPill, playerProgressSliderTheme;
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/tv/tv_directional_slider.dart';
 import '../../../../core/tv/tv_key_handler.dart';
@@ -28,7 +32,6 @@ import '../../../../core/tv/tv_quick_menu.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/l10n_extensions.dart';
-import '../../../../core/utils/responsive.dart';
 import '../../../galleries/presentation/providers/gallery_details_provider.dart';
 import '../../../galleries/presentation/providers/gallery_list_provider.dart';
 import '../../domain/entities/image.dart' as entity;
@@ -65,6 +68,13 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   String? _zoomedImageId;
   // Bumped by a failed image's retry so its provider and widget reload.
   final Map<String, int> _imageRetries = {};
+  // Listeners pin the previous and next images decoded, beyond the image
+  // cache's byte budget, so paging either way shows them without a decode.
+  final Map<String, (ImageStream, ImageStreamListener)> _decodedNeighbours = {};
+
+  /// RGBA bytes the pinned neighbours may hold together (about two 8 MP
+  /// images); unknown dimensions count as zero.
+  static const _neighbourDecodeBudgetBytes = 64 * 1024 * 1024;
   Timer? _slideshowTimer;
   final _keyboardFocusNode = FocusNode(debugLabel: 'image_keyboard_shortcuts');
   FocusNode? _tvHeaderFocusNode;
@@ -78,7 +88,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   int _manualNavigationRevision = 0;
   bool _initialPageSet = false;
   bool _showOverlays = true;
-  bool _headerExpanded = false;
+  int? _scrubIndex;
   final Set<String> _pendingOCounts = {};
   // Desktop opens windowed; the header button owns window fullscreen.
   bool _desktopFullscreen = false;
@@ -124,7 +134,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     super.initState();
     if (ref.read(androidTvModeProvider)) {
       _showOverlays = false;
-      _tvHeaderFocusNode = FocusNode(debugLabel: 'image_header_expand');
+      _tvHeaderFocusNode = FocusNode(debugLabel: 'image_header_rating');
       _tvFooterFocusNode = FocusNode(debugLabel: 'image_slideshow');
       _unregisterTvLongBack = AndroidTvPlatform.registerLongBackHandler(
         _handleTvLongBack,
@@ -161,6 +171,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     _tvHeaderFocusNode?.dispose();
     _tvFooterFocusNode?.dispose();
     _pageController.dispose();
+    _releaseDecodedNeighbours((_) => true);
     _exitFullScreen();
     super.dispose();
   }
@@ -651,7 +662,11 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.failed_to_save(e.toString()))),
+          SnackBar(
+            content: Text(
+              context.l10n.failed_to_save(context.requestErrorMessage(e)),
+            ),
+          ),
         );
       }
     }
@@ -961,7 +976,9 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.details_failed_update_rating(e.toString()),
+            context.l10n.details_failed_update_rating(
+              context.requestErrorMessage(e),
+            ),
           ),
         ),
       );
@@ -998,9 +1015,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     int index,
     Map<String, String> headers,
   ) {
+    _keepNeighboursDecoded(items, index, headers);
     if (kIsWeb) return;
 
-    // Warm raw files on disk without decoding full-resolution images.
+    // Warm raw files on disk; only the direct neighbours are decoded.
     for (final i in [index + 1, index + 2, index - 1]) {
       if (i < 0 || i >= items.length || items[i].isClip) continue;
       final url = items[i].paths.image ?? items[i].paths.preview;
@@ -1010,6 +1028,51 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
           .drain<void>()
           .ignore();
     }
+  }
+
+  void _keepNeighboursDecoded(
+    List<entity.Image> items,
+    int index,
+    Map<String, String> headers,
+  ) {
+    // Next before previous, so forward paging wins when the budget is tight.
+    // Neighbours that do not fit stay warm on disk and decode on arrival.
+    var budget = _neighbourDecodeBudgetBytes;
+    final wanted = <String>{};
+    for (final i in [index + 1, index - 1]) {
+      if (i < 0 || i >= items.length || items[i].isClip) continue;
+      final url = items[i].paths.image ?? items[i].paths.preview;
+      if (url == null || url.isEmpty) continue;
+      final file = items[i].files.firstOrNull;
+      final bytes = file == null ? 0 : file.width * file.height * 4;
+      if (bytes > budget) continue;
+      budget -= bytes;
+      wanted.add(url);
+    }
+    // Pin new neighbours before releasing old ones: the page just left is
+    // still mounted, so its decoded image is reused as the new previous.
+    final configuration = createLocalImageConfiguration(context);
+    for (final url in wanted) {
+      if (_decodedNeighbours.containsKey(url)) continue;
+      final stream = StashImage.provider(
+        ref,
+        url,
+        headers: headers,
+      ).resolve(configuration);
+      // The visible page reports load errors; this listener only pins.
+      final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
+      stream.addListener(listener);
+      _decodedNeighbours[url] = (stream, listener);
+    }
+    _releaseDecodedNeighbours((url) => !wanted.contains(url));
+  }
+
+  void _releaseDecodedNeighbours(bool Function(String url) test) {
+    _decodedNeighbours.removeWhere((url, entry) {
+      if (!test(url)) return false;
+      entry.$1.removeListener(entry.$2);
+      return true;
+    });
   }
 
   Future<void> _retryImage(
@@ -1062,198 +1125,128 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     );
   }
 
+  /// Lays media chrome over the shared player scrim. The scrim ignores
+  /// pointers so swipes that start on it still reach the pager.
+  Widget _overScrim({
+    required Key key,
+    required bool atBottom,
+    required Widget child,
+  }) {
+    final theme = Theme.of(context);
+    // The fade paints past the chrome so measured clip insets stay tight.
+    const fade = 32.0;
+    return Stack(
+      key: key,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: atBottom ? -fade : 0,
+          bottom: atBottom ? 0 : -fade,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: playerEdgeGradient(atBottom: atBottom),
+              ),
+            ),
+          ),
+        ),
+        // Chrome sits on the dark scrim in every theme, so text stays white.
+        Theme(
+          data: theme.copyWith(
+            textTheme: theme.textTheme.apply(
+              bodyColor: Colors.white,
+              displayColor: Colors.white,
+            ),
+          ),
+          child: child,
+        ),
+      ],
+    );
+  }
+
   Widget _buildOverlayHeader(
     BuildContext context,
     entity.Image? currentImage,
     String displayTitle,
-    int totalItemCount,
-    double maxOverlayWidth,
-    double horizontalPadding,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
     final dims = context.dimensions;
-    final buttonStyle = IconButton.styleFrom(
-      minimumSize: const Size.square(kMinInteractiveDimension),
-      backgroundColor: colorScheme.secondaryContainer,
-      foregroundColor: colorScheme.onSecondaryContainer,
-    );
+    final buttonStyle = playerOverlayButtonStyle(context);
 
-    return Padding(
+    return _overScrim(
       key: const Key('image_viewer_header'),
-      padding: EdgeInsets.only(top: dims.spacingSmall / 2),
-      child: Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: _onOverlayPointerDown,
-        child: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxOverlayWidth),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                child: FrostedSurface(
-                  tint: colorScheme.surface.withValues(alpha: 0.78),
-                  blurSigma: 12,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.35),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: dims.spacingSmall,
-                    vertical: dims.spacingSmall / 2,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          IconButton.filledTonal(
-                            style: buttonStyle,
-                            icon: const Icon(Icons.arrow_back_rounded),
-                            onPressed: () => context.pop(),
-                            tooltip: context.l10n.common_back,
-                          ),
-                          SizedBox(width: dims.spacingSmall),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  displayTitle,
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(fontWeight: FontWeight.w600),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                SizedBox(height: dims.spacingSmall / 4),
-                                Text(
-                                  '${_currentIndex + 1} / $totalItemCount',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(width: dims.spacingSmall),
-                          Semantics(
-                            expanded: _headerExpanded,
-                            child: IconButton.filledTonal(
-                              key: const Key('image_header_expand_button'),
-                              focusNode: _tvHeaderFocusNode,
-                              style: buttonStyle,
-                              icon: Icon(
-                                _headerExpanded
-                                    ? Icons.expand_less_rounded
-                                    : Icons.expand_more_rounded,
-                              ),
-                              tooltip: _headerExpanded
-                                  ? context.l10n.details_show_less
-                                  : context.l10n.details_show_more,
-                              onPressed: () => setState(
-                                () => _headerExpanded = !_headerExpanded,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (_headerExpanded) ...[
-                        SizedBox(height: dims.spacingSmall / 2),
-                        LayoutBuilder(
-                          builder: (context, constraints) =>
-                              SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minWidth: constraints.maxWidth,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    spacing: dims.spacingSmall,
-                                    children: [
-                                      RatingButton(
-                                        key: const Key('image_rate_button'),
-                                        rating100: currentImage?.rating100,
-                                        style: buttonStyle,
-                                        onPressed: currentImage == null
-                                            ? null
-                                            : () => _showRatingDialog(
-                                                currentImage,
-                                              ),
-                                      ),
-                                      IconButton(
-                                        key: const Key('image_o_count_button'),
-                                        tooltip: context.l10n.sort_o_count,
-                                        style: buttonStyle,
-                                        onPressed:
-                                            currentImage == null ||
-                                                _pendingOCounts.contains(
-                                                  currentImage.id,
-                                                )
-                                            ? null
-                                            : () => _incrementOCount(
-                                                currentImage,
-                                              ),
-                                        icon: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              Icons.water_drop_outlined,
-                                              size: 24 * dims.fontSizeFactor,
-                                            ),
-                                            SizedBox(
-                                              width: dims.spacingSmall / 2,
-                                            ),
-                                            Text(
-                                              (currentImage?.oCounter ?? 0)
-                                                  .toString(),
-                                              style:
-                                                  context.textTheme.labelLarge,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      if (!kIsWeb)
-                                        IconButton.filledTonal(
-                                          key: const Key(
-                                            'image_download_button',
-                                          ),
-                                          style: buttonStyle,
-                                          icon: const Icon(
-                                            Icons.download_rounded,
-                                          ),
-                                          onPressed: currentImage == null
-                                              ? null
-                                              : () => _saveImageToGallery(
-                                                  currentImage,
-                                                ),
-                                          tooltip: context.l10n.common_download,
-                                        ),
-                                      IconButton.filledTonal(
-                                        key: const Key('image_info_button'),
-                                        style: buttonStyle,
-                                        icon: const Icon(
-                                          Icons.info_outline_rounded,
-                                        ),
-                                        onPressed: currentImage == null
-                                            ? null
-                                            : () =>
-                                                  ImageDetailsBottomSheet.show(
-                                                    context,
-                                                    currentImage,
-                                                  ),
-                                        tooltip: context.l10n.common_details,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
+      atBottom: false,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.all(dims.spacingSmall),
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _onOverlayPointerDown,
+            child: Row(
+              children: [
+                IconButton(
+                  style: buttonStyle,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () => context.pop(),
+                  tooltip: context.l10n.common_back,
+                ),
+                SizedBox(width: dims.spacingSmall),
+                Expanded(
+                  child: MarqueeText(
+                    text: displayTitle,
+                    style: context.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white,
+                      fontSize: context.fontSizes.body,
+                      fontWeight: FontWeight.bold,
+                      shadows: const [
+                        Shadow(
+                          blurRadius: 4,
+                          color: Colors.black54,
+                          offset: Offset(0, 2),
                         ),
                       ],
+                    ),
+                  ),
+                ),
+                SizedBox(width: dims.spacingSmall),
+                RatingButton(
+                  key: const Key('image_rate_button'),
+                  focusNode: _tvHeaderFocusNode,
+                  rating100: currentImage?.rating100,
+                  style: buttonStyle,
+                  onPressed: currentImage == null
+                      ? null
+                      : () => _showRatingDialog(currentImage),
+                ),
+                IconButton(
+                  key: const Key('image_o_count_button'),
+                  tooltip: context.l10n.sort_o_count,
+                  style: buttonStyle,
+                  onPressed:
+                      currentImage == null ||
+                          _pendingOCounts.contains(currentImage.id)
+                      ? null
+                      : () => _incrementOCount(currentImage),
+                  icon: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.water_drop_outlined,
+                        size: 24 * dims.fontSizeFactor,
+                      ),
+                      SizedBox(width: dims.spacingSmall / 2),
+                      Text(
+                        (currentImage?.oCounter ?? 0).toString(),
+                        style: context.textTheme.labelLarge?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
           ),
         ),
@@ -1261,116 +1254,190 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     );
   }
 
+  /// Jumps straight to a scrubbed position, clamped to the loaded items.
+  // shortcut: positions past the loaded page land on the last loaded image,
+  // whose arrival fetches the next page; jump further once pages load on demand.
+  void _jumpToImage(int index, int loadedItemCount) {
+    if (!_pageController.hasClients || loadedItemCount <= 0) return;
+    _clearManualNavigationTarget();
+    _pageController.jumpToPage(index.clamp(0, loadedItemCount - 1));
+  }
+
   Widget _buildOverlayFooter(
     BuildContext context,
+    entity.Image? currentImage,
     int loadedItemCount,
     int totalItemCount,
-    double maxOverlayWidth,
-    double horizontalPadding,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final dims = context.dimensions;
-    final progress = totalItemCount > 1
-        ? _currentIndex / (totalItemCount - 1)
-        : 0.0;
     final canGoPrevious = _currentIndex > 0;
     final canGoNext = _currentIndex < loadedItemCount - 1;
-    final buttonStyle = IconButton.styleFrom(
-      minimumSize: const Size.square(kMinInteractiveDimension),
+    final canScrub = totalItemCount > 1;
+    final maxIndex = canScrub ? totalItemCount - 1 : 1;
+    final shownIndex = (_scrubIndex ?? _currentIndex).clamp(0, maxIndex);
+    final buttonStyle = playerOverlayButtonStyle(context);
+    // Short, wide screens fold everything into one row to leave room for the
+    // media; other screens stack pills, bar and buttons like the video player.
+    final viewport = MediaQuery.sizeOf(context);
+    final compactFooter = viewport.height < 480 && viewport.width >= 600;
+    void scrub(double value) => setState(() => _scrubIndex = value.round());
+
+    final position = PlayerCounterPill(
+      '${shownIndex + 1}',
+      key: const Key('image_position_pill'),
+      compact: compactFooter,
+    );
+    final total = PlayerCounterPill(
+      '$totalItemCount',
+      key: const Key('image_total_pill'),
+      compact: compactFooter,
+    );
+    final bar = SliderTheme(
+      data: playerProgressSliderTheme(context).copyWith(
+        // One division per image; thousands of ticks would be noise.
+        tickMarkShape: SliderTickMarkShape.noTickMark,
+        showValueIndicator: ShowValueIndicator.never,
+      ),
+      child: TvDirectionalSlider(
+        child: Slider(
+          key: const Key('image_progress_bar'),
+          max: maxIndex.toDouble(),
+          value: shownIndex.toDouble(),
+          divisions: canScrub ? maxIndex : null,
+          semanticFormatterCallback: (value) =>
+              '${value.round() + 1} / $totalItemCount',
+          onChangeStart: canScrub ? scrub : null,
+          onChanged: canScrub ? scrub : null,
+          onChangeEnd: canScrub
+              ? (value) {
+                  setState(() => _scrubIndex = null);
+                  _jumpToImage(value.round(), loadedItemCount);
+                }
+              : null,
+        ),
+      ),
     );
 
-    return Padding(
-      key: const Key('image_viewer_footer'),
-      padding: EdgeInsets.only(bottom: dims.spacingSmall / 2),
-      child: Listener(
-        behavior: HitTestBehavior.translucent,
-        onPointerDown: _onOverlayPointerDown,
-        child: SafeArea(
-          top: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxOverlayWidth),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
-                child: FrostedSurface(
-                  tint: colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.72,
-                  ),
-                  blurSigma: 10,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: dims.spacingMedium,
-                    vertical: dims.spacingSmall / 2,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton.filledTonal(
-                            key: const Key('image_previous_button'),
-                            style: buttonStyle,
-                            icon: const Icon(Icons.chevron_left_rounded),
-                            tooltip: context.l10n.common_previous,
-                            onPressed: canGoPrevious
-                                ? _goToPreviousImage
-                                : null,
-                          ),
-                          IconButton.filledTonal(
-                            key: const Key('image_slideshow_button'),
-                            focusNode: _tvFooterFocusNode,
-                            style: buttonStyle,
-                            icon: Icon(
-                              _isSlideshowPlaying
-                                  ? Icons.stop_rounded
-                                  : Icons.slideshow_rounded,
-                            ),
-                            onPressed: () => _toggleSlideshow(loadedItemCount),
-                            tooltip: _isSlideshowPlaying
-                                ? context.l10n.common_pause
-                                : context.l10n.images_slideshow_start_title,
-                          ),
-                          if (_isDesktop)
-                            IconButton.filledTonal(
-                              key: const Key('image_fullscreen_toggle_button'),
-                              style: buttonStyle,
-                              icon: Icon(
-                                _desktopFullscreen
-                                    ? Icons.fullscreen_exit_rounded
-                                    : Icons.fullscreen_rounded,
-                              ),
-                              onPressed: _toggleDesktopFullscreen,
-                              tooltip: _desktopFullscreen
-                                  ? context.l10n.common_exit_fullscreen
-                                  : context.l10n.common_toggle_fullscreen,
-                            ),
-                          IconButton.filledTonal(
-                            key: const Key('image_next_button'),
-                            style: buttonStyle,
-                            icon: const Icon(Icons.chevron_right_rounded),
-                            tooltip: context.l10n.common_next,
-                            onPressed: canGoNext
-                                ? () => _goToNextImage(loadedItemCount)
-                                : null,
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: dims.spacingSmall / 2),
-                      LinearProgressIndicator(
-                        key: const Key('image_progress_bar'),
-                        value: progress,
-                        minHeight: 6,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                    ],
-                  ),
+    final transport = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('image_previous_button'),
+          style: buttonStyle,
+          icon: const Icon(Icons.skip_previous_rounded),
+          tooltip: context.l10n.common_previous,
+          onPressed: canGoPrevious ? _goToPreviousImage : null,
+        ),
+        IconButton(
+          key: const Key('image_slideshow_button'),
+          focusNode: _tvFooterFocusNode,
+          style: buttonStyle,
+          icon: Icon(
+            _isSlideshowPlaying ? Icons.pause_rounded : Icons.slideshow_rounded,
+          ),
+          onPressed: () => _toggleSlideshow(loadedItemCount),
+          tooltip: _isSlideshowPlaying
+              ? context.l10n.common_pause
+              : context.l10n.images_slideshow_start_title,
+        ),
+        IconButton(
+          key: const Key('image_next_button'),
+          style: buttonStyle,
+          icon: const Icon(Icons.skip_next_rounded),
+          tooltip: context.l10n.common_next,
+          onPressed: canGoNext ? () => _goToNextImage(loadedItemCount) : null,
+        ),
+      ],
+    );
+    final utilities = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!kIsWeb)
+          IconButton(
+            key: const Key('image_download_button'),
+            style: buttonStyle,
+            icon: const Icon(Icons.download_rounded),
+            onPressed: currentImage == null
+                ? null
+                : () => _saveImageToGallery(currentImage),
+            tooltip: context.l10n.common_download,
+          ),
+        IconButton(
+          key: const Key('image_info_button'),
+          style: buttonStyle,
+          icon: const Icon(Icons.info_outline_rounded),
+          onPressed: currentImage == null
+              ? null
+              : () => ImageDetailsBottomSheet.show(context, currentImage),
+          tooltip: context.l10n.common_details,
+        ),
+        if (_isDesktop)
+          IconButton(
+            key: const Key('image_fullscreen_toggle_button'),
+            style: buttonStyle,
+            icon: Icon(
+              _desktopFullscreen
+                  ? Icons.fullscreen_exit_rounded
+                  : Icons.fullscreen_rounded,
+            ),
+            onPressed: _toggleDesktopFullscreen,
+            tooltip: _desktopFullscreen
+                ? context.l10n.common_exit_fullscreen
+                : context.l10n.common_toggle_fullscreen,
+          ),
+      ],
+    );
+
+    final Widget content;
+    if (compactFooter) {
+      content = Row(
+        children: [
+          transport,
+          position,
+          Expanded(child: bar),
+          total,
+          utilities,
+        ],
+      );
+    } else {
+      content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Row(children: [position, const Spacer(), total]),
+          ),
+          const SizedBox(height: 4),
+          bar,
+          const SizedBox(height: 2),
+          // Like the video player: transport leads, utilities trail, and the
+          // row scrolls instead of overflowing at large text scales.
+          LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [transport, utilities],
                 ),
               ),
             ),
+          ),
+        ],
+      );
+    }
+
+    return _overScrim(
+      key: const Key('image_viewer_footer'),
+      atBottom: true,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 0, 6, 6),
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: _onOverlayPointerDown,
+            child: content,
           ),
         ),
       ),
@@ -1435,7 +1502,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
         backgroundColor: Colors.black,
         body: Center(child: CircularProgressIndicator()),
       ),
-      error: (e, s) => _statusPage(context.l10n.common_error(e.toString())),
+      error: (e, s) => _statusPage(context.requestErrorMessage(e)),
       data: (items) {
         final Map<ShortcutActivator, VoidCallback> bindings = {};
         for (var entry in keybinds.binds.entries) {
@@ -1529,33 +1596,20 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                 : null,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final isWideLayout =
-                    constraints.maxWidth >= Responsive.tabletBreakpoint;
                 final scrollDirection = useVerticalSwipe
                     ? Axis.vertical
                     : Axis.horizontal;
-                final maxOverlayWidth = isWideLayout
-                    ? 720.0
-                    : constraints.maxWidth;
-                final horizontalPadding = isWideLayout
-                    ? context.dimensions.spacingLarge
-                    : context.dimensions.spacingSmall;
-
                 if (_showOverlays) _measureChrome();
                 final header = _buildOverlayHeader(
                   context,
                   currentImage,
                   displayTitle,
-                  totalItemCount,
-                  maxOverlayWidth,
-                  horizontalPadding,
                 );
                 final footer = _buildOverlayFooter(
                   context,
+                  currentImage,
                   items.length,
                   totalItemCount,
-                  maxOverlayWidth,
-                  horizontalPadding,
                 );
                 return Listener(
                   behavior: HitTestBehavior.translucent,

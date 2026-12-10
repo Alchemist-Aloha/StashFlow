@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_cue.dart';
 import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_model_store.dart';
+import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
 import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_session.dart';
 import 'package:stash_app_flutter/features/scenes/data/local_captions/local_caption_model.dart';
 
@@ -223,7 +224,7 @@ void main() {
     session.tick();
     await Future<void>.delayed(Duration.zero);
     session.tick();
-    expect(requested.take(2), [Duration.zero, const Duration(seconds: 60)]);
+    expect(requested.take(2), [Duration.zero, const Duration(seconds: 56)]);
     expect(frames.any((f) => f.text == 'old'), isFalse);
     expect(frames.last.text, 'new');
     expect(cancels, 1);
@@ -317,6 +318,65 @@ void main() {
       await session.close();
       session.tick();
       expect(frames.length, count);
+    },
+  );
+
+  test('CaptionOptions defaults match benchmarked tuning', () {
+    const defaults = CaptionOptions();
+    expect(defaults.threads, 4);
+    expect(defaults.windowSeconds, 8);
+    expect(defaults.speechThreshold, 0.4);
+  });
+
+  test(
+    'captionNormalizeForTranslation sentence-cases ALL-CAPS Latin text only',
+    () {
+      expect(
+        captionNormalizeForTranslation('CONCORD RETURNED TO ITS PLACE.'),
+        'Concord returned to its place.',
+      );
+      expect(captionNormalizeForTranslation('Hello World'), 'Hello World');
+      expect(captionNormalizeForTranslation('你好，世界'), '你好，世界');
+      expect(captionNormalizeForTranslation('OK'), 'OK');
+    },
+  );
+
+  test(
+    'cross-boundary cues from look-ahead populate earlier cached windows',
+    () async {
+      var position = const Duration(seconds: 1);
+      final frames = <CaptionFrame>[];
+      final session = CaptionSession(
+        position: () => position,
+        duration: () => const Duration(seconds: 16),
+        windowDuration: const Duration(seconds: 8),
+        cancelDecode: () {},
+        onFrame: frames.add,
+        process: (start, end) async {
+          if (start == Duration.zero) {
+            return const [
+              CaptionCue(Duration.zero, Duration(seconds: 4), 'first'),
+            ];
+          }
+          return const [
+            CaptionCue(Duration(seconds: 6), Duration(seconds: 10), 'bridged'),
+          ];
+        },
+      );
+      // Process window 0, then look-ahead window 1.
+      session.tick();
+      await Future<void>.delayed(Duration.zero);
+      session.tick();
+      await Future<void>.delayed(Duration.zero);
+      // Advancing to 7s (still inside window 0) should display the bridged cue.
+      position = const Duration(seconds: 7);
+      session.tick();
+      expect(frames.last.text, 'bridged');
+      // Advancing to 9s (window 1) should also display the bridged cue.
+      position = const Duration(seconds: 9);
+      session.tick();
+      expect(frames.last.text, 'bridged');
+      await session.close();
     },
   );
 }

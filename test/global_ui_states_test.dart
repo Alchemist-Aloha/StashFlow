@@ -99,7 +99,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.errorView(message: 'Network Error'), findsOneWidget);
+      // Unclassified failures show localized text, not the raw exception.
+      expect(
+        find.errorView(
+          message: AppLocalizations.of(tester.element(find.byType(ScenesPage)))!
+              .request_failed,
+        ),
+        findsOneWidget,
+      );
       expect(find.retryButton(), findsOneWidget);
 
       // Change mock to success
@@ -129,7 +136,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.errorView(message: 'Failed to fetch performers'),
+        find.errorView(
+          message: AppLocalizations.of(
+            tester.element(find.byType(PerformersPage)),
+          )!.request_failed,
+        ),
         findsOneWidget,
       );
 

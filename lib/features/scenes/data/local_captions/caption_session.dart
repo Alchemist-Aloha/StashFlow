@@ -39,7 +39,7 @@ class CaptionSession {
   int _generation = 0;
   Duration? _lastPosition;
   CaptionFrame? _lastFrame;
-  static const window = Duration(seconds: 6);
+  static const window = Duration(seconds: 8);
 
   void start() {
     tick();
@@ -114,7 +114,24 @@ class CaptionSession {
     try {
       final cues = await process(start, end);
       if (_disposed || generation != _generation) return;
-      _cache[index] = cues;
+      final bucket = _cache.putIfAbsent(index, () => <CaptionCue>[]);
+      final windowMs = windowDuration.inMilliseconds;
+      for (final cue in cues) {
+        if (!bucket.contains(cue)) bucket.add(cue);
+        // Continuous VAD phrases can start in the preceding window; distribute
+        // them to every already-cached window bucket they overlap.
+        if (cue.end > cue.start) {
+          final firstBucket = cue.start.inMilliseconds ~/ windowMs;
+          final lastBucket = (cue.end.inMilliseconds - 1) ~/ windowMs;
+          for (var b = firstBucket; b <= lastBucket; b++) {
+            if (b == index) continue;
+            final target = _cache[b];
+            if (target != null && !target.contains(cue)) {
+              target.add(cue);
+            }
+          }
+        }
+      }
       // Session-local text only, bounded to 32 processing windows.
       if (_cache.length > 32) _cache.remove(_cache.keys.first);
     } on Object catch (error) {

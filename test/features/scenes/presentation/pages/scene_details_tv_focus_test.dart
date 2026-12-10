@@ -145,6 +145,11 @@ void main() {
     await tester.ensureVisible(firstTag);
     Focus.of(tester.element(firstTag)).requestFocus();
     await tester.pumpAndSettle();
+    // Collapsed chips clipped below the visible rows take no focus.
+    expect(
+      Focus.of(tester.element(find.text('Tag number 5'))).canRequestFocus,
+      isFalse,
+    );
 
     final performerTile = find.ancestor(
       of: find.textContaining('Performer One'),

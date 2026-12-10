@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_de.dart';
@@ -85,8 +85,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -94,9 +93,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -1325,6 +1322,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Disable auto-scroll'**
   String get common_disable_autoscroll;
+
+  /// No description provided for @request_timed_out.
+  ///
+  /// In en, this message translates to:
+  /// **'The request timed out. Try again.'**
+  String get request_timed_out;
+
+  /// No description provided for @request_network_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the server. Check the address and your connection.'**
+  String get request_network_failed;
+
+  /// No description provided for @request_access_denied.
+  ///
+  /// In en, this message translates to:
+  /// **'Access denied. Check your server credentials and permissions.'**
+  String get request_access_denied;
+
+  /// No description provided for @request_invalid_response.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent an unexpected response.'**
+  String get request_invalid_response;
+
+  /// No description provided for @request_server_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server could not complete the request.'**
+  String get request_server_failed;
+
+  /// No description provided for @request_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not complete the request.'**
+  String get request_failed;
 
   /// No description provided for @common_retry.
   ///
@@ -7535,6 +7568,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Navigation menu'**
   String get tv_navigation_menu;
+
+  /// No description provided for @mini_player_semantics_label.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing: {title}. Open scene details.'**
+  String mini_player_semantics_label(String title);
+
+  /// No description provided for @settings_server_url_required.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server URL.'**
+  String get settings_server_url_required;
 }
 
 class _AppLocalizationsDelegate
