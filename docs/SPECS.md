@@ -436,7 +436,9 @@ Sort/filter sheets must:
 - size sort sheets to their visible content, growing and shrinking as advanced
   options expand and collapse, up to 88% of the modal route's available height
   rather than the full `MediaQuery` screen height; overflow scrolls inside the
-  panel while actions and the outside dismiss area remain reachable;
+  panel while actions and the outside dismiss area remain reachable; the header
+  stays pinned above the options, so dragging it down dismisses the sheet,
+  except in sheets shorter than nine button heights, where it scrolls with them;
 - give filter and saved preset panels that same expanded height, leaving their
   actions visible while the contents scroll;
 - show the active-filter count accurately;
@@ -609,7 +611,10 @@ Layout contract:
   where the related-content column keeps its own scrolling. Vertical swipes on
   the inline video or the panel handle move the panel. Dragging the content
   scrolls it first; only a drag that continues past either end of the content
-  moves the panel, and flings never do. The normal content and the scene
+  moves the panel, and scroll flings never do. Releasing any drag that moved
+  the panel faster than 700 logical pixels per second springs it to its highest
+  or lowest position in the release direction; a slower release leaves it where
+  the finger lifted. The normal content and the scene
   information panel share the handle. The scene title (at most two lines) and
   the information panel's header stay pinned above their scrolling content,
   and vertical swipes on them move the panel like the handle.

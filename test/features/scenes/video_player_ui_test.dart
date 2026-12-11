@@ -679,6 +679,46 @@ void main() {
     },
   );
 
+  testWidgets('SceneDetailsPage panel flings to its ends on a fast release', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final mockRepo = MockGraphQLSceneRepository()..withData([testScene]);
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+      child: SceneDetailsPage(sceneId: testScene.id),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    final handle = find.byKey(const Key('scene_panel_handle'));
+    final panel = find.byKey(const Key('scene_details_panel'));
+    double panelTop() => tester.getTopLeft(panel).dy;
+    final restingTop = panelTop();
+
+    // A slow drag stops where the finger lifts.
+    final gesture = await tester.startGesture(tester.getCenter(handle));
+    for (var i = 0; i < 10; i++) {
+      await gesture.moveBy(const Offset(0, -10));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(panelTop(), closeTo(restingTop - 100, 1));
+
+    // A short fast flick springs to the top, then back to the bottom.
+    await tester.fling(handle, const Offset(0, -60), 2000);
+    await tester.pumpAndSettle();
+    expect(panelTop(), closeTo(1000 * 0.12, 0.5));
+    await tester.fling(handle, const Offset(0, 60), 2000);
+    await tester.pumpAndSettle();
+    expect(panelTop(), closeTo(restingTop, 0.5));
+  });
+
   testWidgets(
     'SceneDetailsPage panel rises over the fixed video and swaps to info',
     (tester) async {

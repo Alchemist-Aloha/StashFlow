@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart' show VelocityTracker;
+import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart' show RenderWrap;
 
 import '../../../../core/data/preferences/one_time_tips.dart';
@@ -2242,7 +2244,9 @@ class _AddMarkerDialogState extends State<_AddMarkerDialog> {
 /// and expands to [_maxPanelFraction] of the available height. Vertical drags on
 /// the video or the panel handle move the panel. Dragging the content scrolls it
 /// first; only a drag that continues past either end of the content moves the
-/// panel. Flings that reach an end do not.
+/// panel. Scroll flings that reach an end do not, but releasing a drag that
+/// moved the panel faster than [_ScenePanelLayoutState._minFlingVelocity]
+/// springs it to its highest or lowest position; a slower release stays put.
 class _ScenePanelLayout extends StatefulWidget {
   const _ScenePanelLayout({required this.video, required this.panel});
 
@@ -2259,8 +2263,16 @@ class _ScenePanelLayout extends StatefulWidget {
   State<_ScenePanelLayout> createState() => _ScenePanelLayoutState();
 }
 
-class _ScenePanelLayoutState extends State<_ScenePanelLayout> {
+class _ScenePanelLayoutState extends State<_ScenePanelLayout>
+    with SingleTickerProviderStateMixin {
   static const _maxPanelFraction = 0.88;
+
+  /// Release speed in logical pixels per second, as Material bottom sheets use.
+  static const _minFlingVelocity = 700.0;
+  static final _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 500,
+  );
 
   final _videoKey = GlobalKey();
   double? _videoHeight;
@@ -2276,10 +2288,62 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout> {
   double get _currentSize =>
       (_size.value ?? _minSize).clamp(_minSize, _maxPanelFraction);
 
+  late final AnimationController _fling =
+      AnimationController.unbounded(vsync: this)..addListener(
+        () => _size.value = _fling.value.clamp(_minSize, _maxPanelFraction),
+      );
+
+  /// Tracks the first pointer of every gesture, whichever child handles it, so
+  /// the release velocity is known for drags from the video, handle, headers,
+  /// and content overscroll alike.
+  int? _pointer;
+  VelocityTracker? _tracker;
+  bool _movedByPointer = false;
+
   @override
   void dispose() {
+    _fling.dispose();
     _size.dispose();
     super.dispose();
+  }
+
+  void _onPointerDown(PointerDownEvent event) {
+    if (_pointer != null) return;
+    _fling.stop();
+    _pointer = event.pointer;
+    _movedByPointer = false;
+    _tracker = VelocityTracker.withKind(event.kind)
+      ..addPosition(event.timeStamp, event.position);
+  }
+
+  void _onPointerMove(PointerMoveEvent event) {
+    if (event.pointer == _pointer) {
+      _tracker?.addPosition(event.timeStamp, event.position);
+    }
+  }
+
+  void _onPointerUp(PointerUpEvent event) {
+    if (event.pointer != _pointer) return;
+    final velocity = _tracker!.getVelocity().pixelsPerSecond.dy;
+    _onPointerCancel(null);
+    if (!_movedByPointer || velocity.abs() < _minFlingVelocity) return;
+    final target = velocity < 0 ? _maxPanelFraction : _minSize;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _size.value = target;
+      return;
+    }
+    final from = _currentSize;
+    _fling
+      ..value = from
+      ..animateWith(
+        SpringSimulation(_spring, from, target, -velocity / _height),
+      );
+  }
+
+  void _onPointerCancel(PointerCancelEvent? event) {
+    if (event != null && event.pointer != _pointer) return;
+    _pointer = null;
+    _tracker = null;
   }
 
   void _measureVideo() {
@@ -2298,6 +2362,7 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout> {
     final current = _currentSize;
     final next = (current - dy / _height).clamp(_minSize, _maxPanelFraction);
     if (next == current) return false;
+    _movedByPointer = true;
     _size.value = next;
     return true;
   }
@@ -2335,55 +2400,61 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout> {
           ),
           overscroll: false,
         );
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: NotificationListener<SizeChangedLayoutNotification>(
-                onNotification: (_) {
-                  _measureVideo();
-                  return true;
-                },
-                child: SizeChangedLayoutNotifier(
-                  child: KeyedSubtree(
-                    key: _videoKey,
-                    child: widget.video(_dragPanel, _height * (1 - peek)),
+        return Listener(
+          onPointerDown: _onPointerDown,
+          onPointerMove: _onPointerMove,
+          onPointerUp: _onPointerUp,
+          onPointerCancel: _onPointerCancel,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: NotificationListener<SizeChangedLayoutNotification>(
+                  onNotification: (_) {
+                    _measureVideo();
+                    return true;
+                  },
+                  child: SizeChangedLayoutNotifier(
+                    child: KeyedSubtree(
+                      key: _videoKey,
+                      child: widget.video(_dragPanel, _height * (1 - peek)),
+                    ),
                   ),
                 ),
               ),
-            ),
-            ValueListenableBuilder<double?>(
-              valueListenable: _size,
-              builder: (context, _, panel) => Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: _currentSize * _height,
-                child: panel!,
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  NotificationListener<OverscrollNotification>(
-                    onNotification: _onOverscroll,
-                    child: ScrollConfiguration(
-                      behavior: scrollBehavior,
-                      child: widget.panel(_dragPanel),
+              ValueListenableBuilder<double?>(
+                valueListenable: _size,
+                builder: (context, _, panel) => Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: _currentSize * _height,
+                  child: panel!,
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    NotificationListener<OverscrollNotification>(
+                      onNotification: _onOverscroll,
+                      child: ScrollConfiguration(
+                        behavior: scrollBehavior,
+                        child: widget.panel(_dragPanel),
+                      ),
                     ),
-                  ),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: _PanelDragHandle(onDrag: _dragPanel),
-                  ),
-                ],
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: _PanelDragHandle(onDrag: _dragPanel),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );
