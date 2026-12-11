@@ -81,10 +81,10 @@ void main() {
     expect(newer(121, 120, 'abc1234'), isTrue);
     expect(newer(120, 121, 'def5678'), isFalse);
     expect(newer(120, 120, 'abc1234def'), isFalse);
-    expect(newer(120, 120, 'def5678'), isTrue);
+    expect(newer(120, 120, 'def5678'), isFalse);
     expect(newer(null, 120, 'abc1234'), isFalse);
     expect(newer(null, 120, ''), isTrue);
-    expect(newer(120, 120, ''), isTrue);
+    expect(newer(120, 120, ''), isFalse);
   });
 
   for (final nightly in [false, true]) {

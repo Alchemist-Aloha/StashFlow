@@ -83,9 +83,9 @@ String? nightlyReleaseCommit(String? body) =>
 
 /// Whether a rolling nightly is newer than the running build.
 ///
-/// Build numbers increase on every push, so a higher nightly build wins. At
-/// equal or unknown build numbers, a differing commit counts as newer, and
-/// builds without a commit (local/dev) treat the nightly as newer.
+/// Build numbers increase on every push, so only a higher nightly build is
+/// newer. When either build number is unknown, a differing commit counts as
+/// newer, and builds without a commit (local/dev) treat the nightly as newer.
 @visibleForTesting
 bool isNightlyNewer({
   required int? nightlyBuild,
@@ -94,7 +94,7 @@ bool isNightlyNewer({
   required String installedCommit,
 }) {
   if (nightlyBuild != null && installedBuild != null) {
-    if (nightlyBuild != installedBuild) return nightlyBuild > installedBuild;
+    return nightlyBuild > installedBuild;
   }
   return installedCommit.isEmpty ||
       !(installedCommit.startsWith(nightlyCommit) ||
