@@ -7,7 +7,9 @@ part 'update_info.g.dart';
 ///
 /// Parameters:
 /// - `isUpdateAvailable` (bool): Whether a newer version is available.
-/// - `latestVersion` (String): The tag name of the latest release.
+/// - `latestVersion` (String): The release label shown to the user.
+/// - `nightlyReleaseId` (String?): Full nightly version including build number,
+///   or the release commit when versioned assets are unavailable.
 /// - `currentVersion` (String): The current version of the application.
 /// - `releaseUrl` (String): The URL to the latest release on GitHub.
 /// - `releaseNotes` (String?): Optional release notes for the update.
@@ -32,6 +34,7 @@ abstract class UpdateInfo with _$UpdateInfo {
     required String latestVersion,
     required String currentVersion,
     required String releaseUrl,
+    String? nightlyReleaseId,
     String? releaseNotes,
     String? androidApkUrl,
     String? androidApkSha256,

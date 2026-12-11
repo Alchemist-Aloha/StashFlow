@@ -12,7 +12,6 @@ import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../data/android_update_installer.dart';
 import '../../domain/entities/update_info.dart';
-import '../providers/update_provider.dart';
 
 /// Whether [info] ships an APK this Android device can download and install
 /// in-app, instead of only linking to the release page.
@@ -27,8 +26,7 @@ enum _UpdatePhase { idle, downloading, ready, permissionRequired, failed }
 ///
 /// On Android, when the release ships an APK for this device's ABI, the dialog
 /// downloads it in-app and opens the system installer. Every other platform
-/// links to the release page. Any user decision marks the daily startup check
-/// as done.
+/// links to the release page.
 class AppUpdateDialog extends ConsumerStatefulWidget {
   const AppUpdateDialog({required this.updateInfo, super.key});
 
@@ -65,13 +63,7 @@ class _AppUpdateDialogState extends ConsumerState<AppUpdateDialog> {
     super.dispose();
   }
 
-  void _markChecked() =>
-      ref.read(startupUpdateCheckProvider.notifier).markChecked();
-
-  void _close() {
-    _markChecked();
-    Navigator.pop(context);
-  }
+  void _close() => Navigator.pop(context);
 
   Future<void> _openReleasePage() async {
     final url = Uri.parse(widget.updateInfo.releaseUrl);
@@ -91,7 +83,6 @@ class _AppUpdateDialogState extends ConsumerState<AppUpdateDialog> {
   }
 
   Future<void> _download() async {
-    _markChecked();
     final cancelToken = CancelToken();
     _cancelToken = cancelToken;
     setState(() {

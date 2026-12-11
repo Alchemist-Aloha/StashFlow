@@ -1713,7 +1713,9 @@ contain the target architecture; embedded universal libraries are allowed.
   Failures offer retry and the release page. Downloaded APKs are deleted once
   the installed version is current.
 - Support settings show the full installed version with its build number,
-  for example `StashFlow 1.46.0+119`.
+  for example `StashFlow 1.46.0+119`. Opening Support checks the selected
+  channel again, independently of startup notices. Changing channels also
+  refreshes the update card.
 - Update channel: Support settings choose Stable (default, `releases/latest`,
   semver comparison) or Nightly (the rolling `nightly` release). Release builds
   embed their commit via `--dart-define=STASHFLOW_COMMIT`. A nightly is newer
@@ -1721,10 +1723,13 @@ contain the target architecture; embedded universal libraries are allowed.
   build number; an equal build number is not an update. When either build
   number is unreadable, it is newer when the `Commit:` SHA in its release body
   differs from the build's commit, and builds without a commit always treat it
-  as newer. The startup check
-  runs at most once per 24 hours unless the Developer setting "Always show
-  update dialog at startup" is on, which shows the dialog on every launch even
-  when current.
+  as newer. During a rolling release, use the highest published build and
+  offer only APKs for that build.
+- Check for updates on every startup. Show the automatic dialog at most once
+  per release in 24 hours, keyed by stable tag or full nightly version
+  (including build number, falling back to commit for unversioned assets).
+  A newer release can prompt immediately. The Developer setting "Always show
+  update dialog at startup" bypasses this limit even when current.
 - Audio service, PiP, and notification behavior must continue to work after
   build or lifecycle changes.
 
