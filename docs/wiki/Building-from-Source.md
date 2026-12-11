@@ -8,8 +8,8 @@ This guide explains how to build StashFlow from source for any supported platfor
 
 | Tool | Version | Notes |
 |------|---------|-------|
-| [Flutter SDK](https://docs.flutter.dev/get-started/install) | 3.47.9 or newer | Bundles Dart; current CI pins 3.47.9 |
-| Dart SDK | `^3.13.0` | Declared in `pubspec.yaml` |
+| [Flutter SDK](https://docs.flutter.dev/get-started/install) | 3.50.1 or newer | Bundles Dart; match CI's 3.50.1 pin for Linux PiP (3.50.2 renders secondary windows black) |
+| Dart SDK | `^3.14.0` | Declared in `pubspec.yaml` |
 | [Android Studio](https://developer.android.com/studio) | latest | Android SDK; StashFlow targets API 24+ |
 | [Xcode](https://developer.apple.com/xcode/) | latest | macOS builds only |
 | [Git](https://git-scm.com/) | any | |
@@ -185,12 +185,13 @@ Zip the `bundle/` directory for a portable build.
 ### Web
 
 ```bash
-flutter build web --release --base-href /StashFlow/
+flutter build web --release --wasm --base-href /StashFlow/
 # Output: build/web/
 ```
 
-Deploy `build/web/` to any static host. The `--base-href` must match the path the app is served from
-(GitHub Pages uses `/StashFlow/`; use `/` for a domain root).
+Deploy `build/web/` to any static host. The build runs as WebAssembly where supported and includes
+a JavaScript fallback. The `--base-href` must match the path the app is served from (GitHub Pages
+uses `/StashFlow/`; use `/` for a domain root).
 
 ---
 
@@ -288,7 +289,8 @@ StashFlow/
 │   │   └── tools/      # Scene Deduplication and Scene Tagger entry points
 │   └── l10n/           # ARB files and generated localizations
 ├── graphql/            # GraphQL schema and query documents
-├── test/               # Unit, widget, and integration tests
+├── test/               # Unit, widget, and live-server tests
+├── integration_test/   # GUI integration tests
 ├── scripts/            # Localization checks and Linux packaging scripts
 ├── docs/               # SPECS.md, performance audit, update notes, wiki sources
 ├── android/            # Android host project
@@ -300,19 +302,7 @@ StashFlow/
 
 ---
 
-## Running Tests
+## Testing and Linting
 
-```bash
-flutter test
-```
-
----
-
-## Linting
-
-```bash
-flutter analyze
-```
-
-Linting rules are defined in `analysis_options.yaml`. Generated files (`*.g.dart`, `*.freezed.dart`,
-`*.graphql.dart`, `lib/l10n/app_localizations*.dart`) are excluded from analysis.
+See the [testing guide in the repository](https://github.com/Alchemist-Aloha/StashFlow/blob/dev/docs/TESTING.md)
+for focused checks, the seeded test server, and device and browser tests.

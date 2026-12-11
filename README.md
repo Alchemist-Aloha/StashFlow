@@ -7,7 +7,7 @@ A modern, multi-platform client for your [**Stash server**](https://github.com/s
 The app is primarily tested on Android, Linux and Windows. The MacOS and iOS builds are offered as is. The hosted web page is a demo with API-key login only; for a fully functional web version, run the Stash Docker image with StashFlow built in (see [Web](#-web)). For the full feature set, use a native build.
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.45.0-green.svg)](pubspec.yaml)
+[![Version](https://img.shields.io/badge/version-1.46.0-green.svg)](pubspec.yaml)
 
 [<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="54">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Alchemist-Aloha/StashFlow)
 
@@ -95,11 +95,12 @@ The [Live Web App Demo](https://alchemist-aloha.github.io/StashFlow/) is for try
 
 ---
 
-## 📚 Internal Docs
+## 📚 Documentation
 
-For more info, see:
-
-- [Project wiki page](https://github.com/Alchemist-Aloha/StashFlow/wiki)
+- [User wiki](https://github.com/Alchemist-Aloha/StashFlow/wiki) — installation, settings, and usage
+- [Release notes](docs/update/) — changes by version
+- [Contributing](CONTRIBUTING.md) — development workflow and pull requests
+- [Building from source](docs/wiki/Building-from-Source.md) and [testing](docs/TESTING.md)
 
 ## Star History
 

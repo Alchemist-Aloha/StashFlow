@@ -10,22 +10,27 @@ You shouldn't need to sign in again or reset anything after this update. If a se
 
 ## 🔐 Server Connection
 
-- Password profiles reuse valid sessions when StashFlow starts. If Stash rejects a session, StashFlow signs in again with the saved credentials and retries the request once. Native playback can also reopen a rejected stream at the current position after renewing the session.
-- Password login now handles same-host redirects from HTTP to HTTPS, and signing out no longer lets a pending login restore the session.
-- Switching to a server profile now always uses the authentication mode saved in that profile, even if you changed it while another server was active.
-- The first request after launch or a profile switch now includes the saved API key or Basic credentials, instead of briefly failing before they load.
-- Password sessions are refreshed about halfway through their lifetime instead of after every server request, which avoids redrawing every visible thumbnail and rewriting the saved session each second while you browse.
-- Library and connection errors now show localized messages that distinguish rejected credentials, connection problems, and timeouts. Stalled server requests time out after 15 seconds instead of leaving the page waiting.
+- Password profiles reuse valid sessions at startup. If Stash rejects a session, StashFlow signs in again and retries the request once. Native playback can also reopen a rejected stream at the current position after renewing the session.
+- Password login handles same-host redirects from HTTP to HTTPS, and signing out cancels pending sign-ins so they can't restore the session.
+- Switching servers uses the saved authentication mode, even if you changed it while that profile was inactive. The first request now waits for a stored API key, Basic credentials, or bearer token to load.
+- Password sessions renew less often, so thumbnails no longer redraw every time Stash sends a fresh session cookie.
+- Library and connection errors use clearer, localized messages. A stalled library request times out after 15 seconds, and the video player's **Stream Source** menu offers **Retry** when it can't load sources.
+
+## 🧭 Navigation and Accessibility
+
+- When more than five tabs are enabled, the compact bottom bar keeps the first four visible and puts the rest under **More**.
+- Keyboard and D-pad focus skips hidden player controls, auto-hidden list headers, and collapsed scene tags. Outside Android TV, any key pressed on the focused player reveals its controls, and they stay visible while a control has keyboard focus.
+- Touch controls keep larger tap areas at smaller UI scales. The mini-player title stops scrolling when system animations are disabled, and scene previews in the Tagger can be started with the keyboard.
 
 ## 🖼️ Fullscreen Images
 
 - The image viewer now uses the fullscreen video player's layout: Back, title, rating, and O-count at the top; position, slideshow, and other viewer controls at the bottom.
 - Drag the new progress slider to jump to another loaded image without paging through each one.
-- On native apps, the previous and next images stay decoded in memory so paging in either direction doesn't have to decode them again.
+- Native apps keep neighboring images decoded when they fit within the viewer's memory budget, so paging back to those images doesn't require another decode.
 
 ## ▶️ Playback
 
-- Deleting the scene that's playing now advances to the next remaining scene in the queue, or stops if the next scene can't play or the queue has ended. Deleting another scene doesn't interrupt playback. The deleted scene disappears from the scene list right away, and a random sort keeps its order instead of reshuffling.
+- Deleting the playing scene advances to the next scene in the queue, or stops if there's no playable successor. Previous and next still work after the list reloads. Deleting a different scene doesn't interrupt playback, and deleted cards disappear without reshuffling a random sort.
 - If you seek while paused, leaving the scene now saves the new resume position, including a seek back to the start. A slower save can no longer overwrite a newer checkpoint or lose recorded play time.
 - The inline player keeps its full available width when its height is capped in landscape, so tall videos no longer squeeze the controls.
 - On Linux, Picture-in-Picture keeps playing if a Wayland compositor enforces its own window size. Drag an edge or corner to resize the frameless window.
@@ -45,4 +50,4 @@ You shouldn't need to sign in again or reset anything after this update. If a se
 ## 📦 Updates and Builds
 
 - On Android, the update card in **Settings → Support** now opens **Download & Install** when the release includes a compatible APK. Otherwise it still opens the release page.
-- Built with Flutter 3.50.2 and updated JPEG XL and offline translation packages.
+- Built with Flutter 3.50.1 to keep Linux secondary windows, including Picture-in-Picture, rendering correctly. The release also updates the JPEG XL and offline translation packages.

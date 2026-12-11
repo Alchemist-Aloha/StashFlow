@@ -1876,9 +1876,12 @@ interaction where browser security permits it.
   tests use fakes only for client-side logic: filter construction, response
   validation, error classification, and transport timing or failures a real
   server cannot produce on demand.
-- The GUI e2e test `integration_test/app_e2e_test.dart` drives first-run API-key
-  setup, then rejects and corrects a password and switches to that profile. It
-  searches and filters the seeded library, applies a server-saved sort preset,
+- The GUI e2e test `integration_test/app_e2e_test.dart` checks that the seeded
+  server answers an authenticated version query from the target device before
+  launching the app. This fixture preflight has its own startup budget; the
+  in-app check still uses the normal request deadline. The test drives
+  first-run API-key setup, rejects and corrects a password, switches to that
+  profile, searches and filters the seeded library, applies a server-saved sort preset,
   decodes authenticated video, seeks, and raises the scene panel by its handle
   to edit the rating. It checks resume in a new player session and verifies
   that reopening from the mini-player retains the active session, then browses

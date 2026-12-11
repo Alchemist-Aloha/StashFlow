@@ -22,6 +22,27 @@ Future<Map<String, dynamic>> _stash(
   return result['data'] as Map<String, dynamic>;
 }
 
+/// Probes the fixture from the target device before exercising the app's
+/// connection UI. A cold simulator can take longer than an app request allows
+/// to complete its first exchange, so only this preflight has a longer budget.
+Future<void> verifyStashFixture() async {
+  const timeout = Duration(seconds: 45);
+  final client = HttpClient();
+  try {
+    final data = await _stash(client, '{ version { version } }', const {})
+        .timeout(
+          timeout,
+          onTimeout: () => throw TestFailure(
+            'Seeded Stash did not answer a version query within '
+            '${timeout.inSeconds} seconds.',
+          ),
+        );
+    expect(data['version'], containsPair('version', isNotEmpty));
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// Checks whether the server still returns the scene by ID.
 Future<bool> stashSceneExists(HttpClient client, String id) async {
   final data = await _stash(
