@@ -1635,8 +1635,8 @@ handle bridge. Linux native compilation requires GTK3, X11, and XInput headers
 
 Stable release artifact filenames retain the full `pubspec.yaml` version,
 including the build number, plus platform and architecture where applicable.
-Rolling nightly artifact filenames use a fixed channel label without a version
-or commit SHA, for example `StashFlow-nightly-linux-x64.AppImage`.
+Rolling nightly artifact filenames add the channel label before the full
+version, for example `StashFlow-nightly-1.46.0+120-linux-x64.AppImage`.
 Successful rolling publications overwrite matching assets and then remove
 obsolete assets not present in the new build.
 The release title/body retains commit information. Concurrent runs for the same
@@ -1707,11 +1707,15 @@ contain the target architecture; embedded universal libraries are allowed.
   opens and the install continues automatically on return once granted.
   Failures offer retry and the release page. Downloaded APKs are deleted once
   the installed version is current.
+- Support settings show the full installed version with its build number,
+  for example `StashFlow 1.46.0+119`.
 - Update channel: Support settings choose Stable (default, `releases/latest`,
   semver comparison) or Nightly (the rolling `nightly` release). Release builds
-  embed their commit via `--dart-define=STASHFLOW_COMMIT`; a nightly is newer
-  when the `Commit:` SHA in its release body differs from the build's commit,
-  and builds without one always treat the nightly as newer. The startup check
+  embed their commit via `--dart-define=STASHFLOW_COMMIT`. A nightly is newer
+  when the build number in its asset filenames is higher than the installed
+  build number. At an equal or unreadable build number, it is newer when the
+  `Commit:` SHA in its release body differs from the build's commit, and
+  builds without a commit always treat it as newer. The startup check
   runs at most once per 24 hours unless the Developer setting "Always show
   update dialog at startup" is on, which shows the dialog on every launch even
   when current.

@@ -79,6 +79,16 @@ broad checks unless later edits or failures justify it.
 - If an applicable check cannot run, report the exact gap. A successful build
   does not prove device, browser, remote-CI, or native runtime behavior.
 
+## Versioning
+
+- Every push must include a build-number bump. Before `git push`, increment the
+  `+N` build number in `pubspec.yaml` `version` and the matching fourth part
+  of `msix_config.msix_version`, for example `1.46.0+119` / `1.46.0.119` to
+  `1.46.0+120` / `1.46.0.120`, and commit it with the pushed changes. Never
+  reuse or decrease a build number; Android uses it as the APK `versionCode`.
+- A release also bumps the `X.Y.Z` version and the README version badge, and
+  still increments the build number.
+
 ## Release Notes
 
 - Name the file for the target version, for example `update1330.md` for

@@ -158,7 +158,7 @@ class ReleaseArtifactsTest(unittest.TestCase):
                             self.assertEqual(result.returncode, 0, result.stderr)
                             self.assertTrue(archive.is_file())
 
-    def test_only_stable_artifact_names_include_version(self):
+    def test_artifact_names_include_full_version(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for version in ["1.38.1+110", "1.39.0-beta.1"]:
@@ -174,7 +174,7 @@ class ReleaseArtifactsTest(unittest.TestCase):
                                  "GITHUB_SHA": "abcdef0123456789", "GITHUB_ENV": str(env_file)},
                             check=True,
                         )
-                        expected = suffix.lstrip("-") if suffix else version
+                        expected = f"{suffix.lstrip('-')}-{version}" if suffix else version
                         self.assertEqual(env_file.read_text(), f"STASHFLOW_ARTIFACT_VERSION={expected}\n")
 
     def test_rolling_cleanup_deletes_only_obsolete_assets(self):

@@ -47,6 +47,46 @@ void main() {
     expect(nightlyReleaseCommit(null), isNull);
   });
 
+  test('reads the full version from nightly asset names', () {
+    expect(
+      nightlyReleaseVersion([
+        {'name': 'notes.txt'},
+        {'name': 'StashFlow-nightly-1.46.0+120-android-arm64-v8a.apk'},
+      ]),
+      (version: '1.46.0+120', build: 120),
+    );
+    expect(
+      nightlyReleaseVersion([
+        {'name': 'StashFlow-nightly-1.47.0-beta.1+121-web.zip'},
+      ]),
+      (version: '1.47.0-beta.1+121', build: 121),
+    );
+    expect(
+      nightlyReleaseVersion([
+        {'name': 'StashFlow-nightly-linux-x64.AppImage'},
+      ]),
+      isNull,
+    );
+    expect(nightlyReleaseVersion(null), isNull);
+  });
+
+  test('compares nightly build numbers before commits', () {
+    bool newer(int? nightly, int? installed, String installedCommit) =>
+        isNightlyNewer(
+          nightlyBuild: nightly,
+          installedBuild: installed,
+          nightlyCommit: 'abc1234',
+          installedCommit: installedCommit,
+        );
+    expect(newer(121, 120, 'abc1234'), isTrue);
+    expect(newer(120, 121, 'def5678'), isFalse);
+    expect(newer(120, 120, 'abc1234def'), isFalse);
+    expect(newer(120, 120, 'def5678'), isTrue);
+    expect(newer(null, 120, 'abc1234'), isFalse);
+    expect(newer(null, 120, ''), isTrue);
+    expect(newer(120, 120, ''), isTrue);
+  });
+
   for (final nightly in [false, true]) {
     test('forced startup check still shows the dialog when the check fails '
         '(nightly: $nightly)', () async {
@@ -75,8 +115,8 @@ void main() {
 
       final info = await container.read(startupUpdateCheckProvider.future);
       expect(info?.isUpdateAvailable, isTrue);
-      expect(info?.currentVersion, '1.42.0');
-      expect(info?.latestVersion, nightly ? 'nightly' : '1.42.0');
+      expect(info?.currentVersion, '1.42.0+1');
+      expect(info?.latestVersion, nightly ? 'nightly' : '1.42.0+1');
       expect(info?.releaseUrl.endsWith('/tag/nightly'), nightly);
     });
   }

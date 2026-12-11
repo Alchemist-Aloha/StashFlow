@@ -65,6 +65,42 @@ const appBuildCommit = String.fromEnvironment('STASHFLOW_COMMIT');
 String? nightlyReleaseCommit(String? body) =>
     RegExp(r'Commit:\s*([0-9a-f]{7,40})').firstMatch(body ?? '')?.group(1);
 
+/// Extracts the full version, such as `1.46.0+120`, from the first rolling
+/// nightly asset named `StashFlow-nightly-<version>+<build>-<platform>...`.
+@visibleForTesting
+({String version, int build})? nightlyReleaseVersion(Object? assets) {
+  if (assets is! List) return null;
+  final pattern = RegExp(r'^StashFlow-nightly-(.+?\+(\d+))-');
+  for (final asset in assets) {
+    if (asset is! Map<String, dynamic>) continue;
+    final match = pattern.firstMatch(asset['name'] as String? ?? '');
+    if (match != null) {
+      return (version: match.group(1)!, build: int.parse(match.group(2)!));
+    }
+  }
+  return null;
+}
+
+/// Whether a rolling nightly is newer than the running build.
+///
+/// Build numbers increase on every push, so a higher nightly build wins. At
+/// equal or unknown build numbers, a differing commit counts as newer, and
+/// builds without a commit (local/dev) treat the nightly as newer.
+@visibleForTesting
+bool isNightlyNewer({
+  required int? nightlyBuild,
+  required int? installedBuild,
+  required String nightlyCommit,
+  required String installedCommit,
+}) {
+  if (nightlyBuild != null && installedBuild != null) {
+    if (nightlyBuild != installedBuild) return nightlyBuild > installedBuild;
+  }
+  return installedCommit.isEmpty ||
+      !(installedCommit.startsWith(nightlyCommit) ||
+          nightlyCommit.startsWith(installedCommit));
+}
+
 /// Whether the built-in update check follows the rolling nightly release
 /// instead of the latest stable release.
 @riverpod
@@ -80,11 +116,13 @@ class NightlyUpdateChannel extends _$NightlyUpdateChannel {
   }
 }
 
-/// Returns the current application version.
+/// Returns the full application version, such as `1.46.0+119`.
 @riverpod
 Future<String> appVersion(Ref ref) async {
-  final packageInfo = await PackageInfo.fromPlatform();
-  return packageInfo.version;
+  final info = await PackageInfo.fromPlatform();
+  return info.buildNumber.isEmpty
+      ? info.version
+      : '${info.version}+${info.buildNumber}';
 }
 
 @riverpod
@@ -99,6 +137,9 @@ class AppUpdate extends _$AppUpdate {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersionStr = packageInfo.version;
       final currentVersion = Version.parse(currentVersionStr);
+      final fullVersion = packageInfo.buildNumber.isEmpty
+          ? currentVersionStr
+          : '$currentVersionStr+${packageInfo.buildNumber}';
       final nightly = ref.watch(nightlyUpdateChannelProvider);
 
       final response = await http.get(
@@ -115,11 +156,13 @@ class AppUpdate extends _$AppUpdate {
         if (nightly) {
           final commit = nightlyReleaseCommit(data['body'] as String?);
           if (commit == null) return null;
-          // Builds without a commit (local/dev) always see nightly as newer.
-          final isUpdateAvailable =
-              appBuildCommit.isEmpty ||
-              !(appBuildCommit.startsWith(commit) ||
-                  commit.startsWith(appBuildCommit));
+          final nightlyVersion = nightlyReleaseVersion(data['assets']);
+          final isUpdateAvailable = isNightlyNewer(
+            nightlyBuild: nightlyVersion?.build,
+            installedBuild: int.tryParse(packageInfo.buildNumber),
+            nightlyCommit: commit,
+            installedCommit: appBuildCommit,
+          );
           if (!isUpdateAvailable) {
             unawaited(
               ref.read(androidUpdateInstallerProvider).deleteDownloads(),
@@ -128,10 +171,13 @@ class AppUpdate extends _$AppUpdate {
           final apk = await _resolveAndroidApk(data);
           return UpdateInfo(
             isUpdateAvailable: isUpdateAvailable,
-            latestVersion: '$latestTag (${commit.substring(0, 7)})',
+            latestVersion: nightlyVersion == null
+                ? '$latestTag (${commit.substring(0, 7)})'
+                : '$latestTag ${nightlyVersion.version} '
+                      '(${commit.substring(0, 7)})',
             currentVersion: appBuildCommit.isEmpty
-                ? currentVersionStr
-                : '$currentVersionStr (${appBuildCommit.substring(0, 7)})',
+                ? fullVersion
+                : '$fullVersion (${appBuildCommit.substring(0, 7)})',
             releaseUrl: data['html_url'] as String,
             releaseNotes: data['body'] as String?,
             androidApkUrl: apk?.url,
