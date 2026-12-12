@@ -67,7 +67,9 @@ fragment SlimSceneData on Scene {
   }
 }
 
-fragment SceneData on Scene {
+# Detail fields every supported server provides. custom_fields is selected
+# separately: Stash before v0.31 and Vexxx have no scene custom fields.
+fragment SceneDetailCore on Scene {
   ...SlimSceneData
   details
   urls
@@ -76,7 +78,6 @@ fragment SceneData on Scene {
   created_at
   updated_at
   last_played_at
-  custom_fields
   stash_ids {
     endpoint
     stash_id
@@ -109,6 +110,11 @@ fragment SceneData on Scene {
     id
     name
   }
+}
+
+fragment SceneData on Scene {
+  ...SceneDetailCore
+  custom_fields
 }
 
 query FindScenes($filter: FindFilterType, $scene_filter: SceneFilterType) {
@@ -202,6 +208,12 @@ mutation SaveSceneSavedFilter($input: SaveFilterInput!) {
 query FindScene($id: ID!) {
   findScene(id: $id) {
     ...SceneData
+  }
+}
+
+query FindSceneLegacy($id: ID!) {
+  findScene(id: $id) {
+    ...SceneDetailCore
   }
 }
 

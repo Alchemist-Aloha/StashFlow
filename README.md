@@ -57,6 +57,17 @@ The app is primarily tested on Android, Linux and Windows. The MacOS and iOS bui
 
 ## 🚀 Getting Started
 
+### 🖥️ Stash server compatibility
+
+StashFlow needs **Stash v0.30.0 or later**. Use **v0.32.0 or later** for every feature.
+
+| Server | Support |
+| :--- | :--- |
+| Stash v0.32.0 and later | Full support. |
+| Stash v0.31.x | Everything except the scene **Production date** filter. |
+| Stash v0.30.x | Browsing, playback, details, and editing work. Performer career dates are read from and saved to the older career length field. **Tools → Library tasks**, creating performers that have a stash-box ID from Scene Tagger results, and filters added in later versions (such as career dates, custom fields, production date, and Stash ID count) are unavailable. |
+| Stash v0.29.x and earlier | Not supported. Studio pages fail to load, and image lists also fail on v0.28.x and earlier. |
+
 ### 📱 Android
 
 Grab the latest APK from the [Releases](https://github.com/Alchemist-Aloha/StashFlow/releases) page, or add StashFlow to [Obtainium](https://github.com/ImranR98/Obtainium) to receive updates automatically. The same APK installs on Android TV, where support is experimental:

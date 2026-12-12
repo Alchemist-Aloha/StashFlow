@@ -40,6 +40,20 @@ StashFlow uses feature-oriented layers under `lib/features/`:
   consumers.
 
 Repositories validate GraphQL results consistently and expose domain objects.
+Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
+`career_end` (only `career_length`) and scene `custom_fields`. When the server
+rejects one of these with `isUnsupportedSchemaField`, the performer and scene
+repositories replay the request with a `…Legacy` document and keep using it
+for that profile's client. Legacy `career_length` is parsed into career start
+and end the way Stash's own migration does, and performer edits write it back
+as `career_length`; scene details on those servers have no custom fields.
+The bundled schema matches Stash v0.32.0, the version with full support. The
+minimum supported server is Stash v0.30.0: v0.31.x lacks only the scene
+`production_date` filter, and v0.30.x and Vexxx also lack later filter inputs
+(v0.30.x additionally lacks the library task options and the
+`stash_ids_endpoint` criterion Scene Tagger uses when creating performers).
+v0.29.x and earlier fail studio detail queries. The README's server
+compatibility table must change whenever these limits do.
 Providers own loading, pagination, refresh, and UI state. Widgets must not make
 raw GraphQL calls or persist preferences directly when a provider/service owns
 that concern.

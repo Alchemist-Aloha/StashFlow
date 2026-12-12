@@ -8,6 +8,7 @@ import '../../../../core/data/graphql/schema.graphql.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../domain/entities/performer.dart';
 import '../../domain/entities/performer_filter.dart';
+import '../career_length.dart';
 import '../graphql/performers.graphql.dart';
 
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
@@ -17,6 +18,10 @@ class GraphQLPerformerRepository {
   GraphQLPerformerRepository(this._client);
 
   final _pendingCreates = <(String, String, String), Future<String>>{};
+
+  /// Set once this server rejects `career_start` (Stash before v0.31, Vexxx);
+  /// later requests use the legacy `career_length` documents directly.
+  bool _legacyCareerDates = false;
 
   /// Resolves an explicit tagger creation request. Recheck the identity on
   /// retries: a previous create may have committed before the scene save failed.
@@ -294,17 +299,51 @@ class GraphQLPerformerRepository {
   }
 
   Future<Performer> getPerformerById(String id, {bool refresh = false}) async {
-    final result = await _client.query$FindPerformer(
-      Options$Query$FindPerformer(
-        fetchPolicy: refresh ? FetchPolicy.networkOnly : FetchPolicy.cacheFirst,
-        variables: Variables$Query$FindPerformer(id: id),
+    final fetchPolicy = refresh
+        ? FetchPolicy.networkOnly
+        : FetchPolicy.cacheFirst;
+    if (!_legacyCareerDates) {
+      final result = await _client.query$FindPerformer(
+        Options$Query$FindPerformer(
+          fetchPolicy: fetchPolicy,
+          variables: Variables$Query$FindPerformer(id: id),
+        ),
+      );
+      if (!isUnsupportedSchemaField(result.exception, 'career_start')) {
+        validateGraphQLResult(result);
+        final p = result.parsedData!.findPerformer;
+        if (p == null) throw StateError('Performer not found');
+        return _mapPerformerDetail(
+          p,
+          careerStart: p.career_start,
+          careerEnd: p.career_end,
+        );
+      }
+      _legacyCareerDates = true;
+    }
+
+    final result = await _client.query$FindPerformerLegacy(
+      Options$Query$FindPerformerLegacy(
+        fetchPolicy: fetchPolicy,
+        variables: Variables$Query$FindPerformerLegacy(id: id),
       ),
     );
-
     validateGraphQLResult(result);
     final p = result.parsedData!.findPerformer;
     if (p == null) throw StateError('Performer not found');
+    final career = parseCareerLength(p.career_length);
+    return _mapPerformerDetail(
+      p,
+      careerStart: career.start,
+      careerEnd: career.end,
+    );
+  }
 
+  Performer _mapPerformerDetail(
+    Fragment$PerformerDetailCore p, {
+    required String? careerStart,
+    required String? careerEnd,
+  }) {
     return Performer(
       id: p.id,
       name: p.name,
@@ -320,8 +359,8 @@ class GraphQLPerformerRepository {
       fakeTits: p.fake_tits,
       penisLength: p.penis_length,
       circumcised: p.circumcised?.name,
-      careerStart: p.career_start,
-      careerEnd: p.career_end,
+      careerStart: careerStart,
+      careerEnd: careerEnd,
       tattoos: p.tattoos,
       piercings: p.piercings,
       aliasList: p.alias_list,
@@ -369,54 +408,116 @@ class GraphQLPerformerRepository {
     String? performerId,
     String? query,
   }) async {
-    final result = await _client.query$ScrapeSinglePerformer(
-      Options$Query$ScrapeSinglePerformer(
-        variables: Variables$Query$ScrapeSinglePerformer(
-          source: Input$ScraperSourceInput(
-            scraper_id: scraperId,
-            stash_box_endpoint: stashBoxEndpoint,
+    final source = Input$ScraperSourceInput(
+      scraper_id: scraperId,
+      stash_box_endpoint: stashBoxEndpoint,
+    );
+    final input = Input$ScrapeSinglePerformerInput(
+      performer_id: performerId,
+      query: query,
+    );
+    if (!_legacyCareerDates) {
+      final result = await _client.query$ScrapeSinglePerformer(
+        Options$Query$ScrapeSinglePerformer(
+          variables: Variables$Query$ScrapeSinglePerformer(
+            source: source,
+            input: input,
           ),
-          input: Input$ScrapeSinglePerformerInput(
-            performer_id: performerId,
-            query: query,
-          ),
+        ),
+      );
+      if (!isUnsupportedSchemaField(result.exception, 'career_start')) {
+        validateGraphQLResult(result);
+        final raw = result.parsedData?.scrapeSinglePerformer ?? const [];
+        return raw.map((e) => ScrapedPerformer.fromJson(e.toJson())).toList();
+      }
+      _legacyCareerDates = true;
+    }
+
+    final result = await _client.query$ScrapeSinglePerformerLegacy(
+      Options$Query$ScrapeSinglePerformerLegacy(
+        variables: Variables$Query$ScrapeSinglePerformerLegacy(
+          source: source,
+          input: input,
         ),
       ),
     );
-
     validateGraphQLResult(result);
-
-    final List<Query$ScrapeSinglePerformer$scrapeSinglePerformer> raw =
-        result.parsedData?.scrapeSinglePerformer ?? [];
-
-    return raw.map((e) => ScrapedPerformer.fromJson(e.toJson())).toList();
+    final raw = result.parsedData?.scrapeSinglePerformer ?? const [];
+    return raw.map((e) => _scrapedFromLegacy(e.toJson())).toList();
   }
 
   Future<ScrapedPerformer?> scrapePerformerURL(String url) async {
-    final result = await _client.query$ScrapePerformerURL(
-      Options$Query$ScrapePerformerURL(
-        variables: Variables$Query$ScrapePerformerURL(url: url),
+    if (!_legacyCareerDates) {
+      final result = await _client.query$ScrapePerformerURL(
+        Options$Query$ScrapePerformerURL(
+          variables: Variables$Query$ScrapePerformerURL(url: url),
+        ),
+      );
+      if (!isUnsupportedSchemaField(result.exception, 'career_start')) {
+        validateGraphQLResult(result);
+        final raw = result.parsedData?.scrapePerformerURL;
+        return raw != null ? ScrapedPerformer.fromJson(raw.toJson()) : null;
+      }
+      _legacyCareerDates = true;
+    }
+
+    final result = await _client.query$ScrapePerformerURLLegacy(
+      Options$Query$ScrapePerformerURLLegacy(
+        variables: Variables$Query$ScrapePerformerURLLegacy(url: url),
       ),
     );
-
     validateGraphQLResult(result);
-
     final raw = result.parsedData?.scrapePerformerURL;
-    return raw != null ? ScrapedPerformer.fromJson(raw.toJson()) : null;
+    return raw != null ? _scrapedFromLegacy(raw.toJson()) : null;
+  }
+
+  ScrapedPerformer _scrapedFromLegacy(Map<String, dynamic> json) {
+    final career = parseCareerLength(json.remove('career_length') as String?);
+    return ScrapedPerformer.fromJson({
+      ...json,
+      'career_start': career.start,
+      'career_end': career.end,
+    });
   }
 
   Future<void> updatePerformer({
     required String id,
     required Map<String, dynamic> input,
   }) async {
-    final result = await _client.mutate$PerformerUpdate(
+    Future<QueryResult<Mutation$PerformerUpdate>> send(
+      Map<String, dynamic> fields,
+    ) => _client.mutate$PerformerUpdate(
       Options$Mutation$PerformerUpdate(
         variables: Variables$Mutation$PerformerUpdate(
-          input: Input$PerformerUpdateInput.fromJson({...input, 'id': id}),
+          input: Input$PerformerUpdateInput.fromJson({...fields, 'id': id}),
         ),
       ),
     );
 
-    validateGraphQLResult(result);
+    if (!_legacyCareerDates) {
+      final result = await send(input);
+      if (!isUnsupportedSchemaField(result.exception, 'career_start') &&
+          !isUnsupportedSchemaField(result.exception, 'career_end')) {
+        validateGraphQLResult(result);
+        return;
+      }
+      _legacyCareerDates = true;
+    }
+
+    // The rejected request failed validation, so nothing was saved yet.
+    validateGraphQLResult(await send(_legacyCareerInput(input)));
+  }
+
+  /// Replaces career dates with the equivalent legacy `career_length`.
+  static Map<String, dynamic> _legacyCareerInput(Map<String, dynamic> input) {
+    if (!input.containsKey('career_start') &&
+        !input.containsKey('career_end')) {
+      return input;
+    }
+    final legacy = {...input};
+    final start = legacy.remove('career_start') as String?;
+    final end = legacy.remove('career_end') as String?;
+    legacy['career_length'] = formatCareerLength(start, end);
+    return legacy;
   }
 }

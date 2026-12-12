@@ -76,10 +76,7 @@ AppGraphQLException normalizeGraphQLException(OperationException exception) {
     ServerException(:final statusCode) => statusCode,
     _ => null,
   };
-  final errors = exception.graphqlErrors.isNotEmpty
-      ? exception.graphqlErrors
-      : (link is ServerException ? link.parsedResponse?.errors : null) ??
-            const <GraphQLError>[];
+  final errors = _graphqlErrorsOf(exception);
   final authError = _findAuthGraphQLError(errors);
   final kind = switch (status) {
     401 || 403 => GraphQLFailureKind.unauthorized,
@@ -128,6 +125,39 @@ AppGraphQLException normalizeGraphQLException(OperationException exception) {
     serverDetail: kind == GraphQLFailureKind.server && (status ?? 200) < 500
         ? _displayableServerDetail(errors)
         : null,
+  );
+}
+
+/// GraphQL errors from the response body, including those Stash sends with a
+/// non-2xx status (validation failures arrive as HTTP 400).
+List<GraphQLError> _graphqlErrorsOf(OperationException exception) {
+  if (exception.graphqlErrors.isNotEmpty) return exception.graphqlErrors;
+  final link = exception.linkException;
+  return (link is ServerException ? link.parsedResponse?.errors : null) ??
+      const <GraphQLError>[];
+}
+
+/// Whether the server rejected the request because its schema lacks [field],
+/// either as a selected output field or as a field of an input variable.
+///
+/// Stash before v0.31 and forks such as Vexxx omit fields StashFlow selects;
+/// repositories use this to retry with a compatible document.
+bool isUnsupportedSchemaField(Object? error, String field) {
+  final exception = switch (error) {
+    AppGraphQLException(:final operationException) => operationException,
+    OperationException() => error,
+    _ => null,
+  };
+  if (exception == null) return false;
+  final selection = 'Cannot query field "$field"';
+  return _graphqlErrorsOf(exception).any(
+    (e) =>
+        e.message.startsWith(selection) ||
+        (e.message == 'unknown field' &&
+            e.path != null &&
+            e.path!.isNotEmpty &&
+            e.path!.first == 'variable' &&
+            e.path!.last == field),
   );
 }
 
