@@ -205,6 +205,13 @@ query FindScene($id: ID!) {
   }
 }
 
+query SceneAssociations($id: ID!) {
+  findScene(id: $id) {
+    performers { id }
+    tags { id }
+  }
+}
+
 query SceneStreams($id: ID!) {
   findScene(id: $id) {
     sceneStreams {
@@ -287,6 +294,7 @@ query ScrapeSingleScene($source: ScraperSourceInput!, $input: ScrapeSingleSceneI
     director
     urls
     date
+    duration
     image
     remote_site_id
     studio {
@@ -299,6 +307,7 @@ query ScrapeSingleScene($source: ScraperSourceInput!, $input: ScrapeSingleSceneI
     }
     performers {
       name
+      disambiguation
       remote_site_id
       urls
       images
@@ -315,6 +324,7 @@ query ScrapeSceneURL($url: String!) {
     director
     urls
     date
+    duration
     image
     remote_site_id
     studio {
@@ -327,6 +337,7 @@ query ScrapeSceneURL($url: String!) {
     }
     performers {
       name
+      disambiguation
       remote_site_id
       urls
       images

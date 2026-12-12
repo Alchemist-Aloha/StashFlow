@@ -17,9 +17,11 @@ import '../../data/repositories/playback_media.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/domain/entities/scraped/scraped_scene.dart';
-import '../../../../core/domain/entities/scraped/scraped_tag.dart';
+import '../../../../core/domain/entities/scraped/scraped_performer.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/domain/entities/filter_options.dart';
+import '../../../performers/presentation/providers/performer_list_provider.dart';
+import '../../../setup/presentation/providers/server_profiles_provider.dart';
 import '../../../setup/presentation/providers/stashbox_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
@@ -27,8 +29,10 @@ import '../../domain/entities/scene_saved_filter_config.dart';
 import '../../data/utils/scrape_normalizer.dart';
 import '../providers/scene_list_provider.dart';
 import '../providers/player_settings.dart';
+import '../scene_sort.dart';
 import '../widgets/scene_filter_panel.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/utils/format_duration.dart';
 import '../widgets/scene_tool_layout.dart';
 import '../widgets/preview_video_controls_theme.dart';
 
@@ -40,44 +44,63 @@ class SceneTaggerPage extends ConsumerStatefulWidget {
 }
 
 class _TaggerResult {
-  const _TaggerResult._({this.matches, this.error});
+  _TaggerResult.matches(this.matches, this.endpoint) : error = null;
 
-  const _TaggerResult.matches(List<ScrapedScene> matches)
-    : this._(matches: matches);
+  _TaggerResult.error(this.error) : matches = null, endpoint = null;
 
-  const _TaggerResult.error(String error) : this._(error: error);
+  final String? endpoint;
+  bool createPerformers = false;
 
   final List<ScrapedScene>? matches;
   final String? error;
 }
 
-enum _TaggerMode {
-  currentPage('current_page', 'Current page'),
-  randomUnorganized('random_unorganized', 'Random unorganized');
+Iterable<ScrapedPerformer> _unmatchedPerformers(ScrapedScene scraped) =>
+    scraped.performers.where(
+      (performer) =>
+          (performer.storedId?.trim().isEmpty ?? true) &&
+          (performer.name?.trim().isNotEmpty ?? false),
+    );
 
-  const _TaggerMode(this.value, this.label);
-
-  final String value;
-  final String label;
+String _performerLabel(ScrapedPerformer performer) {
+  final name = performer.name!.trim();
+  final qualifier = performer.disambiguation?.trim() ?? '';
+  return qualifier.isEmpty ? name : '$name ($qualifier)';
 }
+
+enum _TaggerMode { currentPage, randomUnorganized }
 
 class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
   static const _pageSizeOptions = [10, 25, 50, 100];
-  static const _sortOptions = <String, String>{
-    'date': 'Date',
-    'title': 'Title',
-    'created_at': 'Created',
-    'updated_at': 'Updated',
-    'duration': 'Duration',
-    'random': 'Random',
-  };
+  static const _sortOptions = [
+    SceneSortField.date,
+    SceneSortField.title,
+    SceneSortField.createdAt,
+    SceneSortField.updatedAt,
+    SceneSortField.duration,
+    SceneSortField.random,
+  ];
 
   final _searchController = TextEditingController();
-  late Future<List<SceneSavedFilterConfig>> _presetsFuture;
+  final _nextSceneFocus = FocusNode(debugLabel: 'Next tagger scene');
+  String? _focusSceneId;
+
+  List<Scene> get _visibleScenes =>
+      _mode == _TaggerMode.randomUnorganized && _hideUnmatched
+      ? _randomMatches
+      : _scenes;
+  late final _presetsFuture = ref
+      .read(savedFilterRepositoryProvider)
+      .findAll(mode: 'SCENES', fromRaw: SceneSavedFilterConfig.fromRaw);
   List<Scene> _scenes = [];
+  // Index matches as they arrive instead of filtering the whole run per scrape.
+  final List<Scene> _randomMatches = [];
+  bool _hideUnmatched = true;
+  int _loadGeneration = 0;
   final Map<String, _TaggerResult> _results = {};
   final Map<String, int> _selectedMatchIndexes = {};
   final Set<String> _expandedSceneIds = <String>{};
+  final _savingSceneIds = <String>{};
   _TaggerMode _mode = _TaggerMode.currentPage;
   int _page = 1;
   int _pageSize = 25;
@@ -92,53 +115,118 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
   bool _stopRequested = false;
   bool _configExpanded = true;
   int _scrapedCount = 0;
-  String? _loadError;
+  ({String message, VoidCallback retry})? _loadError;
   String? _activePreviewSceneId;
+  late final String _settingsKey;
+
+  void _restoreSettings() {
+    final profileId = ref.read(activeProfileProvider)?.id;
+    _settingsKey = 'scene_tagger_settings_${profileId ?? 'default'}';
+    final raw = ref.read(sharedPreferencesProvider).getString(_settingsKey);
+    if (raw == null) return;
+    try {
+      final settings = jsonDecode(raw) as Map<String, dynamic>;
+      _filter = SceneFilter.fromJson(
+        settings['filter'] as Map<String, dynamic>,
+      );
+      _organized = OrganizedFilter.fromBool(settings['organized'] as bool?);
+      _mode = _TaggerMode.values.byName(settings['mode'] as String);
+      _hideUnmatched = settings['hideUnmatched'] as bool;
+      _configExpanded = settings['configExpanded'] as bool;
+      final size = settings['pageSize'];
+      if (_pageSizeOptions.contains(size)) _pageSize = size as int;
+      _sort = settings['sort'] as String?;
+      _descending = settings['descending'] as bool;
+      _selectedStashBoxEndpoint = settings['endpoint'] as String?;
+    } on Object catch (error, stackTrace) {
+      // Invalid saved criteria can throw cast errors as well as format errors.
+      AppLogStore.instance.addError(
+        'restoreSettings',
+        error,
+        stackTrace,
+        source: 'scene_tagger_page',
+      );
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    final filter = _filter.toJson()
+      ..remove('searchQuery')
+      ..removeWhere((_, value) => value == null);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(
+          _settingsKey,
+          jsonEncode({
+            'mode': _mode.name,
+            'hideUnmatched': _hideUnmatched,
+            'configExpanded': _configExpanded,
+            'pageSize': _pageSize,
+            'sort': _sort,
+            'descending': _descending,
+            'organized': _organized.toBool(),
+            'filter': filter,
+            'endpoint': _selectedStashBoxEndpoint,
+          }),
+        );
+  }
+
+  void _changeSettings(VoidCallback change, {bool reload = true}) {
+    setState(change);
+    unawaited(_saveSettings());
+    if (reload) _reloadForMode();
+  }
 
   @override
   void initState() {
     super.initState();
-    _presetsFuture = ref
-        .read(savedFilterRepositoryProvider)
-        .findAll(mode: 'SCENES', fromRaw: SceneSavedFilterConfig.fromRaw);
-    unawaited(Future.microtask(_loadScenes));
+    _restoreSettings();
+    if (_mode == _TaggerMode.currentPage) {
+      unawaited(Future.microtask(_loadScenes));
+    } else {
+      _loadingScenes = false;
+    }
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _nextSceneFocus.dispose();
     super.dispose();
   }
 
+  void _resetResults() {
+    _focusSceneId = null;
+    _loadError = null;
+    _results.clear();
+    _randomMatches.clear();
+    _selectedMatchIndexes.clear();
+    _expandedSceneIds.clear();
+    _activePreviewSceneId = null;
+    _scrapedCount = 0;
+  }
+
   Future<void> _loadScenes() async {
+    final generation = ++_loadGeneration;
     setState(() {
       _loadingScenes = true;
-      _loadError = null;
-      _results.clear();
-      _selectedMatchIndexes.clear();
-      _expandedSceneIds.clear();
-      _activePreviewSceneId = null;
-      _scrapedCount = 0;
+      _resetResults();
     });
 
     try {
       final repository = ref.read(sceneRepositoryProvider);
-      var effectiveSort = _sort;
-      if (effectiveSort == 'random') {
-        effectiveSort = 'random';
-      }
       final scenePage = await repository.findScenesPage(
         page: _page,
         perPage: _pageSize,
         filter: _searchController.text.trim().isEmpty
             ? null
             : _searchController.text.trim(),
-        sort: effectiveSort,
+        sort: _sort,
         descending: _descending,
         organized: _organized.toBool() ?? _filter.organized,
         sceneFilter: _filter,
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
         _scenes = scenePage.scenes;
         _totalSceneCount = scenePage.totalCount;
@@ -150,12 +238,15 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
         stackTrace,
         source: 'scene_tagger_page',
       );
-      if (!mounted) return;
+      if (!mounted || generation != _loadGeneration) return;
       setState(() {
-        _loadError = context.requestErrorMessage(error);
+        _loadError = (
+          message: context.requestErrorMessage(error),
+          retry: _loadScenes,
+        );
       });
     } finally {
-      if (mounted) {
+      if (mounted && generation == _loadGeneration) {
         setState(() {
           _loadingScenes = false;
         });
@@ -165,15 +256,12 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
 
   void _clearRandomModeList() {
     setState(() {
+      _loadGeneration++;
+      _loadingScenes = false;
+      _resetResults();
       _scenes = [];
-      _results.clear();
-      _selectedMatchIndexes.clear();
-      _expandedSceneIds.clear();
-      _activePreviewSceneId = null;
-      _scrapedCount = 0;
       _page = 1;
       _totalSceneCount = 0;
-      _loadError = null;
     });
   }
 
@@ -215,11 +303,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
     setState(() {
       _scraping = true;
       _stopRequested = false;
-      _scrapedCount = 0;
-      _results.clear();
-      _selectedMatchIndexes.clear();
-      _expandedSceneIds.clear();
-      _activePreviewSceneId = null;
+      _resetResults();
     });
 
     final repository = ref.read(sceneRepositoryProvider);
@@ -232,7 +316,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
         );
         if (!mounted) return;
         setState(() {
-          _results[scene.id] = _TaggerResult.matches(matches);
+          _results[scene.id] = _TaggerResult.matches(matches, stashBoxEndpoint);
           _selectedMatchIndexes[scene.id] = 0;
           _scrapedCount += 1;
         });
@@ -259,11 +343,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
     setState(() {
       _scraping = true;
       _stopRequested = false;
-      _scrapedCount = 0;
-      _results.clear();
-      _selectedMatchIndexes.clear();
-      _expandedSceneIds.clear();
-      _activePreviewSceneId = null;
+      _resetResults();
       _scenes = [];
     });
 
@@ -293,11 +373,12 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
             if (!mounted) return;
             setState(() {
               _scrapedCount += 1;
-              if (matches.isNotEmpty) {
-                _scenes = [..._scenes, scene];
-                _results[scene.id] = _TaggerResult.matches(matches);
-                _selectedMatchIndexes[scene.id] = 0;
-              }
+              _scenes.add(scene);
+              _results[scene.id] = _TaggerResult.matches(
+                matches,
+                stashBoxEndpoint,
+              );
+              if (matches.isNotEmpty) _randomMatches.add(scene);
             });
           } on Exception catch (error, stackTrace) {
             AppLogStore.instance.addError(
@@ -309,6 +390,8 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
             if (!mounted) return;
             setState(() {
               _scrapedCount += 1;
+              _scenes.add(scene);
+              _results[scene.id] = _TaggerResult.error(error.toString());
             });
           }
         }
@@ -324,7 +407,10 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
       if (!mounted) return;
       setState(() {
-        _loadError = context.requestErrorMessage(error);
+        _loadError = (
+          message: context.requestErrorMessage(error),
+          retry: () => _startRandomUnorganizedTagging(stashBoxEndpoint),
+        );
       });
     }
 
@@ -340,11 +426,24 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
     }
   }
 
-  void _removeSceneFromResults(String sceneId) {
+  void _removeSceneFromResults(String sceneId, BuildContext? cardContext) {
+    final visible = _visibleScenes;
+    final index = visible.indexWhere((scene) => scene.id == sceneId);
+    final next = index >= 0 && index + 1 < visible.length
+        ? visible[index + 1].id
+        : null;
+    // Anchor the vacated slot before the lazy list lays out shorter cards.
+    if (next != null && cardContext != null) {
+      unawaited(Scrollable.ensureVisible(cardContext));
+    }
     setState(() {
-      _scenes = _scenes
-          .where((scene) => scene.id != sceneId)
-          .toList(growable: false);
+      _focusSceneId = next;
+      if (_mode == _TaggerMode.randomUnorganized) {
+        _scenes.removeWhere((scene) => scene.id == sceneId);
+        _randomMatches.removeWhere((scene) => scene.id == sceneId);
+      } else {
+        _scenes = _scenes.where((scene) => scene.id != sceneId).toList();
+      }
       _results.remove(sceneId);
       _selectedMatchIndexes.remove(sceneId);
       _expandedSceneIds.remove(sceneId);
@@ -352,6 +451,15 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
         _activePreviewSceneId = null;
       }
     });
+    if (next != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _focusSceneId != next) return;
+        final target = _nextSceneFocus.context;
+        if (target == null || !target.mounted) return;
+        _nextSceneFocus.requestFocus();
+        unawaited(Scrollable.ensureVisible(target));
+      });
+    }
   }
 
   int _selectedMatchIndex(String sceneId, List<ScrapedScene>? matches) {
@@ -365,28 +473,51 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
     return current;
   }
 
-  Future<void> _applySelectedScrapedScene(Scene scene) async {
+  Future<void> _applySelectedScrapedScene(
+    Scene scene,
+    BuildContext cardContext,
+  ) async {
     final result = _results[scene.id];
     final matches = result?.matches;
     if (matches == null || matches.isEmpty) return;
     final selectedIndex = _selectedMatchIndex(scene.id, matches);
     final scraped = matches[selectedIndex];
+    if (_savingSceneIds.contains(scene.id)) return;
+    setState(() => _savingSceneIds.add(scene.id));
 
+    String? pendingPerformer;
     try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .saveScrapedScene(
-            sceneId: scene.id,
-            scraped: scraped,
-            tagIds: _storedTagIds(scraped.tags),
-            performerIds: scraped.performers
-                .map((performer) => performer.storedId)
-                .whereType<String>()
-                .toList(growable: false),
-            studioId: scraped.studio?.storedId ?? scraped.studioId,
+      final scenes = ref.read(sceneRepositoryProvider);
+      final performerIds = _storedIds(
+        scraped.performers.map((p) => p.storedId),
+      );
+      if (result!.createPerformers) {
+        final performers = ref.read(performerRepositoryProvider);
+        for (final performer in _unmatchedPerformers(scraped).toSet()) {
+          pendingPerformer = _performerLabel(performer);
+          final id = await performers.resolveOrCreateScrapedPerformer(
+            performer,
+            endpoint: result.endpoint!,
           );
+          performerIds.add(id);
+          pendingPerformer = null;
+        }
+        if (mounted) ref.invalidate(performerListProvider);
+      }
+      await scenes.saveScrapedScene(
+        sceneId: scene.id,
+        scraped: scraped,
+        mergeValues: true,
+        tagIds: _storedIds(scraped.tags.map((t) => t.storedId))
+            .toList(growable: false),
+        performerIds: performerIds.toList(growable: false),
+      );
       if (!mounted) return;
-      _removeSceneFromResults(scene.id);
+      if (!identical(_results[scene.id], result)) return;
+      _removeSceneFromResults(
+        scene.id,
+        cardContext.mounted ? cardContext : null,
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.l10n.saved_item(scene.title))),
       );
@@ -397,26 +528,31 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
         stackTrace,
         source: 'scene_tagger_page',
       );
-      if (!mounted) return;
+      if (!mounted || !identical(_results[scene.id], result)) return;
+      final message = context.requestErrorMessage(error);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            context.l10n.failed_to_save(context.requestErrorMessage(error)),
+            context.l10n.failed_to_save(
+              pendingPerformer == null
+                  ? message
+                  : '$pendingPerformer: $message',
+            ),
           ),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _savingSceneIds.remove(scene.id));
     }
   }
 
-  List<String> _storedTagIds(List<ScrapedTag> tags) {
-    return tags
-        .map((tag) => tag.storedId)
-        .whereType<String>()
-        .toList(growable: false);
-  }
+  Set<String> _storedIds(Iterable<String?> ids) => {
+    for (final id in ids)
+      if (id != null && id.trim().isNotEmpty) id.trim(),
+  };
 
   void _applyPreset(SceneSavedFilterConfig preset) {
-    setState(() {
+    _changeSettings(() {
       _searchController.text = preset.searchQuery;
       _sort = preset.sort ?? _sort;
       _descending = preset.descending;
@@ -425,23 +561,26 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
         _pageSize = preset.perPage!;
       }
     });
-    _reloadForMode();
   }
 
   Future<void> _openFilterPanel() async {
-    ref.read(sceneFilterStateProvider.notifier).update(_filter);
-    ref.read(sceneOrganizedOnlyProvider.notifier).set(_organized);
+    Future<void> apply(SceneFilter filter, OrganizedFilter organized) {
+      _filter = filter;
+      _organized = organized;
+      _reloadForMode();
+      return _saveSettings();
+    }
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => const SceneFilterPanel(),
+      builder: (_) => SceneFilterPanel(
+        initialFilter: _filter,
+        initialOrganized: _organized,
+        onApply: apply,
+        onSaveDefault: apply,
+      ),
     );
-    if (!mounted) return;
-    setState(() {
-      _filter = ref.read(sceneFilterStateProvider);
-      _organized = ref.read(sceneOrganizedOnlyProvider);
-    });
-    _reloadForMode();
   }
 
   @override
@@ -466,8 +605,10 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
             _buildControls(stashBoxesAsync, showHeading: isWide),
         results: _buildResultsScaffold(context),
         configExpanded: _configExpanded,
-        onToggleConfig: () =>
-            setState(() => _configExpanded = !_configExpanded),
+        onToggleConfig: () => _changeSettings(
+          () => _configExpanded = !_configExpanded,
+          reload: false,
+        ),
         compactConfigHeightFactor: 0.48,
       ),
     );
@@ -516,10 +657,10 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
   }
 
   Widget _buildResultSliver(BuildContext context) {
-    if (_loadError != null) {
+    if (_loadError case final error?) {
       return SliverFillRemaining(
         hasScrollBody: false,
-        child: _ErrorBanner(message: _loadError!, onRetry: _loadScenes),
+        child: _ErrorBanner(message: error.message, onRetry: error.retry),
       );
     }
     if (_loadingScenes) {
@@ -529,22 +670,26 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       );
     }
 
-    if (_scenes.isEmpty) {
+    final random = _mode == _TaggerMode.randomUnorganized;
+    final scenes = _visibleScenes;
+    if (scenes.isEmpty) {
       return SliverFillRemaining(
         hasScrollBody: false,
         child: SceneToolEmptyResults(
           icon: Icons.manage_search_rounded,
-          message: _mode == _TaggerMode.randomUnorganized
+          message: !random
+              ? context.l10n.no_scenes_match_configuration
+              : _hideUnmatched
               ? context.l10n.no_matched_scenes_yet
-              : context.l10n.no_scenes_match_configuration,
+              : context.l10n.scenes_no_results_found,
         ),
       );
     }
 
     return SliverList.builder(
-      itemCount: _scenes.length,
+      itemCount: scenes.length,
       itemBuilder: (context, index) {
-        final scene = _scenes[index];
+        final scene = scenes[index];
         final result = _results[scene.id];
         final selectedMatchIndex = _selectedMatchIndex(
           scene.id,
@@ -556,12 +701,18 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
           result: result,
           selectedMatchIndex: selectedMatchIndex,
           expanded: _expandedSceneIds.contains(scene.id),
+          saving: _savingSceneIds.contains(scene.id),
           isPreviewActive: _activePreviewSceneId == scene.id,
           onOpen: () => context.go('/scene/${scene.id}'),
-          onApply: () => _applySelectedScrapedScene(scene),
-          onSkip: () => _removeSceneFromResults(scene.id),
+          openFocus: _focusSceneId == scene.id ? _nextSceneFocus : null,
+          onApply: (card) => _applySelectedScrapedScene(scene, card),
+          onSkip: (card) => _removeSceneFromResults(scene.id, card),
+          onCreatePerformersChanged: (create) => setState(() {
+            result!.createPerformers = create;
+          }),
           onSelectMatch: (selectedIndex) {
             setState(() {
+              result!.createPerformers = false;
               _selectedMatchIndexes[scene.id] = selectedIndex;
             });
           },
@@ -590,11 +741,22 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dims = context.dimensions;
+    final random = _mode == _TaggerMode.randomUnorganized;
+    final canEditPageOptions = !random && !_scraping;
+    final gap = SizedBox(height: dims.spacingSmall * 1.5);
+    final menuTheme = theme.inputDecorationTheme.copyWith(
+      contentPadding: EdgeInsets.all(dims.spacingSmall),
+    );
     return Material(
       color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(AppTheme.radiusExtraLarge),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.symmetric(
+          // The compact scroll view already supplies a horizontal gutter.
+          horizontal: showHeading ? dims.spacingMedium : dims.spacingSmall,
+          vertical: dims.spacingMedium,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -603,53 +765,69 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
                 icon: Icons.tune_rounded,
                 title: context.l10n.configuration,
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: dims.spacingMedium),
             ],
-            TextField(
-              controller: _searchController,
-              decoration: InputDecoration(
-                labelText: context.l10n.common_search,
-                prefixIcon: const Icon(Icons.search_rounded),
-                border: const OutlineInputBorder(),
-              ),
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _reloadForMode(),
-            ),
-            const SizedBox(height: 12),
-            DropdownMenu<String>(
+            DropdownMenu<_TaggerMode>(
               expandedInsets: EdgeInsets.zero,
-              initialSelection: _mode.value,
+              inputDecorationTheme: menuTheme,
+              selectOnly: true,
+              maxLines: null,
+              enabled: !_scraping,
+              initialSelection: _mode,
               label: Text(context.l10n.mode),
-              dropdownMenuEntries: _TaggerMode.values
-                  .map(
-                    (mode) =>
-                        DropdownMenuEntry(value: mode.value, label: mode.label),
-                  )
-                  .toList(growable: false),
+              dropdownMenuEntries: [
+                DropdownMenuEntry(
+                  value: _TaggerMode.currentPage,
+                  label: context.l10n.scene_tagger_current_page,
+                ),
+                DropdownMenuEntry(
+                  value: _TaggerMode.randomUnorganized,
+                  label: context.l10n.scene_tagger_random_unorganized,
+                ),
+              ],
               onSelected: (value) {
-                final selected = _TaggerMode.values.firstWhere(
-                  (mode) => mode.value == value,
-                  orElse: () => _TaggerMode.currentPage,
-                );
-                setState(() {
-                  _mode = selected;
-                  _page = 1;
-                  _results.clear();
-                  _scrapedCount = 0;
-                  if (_mode == _TaggerMode.randomUnorganized) {
-                    _scenes = [];
-                  }
-                });
-                if (_mode == _TaggerMode.currentPage) {
-                  unawaited(_loadScenes());
-                }
+                if (value == null || value == _mode) return;
+                _changeSettings(() => _mode = value);
               },
             ),
-            const SizedBox(height: 12),
+            if (random)
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(context.l10n.scene_tagger_hide_unmatched),
+                value: _hideUnmatched,
+                onChanged: (hide) => _changeSettings(() {
+                  _hideUnmatched = hide;
+                  if (hide &&
+                      _results[_activePreviewSceneId]?.matches?.isNotEmpty !=
+                          true) {
+                    _activePreviewSceneId = null;
+                  }
+                }, reload: false),
+              )
+            else ...[
+              gap,
+              TextField(
+                enabled: !_scraping,
+                controller: _searchController,
+                decoration: InputDecoration(
+                  labelText: context.l10n.common_search,
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  border: const OutlineInputBorder(),
+                ),
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => _reloadForMode(),
+              ),
+            ],
+            gap,
             Row(
               children: [
                 Expanded(
+                  flex: 4,
                   child: DropdownMenu<int>(
+                    inputDecorationTheme: menuTheme,
+                    selectOnly: true,
+                    enabled: canEditPageOptions,
+                    showTrailingIcon: !random,
                     expandedInsets: EdgeInsets.zero,
                     initialSelection: _pageSize,
                     label: Text(context.l10n.page_size),
@@ -661,105 +839,117 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
                         .toList(growable: false),
                     onSelected: (value) {
                       if (value == null) return;
-                      setState(() => _pageSize = value);
-                      _reloadForMode();
+                      _changeSettings(() => _pageSize = value);
                     },
                   ),
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: dims.spacingSmall),
                 Expanded(
+                  flex: 5,
                   child: DropdownMenu<String>(
+                    inputDecorationTheme: menuTheme,
+                    selectOnly: true,
+                    maxLines: null,
                     expandedInsets: EdgeInsets.zero,
-                    initialSelection: _sort,
+                    enabled: canEditPageOptions,
+                    showTrailingIcon: !random,
+                    initialSelection: random
+                        ? SceneSortField.random.key
+                        : _sort,
                     label: Text(context.l10n.sort),
-                    dropdownMenuEntries: _sortOptions.entries
-                        .map(
-                          (entry) => DropdownMenuEntry(
-                            value: entry.key,
-                            label: entry.value,
-                          ),
-                        )
-                        .toList(growable: false),
+                    dropdownMenuEntries: [
+                      for (final field in _sortOptions)
+                        DropdownMenuEntry(
+                          value: field.key,
+                          label: field.label(context),
+                        ),
+                    ],
                     onSelected: (value) {
-                      setState(() => _sort = value);
-                      _reloadForMode();
+                      _changeSettings(() => _sort = value);
                     },
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            gap,
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: [
                 ButtonSegment(value: true, label: Text(context.l10n.desc)),
                 ButtonSegment(value: false, label: Text(context.l10n.asc)),
               ],
-              selected: {_descending},
-              onSelectionChanged: (selection) {
-                setState(() => _descending = selection.first);
-                _reloadForMode();
-              },
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _openFilterPanel,
-                    icon: const Icon(Icons.filter_list_rounded),
-                    label: Text(context.l10n.filter),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FutureBuilder<List<SceneSavedFilterConfig>>(
-                    future: _presetsFuture,
-                    builder: (context, snapshot) {
-                      final presets = snapshot.data ?? const [];
-                      return PopupMenuButton<SceneSavedFilterConfig>(
-                        tooltip: context.l10n.load_preset,
-                        enabled: presets.isNotEmpty,
-                        onSelected: _applyPreset,
-                        itemBuilder: (context) => [
-                          for (final preset in presets)
-                            PopupMenuItem(
-                              value: preset,
-                              child: Text(preset.name),
-                            ),
-                        ],
-                        child: IgnorePointer(
-                          child: OutlinedButton.icon(
-                            onPressed: presets.isEmpty ? null : () {},
-                            icon: const Icon(Icons.bookmark_rounded),
-                            label: Text(context.l10n.preset),
-                          ),
-                        ),
-                      );
+              selected: {random || _descending},
+              onSelectionChanged: !canEditPageOptions
+                  ? null
+                  : (selection) {
+                      _changeSettings(() => _descending = selection.first);
                     },
+            ),
+            if (!random) ...[
+              gap,
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: _scraping ? null : _openFilterPanel,
+                      icon: const Icon(Icons.filter_list_rounded),
+                      label: Text(context.l10n.filter),
+                    ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FutureBuilder<List<SceneSavedFilterConfig>>(
+                      future: _presetsFuture,
+                      builder: (context, snapshot) {
+                        final presets = snapshot.data ?? const [];
+                        return PopupMenuButton<SceneSavedFilterConfig>(
+                          tooltip: context.l10n.load_preset,
+                          enabled: !_scraping && presets.isNotEmpty,
+                          onSelected: _applyPreset,
+                          itemBuilder: (context) => [
+                            for (final preset in presets)
+                              PopupMenuItem(
+                                value: preset,
+                                child: Text(preset.name),
+                              ),
+                          ],
+                          child: IgnorePointer(
+                            child: OutlinedButton.icon(
+                              onPressed: _scraping || presets.isEmpty
+                                  ? null
+                                  : () {},
+                              icon: const Icon(Icons.bookmark_rounded),
+                              label: Text(context.l10n.preset),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            Padding(
+              padding: EdgeInsets.symmetric(vertical: dims.spacingMedium),
+              child: const Divider(height: 1),
             ),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Divider(height: 1),
-            ),
-            SceneToolPanelHeading(
-              icon: Icons.cloud_sync_rounded,
-              title: context.l10n.stash_box_scraper,
-            ),
-            const SizedBox(height: 12),
             stashBoxesAsync.when(
               data: (stashBoxes) {
                 final endpoint =
-                    _selectedStashBoxEndpoint ??
-                    stashBoxes.firstOrNull?.endpoint;
+                    stashBoxes.any(
+                      (box) => box.endpoint == _selectedStashBoxEndpoint,
+                    )
+                    ? _selectedStashBoxEndpoint
+                    : stashBoxes.firstOrNull?.endpoint;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     DropdownMenu<String>(
                       expandedInsets: EdgeInsets.zero,
+                      enabled: !_scraping,
+                      inputDecorationTheme: menuTheme,
+                      selectOnly: true,
+                      leadingIcon: const Icon(Icons.cloud_sync_rounded),
                       initialSelection: endpoint,
                       label: Text(context.l10n.stash_box_scraper),
                       dropdownMenuEntries: stashBoxes
@@ -771,12 +961,13 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
                           )
                           .toList(growable: false),
                       onSelected: (value) {
-                        setState(() {
-                          _selectedStashBoxEndpoint = value;
-                        });
+                        _changeSettings(
+                          () => _selectedStashBoxEndpoint = value,
+                          reload: false,
+                        );
                       },
                     ),
-                    const SizedBox(height: 12),
+                    gap,
                     FilledButton.icon(
                       onPressed:
                           endpoint == null ||
@@ -808,7 +999,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
                           label: Text(context.l10n.stop),
                         ),
                       ),
-                    const SizedBox(height: 12),
+                    gap,
                     Material(
                       color: colors.primaryContainer.withValues(alpha: 0.45),
                       borderRadius: BorderRadius.circular(18),
@@ -867,9 +1058,12 @@ class _TaggerSceneCard extends StatelessWidget {
     required this.expanded,
     required this.isPreviewActive,
     required this.onOpen,
+    required this.openFocus,
+    required this.saving,
     required this.onApply,
     required this.onSkip,
     required this.onSelectMatch,
+    required this.onCreatePerformersChanged,
     required this.onToggleExpanded,
     required this.onPreviewActivate,
   });
@@ -880,9 +1074,12 @@ class _TaggerSceneCard extends StatelessWidget {
   final bool expanded;
   final bool isPreviewActive;
   final VoidCallback onOpen;
-  final VoidCallback onApply;
-  final VoidCallback onSkip;
+  final FocusNode? openFocus;
+  final bool saving;
+  final ValueChanged<BuildContext> onApply;
+  final ValueChanged<BuildContext> onSkip;
   final ValueChanged<int> onSelectMatch;
+  final ValueChanged<bool> onCreatePerformersChanged;
   final VoidCallback onToggleExpanded;
   final VoidCallback onPreviewActivate;
 
@@ -896,106 +1093,103 @@ class _TaggerSceneCard extends StatelessWidget {
         ? selectedMatchIndex.clamp(0, matches.length - 1)
         : 0;
     final scraped = hasMatches ? matches[safeSelectedIndex] : null;
-    // Measure the card's own width; the window width ignores side panels.
-    final comparison = LayoutBuilder(
-      builder: (context, constraints) => constraints.maxWidth >= 720
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: _LocalSceneSummary(
-                    scene: scene,
-                    isPreviewActive: isPreviewActive,
-                    onPreviewActivate: onPreviewActivate,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _ScrapedSceneSummary(
-                    sceneId: scene.id,
-                    scraped: scraped,
-                    error: result?.error,
-                    title: context.l10n.scraped_metadata_title,
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _LocalSceneSummary(
-                  scene: scene,
-                  isPreviewActive: isPreviewActive,
-                  onPreviewActivate: onPreviewActivate,
-                ),
-                const SizedBox(height: 12),
-                _ScrapedSceneSummary(
-                  sceneId: scene.id,
-                  scraped: scraped,
-                  error: result?.error,
-                  title: context.l10n.scraped_metadata_title,
-                ),
-              ],
-            ),
+    final dims = context.dimensions;
+    final l10n = context.l10n;
+    final image = scraped?.image;
+    final unmatched = scraped == null
+        ? ''
+        : _unmatchedPerformers(scraped).map(_performerLabel).toSet().join(', ');
+    final local = _ScenePreviewPlayer(
+      key: ValueKey('scene_preview_player_${scene.id}'),
+      scene: scene,
+      isActive: isPreviewActive,
+      onActivate: onPreviewActivate,
     );
-
+    final hasImage = image != null && image.trim().isNotEmpty;
+    final landscape =
+        MediaQuery.orientationOf(context) == Orientation.landscape;
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: EdgeInsets.only(bottom: dims.spacingMedium),
       elevation: 0,
       color: colors.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.all(dims.spacingSmall * 1.5),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Expanded(
-                  child: Row(
+                  child: Wrap(
+                    spacing: dims.spacingMedium,
                     children: [
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: hasMatches
-                              ? colors.primaryContainer
-                              : colors.surfaceContainerHighest,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Icon(
-                            hasMatches
-                                ? Icons.auto_awesome_rounded
-                                : Icons.movie_outlined,
-                            size: 19,
-                            color: hasMatches
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant,
-                          ),
+                      Text(
+                        '- ${l10n.local_scene_title}',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colors.error,
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          scene.title,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
+                      if (hasMatches)
+                        Text(
+                          '+ ${l10n.scraped_metadata_title}',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: colors.primary,
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
                 IconButton(
-                  tooltip: context.l10n.open_scene,
+                  focusNode: openFocus,
+                  tooltip: l10n.open_scene,
                   onPressed: onOpen,
                   icon: const Icon(Icons.open_in_new),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            comparison,
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final horizontal = landscape || constraints.maxWidth >= 720;
+                final gap = dims.spacingSmall;
+                final width = horizontal && hasImage
+                    ? (constraints.maxWidth - gap) / 2
+                    : constraints.maxWidth;
+                final height = (width * 9 / 16).clamp(
+                  0.0,
+                  200.0 * dims.fontSizeFactor,
+                );
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    SizedBox(width: width, height: height, child: local),
+                    if (hasImage)
+                      SizedBox(
+                        width: width,
+                        child: _ScrapedImagePreview(
+                          key: ValueKey('selected_scraped_image_${scene.id}'),
+                          image: image,
+                          height: height,
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+            if (result != null && !hasMatches)
+              Padding(
+                padding: EdgeInsets.only(top: dims.spacingSmall),
+                child: Text(
+                  result!.error == null
+                      ? l10n.scene_tagger_no_match
+                      : l10n.common_error(result!.error!),
+                ),
+              ),
+            _MetadataDiff(scene: scene, scraped: scraped),
             if (matches.length > 1) ...[
               const SizedBox(height: 12),
               Align(
@@ -1020,18 +1214,31 @@ class _TaggerSceneCard extends StatelessWidget {
                   total: matches.length,
                   scraped: matches[index],
                   selected: index == safeSelectedIndex,
-                  onSelect: () => onSelectMatch(index),
+                  onSelect: saving ? null : () => onSelectMatch(index),
                 ),
                 if (index < matches.length - 1) const SizedBox(height: 8),
               ],
             ],
-            const SizedBox(height: 12),
+            if (unmatched.isNotEmpty)
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  l10n.scene_tagger_create_performers(unmatched),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                value: result!.createPerformers,
+                onChanged: saving
+                    ? null
+                    : (value) => onCreatePerformersChanged(value!),
+              ),
+            SizedBox(height: dims.spacingMedium),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 Flexible(
                   child: TextButton.icon(
-                    onPressed: onSkip,
+                    onPressed: saving ? null : () => onSkip(context),
                     icon: const Icon(Icons.skip_next_rounded),
                     label: Text(context.l10n.skip),
                   ),
@@ -1039,8 +1246,17 @@ class _TaggerSceneCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Flexible(
                   child: FilledButton.icon(
-                    onPressed: scraped == null ? null : onApply,
-                    icon: const Icon(Icons.check_rounded),
+                    onPressed: saving || scraped == null
+                        ? null
+                        : () => onApply(context),
+                    icon: saving
+                        ? SizedBox.square(
+                            dimension: dims.spacingMedium,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : const Icon(Icons.check_rounded),
                     label: Text(context.l10n.apply),
                   ),
                 ),
@@ -1053,88 +1269,190 @@ class _TaggerSceneCard extends StatelessWidget {
   }
 }
 
-class _LocalSceneSummary extends StatelessWidget {
-  const _LocalSceneSummary({
-    required this.scene,
-    required this.isPreviewActive,
-    required this.onPreviewActivate,
-  });
+class _MetadataDiff extends StatelessWidget {
+  const _MetadataDiff({this.scene, required this.scraped});
 
-  final Scene scene;
-  final bool isPreviewActive;
-  final VoidCallback onPreviewActivate;
+  final Scene? scene;
+  final ScrapedScene? scraped;
 
   @override
   Widget build(BuildContext context) {
-    return _MetadataPanel(
-      title: context.l10n.local_scene_title,
-      media: _ScenePreviewPlayer(
-        key: ValueKey('scene_preview_player_${scene.id}'),
-        scene: scene,
-        isActive: isPreviewActive,
-        onActivate: onPreviewActivate,
+    final l10n = context.l10n;
+    final local = scene;
+    final remote = scraped;
+    final file = local?.files.firstOrNull;
+    final fields = [
+      (l10n.common_title, local?.title, remote?.title),
+      (
+        l10n.duration_title,
+        _formatDuration(file?.duration),
+        _formatDuration(remote?.duration),
       ),
-      rows: [
-        ('Title', scene.title),
-        if (scene.details != null && scene.details!.isNotEmpty)
-          ('Details', scene.details!),
-        ('Studio', scene.studioName ?? 'None'),
-        ('Performers', _joinOrNone(scene.performerNames)),
-        ('Tags', _joinOrNone(scene.tagNames)),
-        if (scene.files.isNotEmpty)
-          (
-            'File',
-            '${scene.files.first.width ?? 0}x${scene.files.first.height ?? 0}'
-                ' • ${_formatDuration(scene.files.first.duration)}',
+      (l10n.common_date, _date(local?.date), _date(remote?.date)),
+      (l10n.scenes_field_studio, local?.studioName, remote?.studio?.name),
+      (
+        l10n.nav_performers,
+        local?.performerNames.join(', '),
+        remote?.performers.map((p) => p.name).join(', '),
+      ),
+      (
+        l10n.nav_tags,
+        local?.tagNames.join(', '),
+        remote?.tags.map((t) => t.name).join(', '),
+      ),
+      (l10n.common_details, local?.details, remote?.details),
+      (l10n.scenes_field_urls, local?.urls.join(', '), remote?.urls.join(', ')),
+    ];
+    final theme = Theme.of(context);
+    final gap = context.dimensions.spacingSmall;
+    final labelStyle = theme.textTheme.labelMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final path = local?.path?.trim();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (path != null && path.isNotEmpty) ...[
+          SizedBox(height: gap),
+          Text(l10n.scenes_field_path, style: labelStyle),
+          SelectableText(path, style: theme.textTheme.bodyMedium),
+        ],
+        for (final (label, before, after) in fields)
+          if ((before?.trim().isNotEmpty ?? false) ||
+              (after?.trim().isNotEmpty ?? false))
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(label, style: labelStyle),
+                  if (before != null && before.trim().isNotEmpty)
+                    _DiffLine(
+                      text: before,
+                      added: false,
+                      details: label == l10n.common_details,
+                    ),
+                  if (after != null && after.trim().isNotEmpty)
+                    _DiffLine(
+                      text: after,
+                      added: true,
+                      details: label == l10n.common_details,
+                    ),
+                ],
+              ),
+            ),
+        if (file != null) ...[
+          SizedBox(height: gap),
+          Text(l10n.files, style: labelStyle),
+          SelectableText(
+            '${file.width ?? 0}×${file.height ?? 0}',
+            style: theme.textTheme.bodyMedium,
           ),
-        if (scene.path != null && scene.path!.trim().isNotEmpty)
-          ('Path', scene.path!.trim()),
+        ],
       ],
+    );
+  }
+
+  static String? _date(DateTime? value) =>
+      value?.toIso8601String().split('T').first;
+}
+
+class _DiffLine extends StatelessWidget {
+  const _DiffLine({
+    required this.text,
+    required this.added,
+    required this.details,
+  });
+
+  final String text;
+  final bool added;
+  final bool details;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final color = added ? theme.colorScheme.primary : theme.colorScheme.error;
+    final gap = context.dimensions.spacingSmall;
+    return ColoredBox(
+      color: color.withValues(alpha: 0.07),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: gap, vertical: gap / 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: gap * 2,
+              child: Text(
+                added ? '+' : '-',
+                semanticsLabel: added
+                    ? context.l10n.scraped_metadata_title
+                    : context.l10n.local_scene_title,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            Expanded(
+              child: details
+                  ? _DetailsText(key: ValueKey((added, text)), text: text)
+                  : SelectableText(text, style: theme.textTheme.bodyMedium),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
 
-class _ScrapedSceneSummary extends StatelessWidget {
-  const _ScrapedSceneSummary({
-    required this.sceneId,
-    required this.scraped,
-    required this.error,
-    required this.title,
-  });
+class _DetailsText extends StatefulWidget {
+  const _DetailsText({super.key, required this.text});
+  final String text;
 
-  final String sceneId;
-  final ScrapedScene? scraped;
-  final String? error;
-  final String title;
+  @override
+  State<_DetailsText> createState() => _DetailsTextState();
+}
+
+class _DetailsTextState extends State<_DetailsText> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
-    if (error != null) {
-      return _MetadataPanel(title: title, rows: [('Error', error!)]);
-    }
-    if (scraped == null) {
-      return _MetadataPanel(title: title, rows: [('Status', 'No match found')]);
-    }
-
-    return _MetadataPanel(
-      title: title,
-      media: scraped!.image == null || scraped!.image!.trim().isEmpty
-          ? null
-          : _ScrapedImagePreview(
-              key: ValueKey('selected_scraped_image_$sceneId'),
-              image: scraped!.image!,
-              height: 180,
-            ),
-      rows: [
-        if (scraped!.title != null) ('Title', scraped!.title!),
-        if (scraped!.details != null) ('Details', scraped!.details!),
-        if (scraped!.date != null)
-          ('Date', scraped!.date!.toIso8601String().split('T').first),
-        ('Studio', scraped!.studio?.name ?? 'None'),
-        ('Performers', _joinOrNone(scraped!.performers.map((p) => p.name))),
-        ('Tags', _joinOrNone(scraped!.tags.map((t) => t.name))),
-        if (scraped!.urls.isNotEmpty) ('URLs', scraped!.urls.join(', ')),
-      ],
+    final style = Theme.of(context).textTheme.bodyMedium;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 4,
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflow = painter.didExceedMaxLines;
+        painter.dispose();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (overflow && !_expanded)
+              Text(
+                widget.text,
+                style: style,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+              )
+            else
+              SelectableText(widget.text, style: style),
+            if (overflow)
+              TextButton(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                child: Text(
+                  _expanded
+                      ? context.l10n.details_show_less
+                      : context.l10n.details_show_more,
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1154,97 +1472,41 @@ class _ExpandedScrapedMatchCard extends StatelessWidget {
   final int total;
   final ScrapedScene scraped;
   final bool selected;
-  final VoidCallback onSelect;
+  final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) {
-    return _MetadataPanel(
-      title: context.l10n.scene_tagger_result_count(index + 1, total),
-      headerTrailing: selected
-          ? Chip(label: Text(context.l10n.selected))
-          : OutlinedButton(
-              key: ValueKey('select_scraped_${sceneId}_$index'),
-              onPressed: onSelect,
-              child: Text(context.l10n.select),
-            ),
-      media: scraped.image == null || scraped.image!.trim().isEmpty
-          ? null
-          : _ScrapedImagePreview(
-              key: ValueKey('expanded_scraped_image_${sceneId}_$index'),
-              image: scraped.image!,
-              height: 140,
-            ),
-      rows: [
-        if (scraped.title != null) ('Title', scraped.title!),
-        if (scraped.details != null) ('Details', scraped.details!),
-        if (scraped.date != null)
-          ('Date', scraped.date!.toIso8601String().split('T').first),
-        ('Studio', scraped.studio?.name ?? 'None'),
-        ('Performers', _joinOrNone(scraped.performers.map((p) => p.name))),
-        ('Tags', _joinOrNone(scraped.tags.map((t) => t.name))),
-        if (scraped.urls.isNotEmpty) ('URLs', scraped.urls.join(', ')),
-      ],
-    );
-  }
-}
-
-class _MetadataPanel extends StatelessWidget {
-  const _MetadataPanel({
-    required this.title,
-    required this.rows,
-    this.media,
-    this.headerTrailing,
-  });
-
-  final String title;
-  final List<(String, String)> rows;
-  final Widget? media;
-  final Widget? headerTrailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainerHighest.withValues(alpha: 0.48),
-      borderRadius: BorderRadius.circular(20),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Divider(),
+        Row(
           children: [
-            Text(
-              title,
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: colors.primary,
-                fontWeight: FontWeight.w700,
+            Expanded(
+              child: Text(
+                context.l10n.scene_tagger_result_count(index + 1, total),
               ),
             ),
-            if (headerTrailing != null) ...[
-              const SizedBox(height: 8),
-              Align(alignment: Alignment.centerLeft, child: headerTrailing!),
-            ],
-            if (media != null) ...[const SizedBox(height: 8), media!],
-            if (rows.isNotEmpty) const SizedBox(height: 8),
-            for (final row in rows)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      row.$1,
-                      style: Theme.of(context).textTheme.labelSmall
-                          ?.copyWith(color: colors.onSurfaceVariant),
-                    ),
-                    SelectableText(row.$2),
-                  ],
+            if (selected)
+              Chip(label: Text(context.l10n.selected))
+            else
+              Flexible(
+                child: OutlinedButton(
+                  key: ValueKey('select_scraped_${sceneId}_$index'),
+                  onPressed: onSelect,
+                  child: Text(context.l10n.select),
                 ),
               ),
           ],
         ),
-      ),
+        if (scraped.image?.trim().isNotEmpty ?? false)
+          _ScrapedImagePreview(
+            key: ValueKey('expanded_scraped_image_${sceneId}_$index'),
+            image: scraped.image!,
+            height: 140 * context.dimensions.fontSizeFactor,
+          ),
+        _MetadataDiff(scraped: scraped),
+      ],
     );
   }
 }
@@ -1290,21 +1552,10 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
-String _joinOrNone(Iterable<String?> values) {
-  final cleaned = values
-      .whereType<String>()
-      .where((value) => value.trim().isNotEmpty)
-      .toList(growable: false);
-  return cleaned.isEmpty ? 'None' : cleaned.join(', ');
-}
-
-String _formatDuration(double? seconds) {
-  if (seconds == null || seconds <= 0) return 'unknown duration';
-  final total = seconds.round();
-  final minutes = total ~/ 60;
-  final remaining = total % 60;
-  return '${minutes}m ${remaining}s';
-}
+String? _formatDuration(num? seconds) =>
+    seconds != null && seconds.isFinite && seconds > 0
+    ? formatClockDuration(seconds)
+    : null;
 
 class _ScenePreviewPlayer extends ConsumerStatefulWidget {
   const _ScenePreviewPlayer({
@@ -1482,10 +1733,15 @@ class _ScenePreviewPlayerState extends ConsumerState<_ScenePreviewPlayer> {
                   fit: StackFit.expand,
                   children: [
                     PreviewVideoControlsTheme(
-                      child: Video(controller: controller),
+                      child: Video(
+                        controller: controller,
+                        controls: taggerVideoControls,
+                      ),
                     ),
                     if (_initializing)
-                      const Center(child: CircularProgressIndicator()),
+                      const IgnorePointer(
+                        child: Center(child: CircularProgressIndicator()),
+                      ),
                     if (_error != null && _error!.isNotEmpty)
                       Center(
                         child: Padding(

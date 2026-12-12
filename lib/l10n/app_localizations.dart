@@ -6105,6 +6105,48 @@ abstract class AppLocalizations {
   /// **'Scene Tagger'**
   String get scene_tagger;
 
+  /// No description provided for @scene_tagger_current_page.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get scene_tagger_current_page;
+
+  /// No description provided for @scene_tagger_random_unorganized.
+  ///
+  /// In en, this message translates to:
+  /// **'Random unorganized'**
+  String get scene_tagger_random_unorganized;
+
+  /// No description provided for @scene_tagger_hide_unmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide unmatched scenes'**
+  String get scene_tagger_hide_unmatched;
+
+  /// No description provided for @scene_tagger_create_performers.
+  ///
+  /// In en, this message translates to:
+  /// **'Create unmatched performers when applying: {names}'**
+  String scene_tagger_create_performers(String names);
+
+  /// No description provided for @scene_tagger_status.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get scene_tagger_status;
+
+  /// No description provided for @scene_tagger_no_match.
+  ///
+  /// In en, this message translates to:
+  /// **'No match found'**
+  String get scene_tagger_no_match;
+
+  /// No description provided for @scene_tool_scroll_for_more.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll for more settings'**
+  String get scene_tool_scroll_for_more;
+
   /// No description provided for @page_size.
   ///
   /// In en, this message translates to:

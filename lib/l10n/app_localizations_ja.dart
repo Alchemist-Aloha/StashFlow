@@ -3339,6 +3339,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get scene_tagger => 'シーンタグ付け';
 
   @override
+  String get scene_tagger_current_page => '現在のページ';
+
+  @override
+  String get scene_tagger_random_unorganized => '未整理のシーンをランダムに選択';
+
+  @override
+  String get scene_tagger_hide_unmatched => '一致しないシーンを非表示';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '適用時に未登録の出演者を作成する：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状態';
+
+  @override
+  String get scene_tagger_no_match => '一致するシーンはありません';
+
+  @override
+  String get scene_tool_scroll_for_more => 'スクロールして他の設定を表示';
+
+  @override
   String get page_size => 'ページサイズ';
 
   @override

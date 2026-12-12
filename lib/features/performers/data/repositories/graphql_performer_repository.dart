@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 
@@ -13,6 +15,87 @@ import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer
 class GraphQLPerformerRepository {
   final GraphQLClient _client;
   GraphQLPerformerRepository(this._client);
+
+  final _pendingCreates = <(String, String, String), Future<String>>{};
+
+  /// Resolves an explicit tagger creation request. Recheck the identity on
+  /// retries: a previous create may have committed before the scene save failed.
+  Future<String> resolveOrCreateScrapedPerformer(
+    ScrapedPerformer performer, {
+    required String endpoint,
+  }) {
+    final name = performer.name?.trim() ?? '';
+    if (name.isEmpty) throw ArgumentError('A performer name is required');
+    final qualifier = performer.disambiguation?.trim() ?? '';
+    final remoteId = performer.remoteSiteId?.trim() ?? '';
+    final key = remoteId.isEmpty
+        ? ('', name.toLowerCase(), qualifier.toLowerCase())
+        : (endpoint, remoteId, '');
+    return _pendingCreates.putIfAbsent(key, () async {
+      try {
+        final criteria = remoteId.isNotEmpty
+            ? Input$PerformerFilterType(
+                stash_ids_endpoint: Input$StashIDsCriterionInput(
+                  endpoint: endpoint,
+                  stash_ids: [remoteId],
+                  modifier: Enum$CriterionModifier.EQUALS,
+                ),
+              )
+            : Input$PerformerFilterType(
+                name: Input$StringCriterionInput(
+                  value: name,
+                  modifier: Enum$CriterionModifier.EQUALS,
+                ),
+                disambiguation: Input$StringCriterionInput(
+                  value: qualifier,
+                  modifier: qualifier.isEmpty
+                      ? Enum$CriterionModifier.IS_NULL
+                      : Enum$CriterionModifier.EQUALS,
+                ),
+              );
+        final lookup = await _client.query$PerformerIdentity(
+          Options$Query$PerformerIdentity(
+            fetchPolicy: FetchPolicy.noCache,
+            variables: Variables$Query$PerformerIdentity(criteria: criteria),
+          ),
+        );
+        validateGraphQLResult(lookup);
+        final matches = lookup.parsedData?.findPerformers.performers;
+        if (matches == null || matches.length > 1) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.server);
+        }
+        if (matches.isNotEmpty) return matches.single.id;
+
+        final result = await _client.mutate$CreatePerformer(
+          Options$Mutation$CreatePerformer(
+            variables: Variables$Mutation$CreatePerformer(
+              input: Input$PerformerCreateInput(
+                name: name,
+                disambiguation: qualifier.isEmpty ? null : qualifier,
+                urls: performer.urls,
+                stash_ids: remoteId.isEmpty
+                    ? null
+                    : [
+                        Input$StashIDInput(
+                          endpoint: endpoint,
+                          stash_id: remoteId,
+                        ),
+                      ],
+              ),
+            ),
+          ),
+        );
+        validateGraphQLResult(result);
+        final id = result.parsedData?.performerCreate?.id;
+        if (id == null) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.schema);
+        }
+        return id;
+      } finally {
+        unawaited(_pendingCreates.remove(key));
+      }
+    });
+  }
 
   Uri get _graphqlEndpoint => _client.link is HttpLink
       ? (_client.link as HttpLink).uri

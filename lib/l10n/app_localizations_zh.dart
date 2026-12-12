@@ -3299,6 +3299,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scene_tagger => '场景标注';
 
   @override
+  String get scene_tagger_current_page => '当前页';
+
+  @override
+  String get scene_tagger_random_unorganized => '随机未整理场景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隐藏未匹配的场景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '应用时创建未匹配的演员：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状态';
+
+  @override
+  String get scene_tagger_no_match => '未找到匹配项';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下滚动查看更多设置';
+
+  @override
   String get page_size => '每页数量';
 
   @override
@@ -7459,6 +7482,29 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get scene_tagger => '场景标注';
+
+  @override
+  String get scene_tagger_current_page => '当前页';
+
+  @override
+  String get scene_tagger_random_unorganized => '随机未整理场景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隐藏未匹配的场景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '应用时创建未匹配的演员：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状态';
+
+  @override
+  String get scene_tagger_no_match => '未找到匹配项';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下滚动查看更多设置';
 
   @override
   String get page_size => '每页数量';
@@ -11626,6 +11672,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get scene_tagger => '場景標註';
+
+  @override
+  String get scene_tagger_current_page => '目前頁面';
+
+  @override
+  String get scene_tagger_random_unorganized => '隨機未整理場景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隱藏未配對的場景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '套用時建立未配對的演員：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '狀態';
+
+  @override
+  String get scene_tagger_no_match => '找不到相符的項目';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下捲動以查看更多設定';
 
   @override
   String get page_size => '每頁數量';

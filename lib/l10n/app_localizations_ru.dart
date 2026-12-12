@@ -3461,6 +3461,30 @@ class AppLocalizationsRu extends AppLocalizations {
   String get scene_tagger => 'Теги сцен';
 
   @override
+  String get scene_tagger_current_page => 'Текущая страница';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Неупорядоченные вперемешку';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Скрыть сцены без совпадений';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'При применении создать отсутствующих исполнителей: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Статус';
+
+  @override
+  String get scene_tagger_no_match => 'Совпадений не найдено';
+
+  @override
+  String get scene_tool_scroll_for_more =>
+      'Прокрутите, чтобы увидеть все настройки';
+
+  @override
   String get page_size => 'Размер страницы';
 
   @override

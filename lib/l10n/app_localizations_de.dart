@@ -3468,6 +3468,29 @@ class AppLocalizationsDe extends AppLocalizations {
   String get scene_tagger => 'Szenen-Tags';
 
   @override
+  String get scene_tagger_current_page => 'Aktuelle Seite';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Zufällige unsortierte Szenen';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Szenen ohne Treffer ausblenden';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Nicht zugeordnete Darsteller beim Übernehmen anlegen: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Status';
+
+  @override
+  String get scene_tagger_no_match => 'Kein Treffer gefunden';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Für weitere Einstellungen scrollen';
+
+  @override
   String get page_size => 'Seitengröße';
 
   @override

@@ -276,6 +276,61 @@ void main() {
     });
 
     test(
+      'tagger adds only new links to the current server associations',
+      () async {
+        final client = _FakeGraphQLClient(
+          queryData: const {
+            '__typename': 'Query',
+            'findScene': {
+              '__typename': 'Scene',
+              'performers': [
+                {'__typename': 'Performer', 'id': 'existing'},
+                {'__typename': 'Performer', 'id': 'matched'},
+              ],
+              'tags': [
+                {'__typename': 'Tag', 'id': 'original'},
+              ],
+            },
+          },
+          mutationData: const {
+            '__typename': 'Mutation',
+            'sceneUpdate': {'__typename': 'Scene', 'id': '1'},
+          },
+        );
+        final repo = GraphQLSceneRepository(client);
+        Future<Map<String, dynamic>> save(
+          List<String> performers,
+          List<String> tags,
+        ) async {
+          await repo.saveScrapedScene(
+            sceneId: '1',
+            scraped: const ScrapedScene(title: 'Scene.01'),
+            mergeValues: true,
+            performerIds: performers,
+            tagIds: tags,
+          );
+          return client.lastMutationVariables!['input'] as Map<String, dynamic>;
+        }
+
+        final unmatched = await save([], []);
+        expect(unmatched, isNot(contains('performer_ids')));
+        expect(unmatched, isNot(contains('tag_ids')));
+        expect(unmatched['title'], 'Scene.01');
+        expect(client.lastQueryVariables, isNull);
+
+        final merged = await save(
+          ['matched', 'new', 'new'],
+          ['added', 'original'],
+        );
+        expect(merged['performer_ids'], ['existing', 'matched', 'new']);
+        expect(merged['tag_ids'], ['original', 'added']);
+        final unchanged = await save(['matched'], ['original']);
+        expect(unchanged, isNot(contains('performer_ids')));
+        expect(unchanged, isNot(contains('tag_ids')));
+      },
+    );
+
+    test(
       'saveScrapedScene normalizes scraped details before scene update',
       () async {
         final client = _FakeGraphQLClient(

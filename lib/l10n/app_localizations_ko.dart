@@ -3337,6 +3337,29 @@ class AppLocalizationsKo extends AppLocalizations {
   String get scene_tagger => '장면 태깅';
 
   @override
+  String get scene_tagger_current_page => '현재 페이지';
+
+  @override
+  String get scene_tagger_random_unorganized => '미정리 장면 무작위 선택';
+
+  @override
+  String get scene_tagger_hide_unmatched => '일치 항목이 없는 장면 숨기기';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '적용할 때 일치하는 항목이 없는 출연자 생성: $names';
+  }
+
+  @override
+  String get scene_tagger_status => '상태';
+
+  @override
+  String get scene_tagger_no_match => '일치하는 항목이 없습니다';
+
+  @override
+  String get scene_tool_scroll_for_more => '스크롤하여 더 많은 설정 보기';
+
+  @override
   String get page_size => '페이지 크기';
 
   @override

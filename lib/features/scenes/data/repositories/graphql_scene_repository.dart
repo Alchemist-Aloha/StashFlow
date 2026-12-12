@@ -4,6 +4,7 @@ import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 
 import '../../../../core/data/graphql/criterion_mapping.dart';
+import '../../../../core/data/graphql/graphql_deadline_client.dart';
 import '../../../../core/data/graphql/schema.graphql.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 
@@ -745,6 +746,8 @@ class GraphQLSceneRepository {
     validateGraphQLResult(result);
   }
 
+  /// With [mergeValues], add performer and tag links to the server's current
+  /// set, not the potentially stale snapshot from the start of a tagging run.
   Future<void> saveScrapedScene({
     required String sceneId,
     required ScrapedScene scraped,
@@ -759,9 +762,50 @@ class GraphQLSceneRepository {
     final resolvedStudioId =
         studioId ?? scraped.studioId ?? scraped.studio?.storedId;
     if (resolvedStudioId != null) inputJson['studio_id'] = resolvedStudioId;
-    if (performerIds != null) inputJson['performer_ids'] = performerIds;
-    if (tagIds != null) inputJson['tag_ids'] = tagIds;
-    await _updateScene(Input$SceneUpdateInput.fromJson(inputJson));
+    if (mergeValues) {
+      if ((performerIds?.isNotEmpty ?? false) ||
+          (tagIds?.isNotEmpty ?? false)) {
+        final result = await _client.query$SceneAssociations(
+          Options$Query$SceneAssociations(
+            fetchPolicy: FetchPolicy.noCache,
+            variables: Variables$Query$SceneAssociations(id: sceneId),
+          ),
+        );
+        validateGraphQLResult(result);
+        final current = result.parsedData?.findScene;
+        if (current == null) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.server);
+        }
+
+        void merge(
+          String field,
+          Iterable<String> existing,
+          List<String>? additions,
+        ) {
+          if (additions == null || additions.isEmpty) return;
+          final ids = existing.toSet();
+          final before = ids.length;
+          ids.addAll(additions);
+          if (ids.length > before) {
+            inputJson[field] = ids.toList(growable: false);
+          }
+        }
+
+        merge(
+          'performer_ids',
+          current.performers.map((p) => p.id),
+          performerIds,
+        );
+        merge('tag_ids', current.tags.map((t) => t.id), tagIds);
+      }
+    } else {
+      if (performerIds != null) inputJson['performer_ids'] = performerIds;
+      if (tagIds != null) inputJson['tag_ids'] = tagIds;
+    }
+    await _updateScene(
+      Input$SceneUpdateInput.fromJson(inputJson),
+      context: scrapedSaveContext,
+    );
   }
 
   /// Saves the editor's values, including explicit clears, without changing
@@ -790,9 +834,13 @@ class GraphQLSceneRepository {
     }),
   );
 
-  Future<void> _updateScene(Input$SceneUpdateInput input) async {
+  Future<void> _updateScene(
+    Input$SceneUpdateInput input, {
+    Context? context,
+  }) async {
     final result = await _client.mutate$SceneUpdate(
       Options$Mutation$SceneUpdate(
+        context: context,
         variables: Variables$Mutation$SceneUpdate(input: input),
       ),
     );

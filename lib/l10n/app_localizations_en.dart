@@ -3420,6 +3420,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scene_tagger => 'Scene Tagger';
 
   @override
+  String get scene_tagger_current_page => 'Current page';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Random unorganized';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Hide unmatched scenes';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Create unmatched performers when applying: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Status';
+
+  @override
+  String get scene_tagger_no_match => 'No match found';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Scroll for more settings';
+
+  @override
   String get page_size => 'Page size';
 
   @override

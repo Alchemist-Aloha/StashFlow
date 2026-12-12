@@ -1,7 +1,13 @@
+import 'dart:async';
+
+import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:graphql/client.dart' as gql;
+import 'package:stash_app_flutter/features/performers/data/repositories/graphql_performer_repository.dart';
+import 'package:stash_app_flutter/features/performers/presentation/providers/performer_list_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -19,6 +25,31 @@ import 'package:stash_app_flutter/features/tools/presentation/pages/tools_page.d
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
+
+class _SlowSaveRepository extends MockGraphQLSceneRepository {
+  final pending = Completer<void>();
+  int calls = 0;
+
+  @override
+  Future<void> saveScrapedScene({
+    required String sceneId,
+    required ScrapedScene scraped,
+    bool mergeValues = false,
+    List<String>? performerIds,
+    List<String>? tagIds,
+    String? studioId,
+  }) async {
+    if (++calls == 1) await pending.future;
+    await super.saveScrapedScene(
+      sceneId: sceneId,
+      scraped: scraped,
+      mergeValues: mergeValues,
+      performerIds: performerIds,
+      tagIds: tagIds,
+      studioId: studioId,
+    );
+  }
+}
 
 void main() {
   late SharedPreferences prefs;
@@ -166,7 +197,191 @@ void main() {
     expect(repo.savedScrapedScenes, hasLength(1));
     expect(repo.savedScrapedScenes.single.sceneId, 'scene-a');
     expect(repo.savedScrapedScenes.single.scraped.title, 'Scraped A');
+    expect(repo.savedScrapedScenes.single.mergeValues, isTrue);
+    expect(repo.savedScrapedScenes.single.performerIds, isEmpty);
+    expect(repo.savedScrapedScenes.single.tagIds, ['tag-1']);
   });
+
+  testWidgets(
+    'creation is opt-in per match and retries reuse the original scraper identity',
+    (tester) async {
+      const endpoint = 'https://box.test/graphql';
+      const newcomer = ScrapedPerformer(
+        name: 'Alex',
+        disambiguation: 'UK',
+        remoteSiteId: 'remote-1',
+        urls: ['https://box.test/alex'],
+      );
+      final repo = _SlowSaveRepository()
+        ..setData([toolTaggerScene(id: 'a', title: 'Local')])
+        ..scrapedScenesBySceneId['a'] = [
+          const ScrapedScene(
+            title: 'First',
+            performers: [ScrapedPerformer(name: 'Other')],
+          ),
+          const ScrapedScene(
+            title: 'Second',
+            performers: [
+              ScrapedPerformer(name: 'Known', storedId: '2'),
+              newcomer,
+              newcomer,
+              ScrapedPerformer(name: ' '),
+            ],
+            tags: [ScrapedTag(name: 'No match')],
+          ),
+        ];
+      final creates = <Map<String, dynamic>>[];
+      final lookups = <Map<String, dynamic>>[];
+      final client = gql.GraphQLClient(
+        cache: gql.GraphQLCache(),
+        link: gql.Link.function((request, [forward]) async* {
+          if (request.variables['criteria']
+              case final Map<String, dynamic> criteria) {
+            lookups.add(criteria);
+            yield gql.Response(
+              response: const {},
+              data: {
+                '__typename': 'Query',
+                'findPerformers': {
+                  '__typename': 'FindPerformersResultType',
+                  'performers': [
+                    if (creates.length == 2)
+                      {'__typename': 'Performer', 'id': '9'},
+                  ],
+                },
+              },
+            );
+          } else {
+            creates.add(request.variables['input'] as Map<String, dynamic>);
+            if (creates.length == 1) {
+              yield const gql.Response(
+                response: {},
+                errors: [gql.GraphQLError(message: 'Creation rejected')],
+              );
+              return;
+            }
+            yield const gql.Response(
+              response: {},
+              data: {
+                '__typename': 'Mutation',
+                'performerCreate': {'__typename': 'Performer', 'id': '9'},
+              },
+            );
+          }
+        }),
+      );
+      await _pumpSceneTagger(
+        tester,
+        prefs: prefs,
+        repo: repo,
+        performers: GraphQLPerformerRepository(client),
+        stashBoxes: [
+          StashBoxEndpoint(name: 'Original', endpoint: endpoint),
+          StashBoxEndpoint(
+            name: 'Another',
+            endpoint: 'https://another.test/graphql',
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Start tagging'));
+      await tap(find.text('Original').last);
+      await tap(find.text('Another').last);
+      final check = find.byType(CheckboxListTile);
+      expect(tester.widget<CheckboxListTile>(check).value, isFalse);
+      await tap(check);
+      await tap(find.text('Show 1 more result'));
+      await tap(find.byKey(const ValueKey('select_scraped_a_1')));
+      expect(tester.widget<CheckboxListTile>(check).value, isFalse);
+      expect(
+        find.text('Create unmatched performers when applying: Alex (UK)'),
+        findsOneWidget,
+      );
+      await tap(check);
+      expect(creates, isEmpty);
+      await tap(find.text('Apply'));
+      expect(repo.calls, 0);
+      expect(find.textContaining('Creation rejected'), findsOneWidget);
+      expect(creates.single, {
+        'name': 'Alex',
+        'disambiguation': 'UK',
+        'urls': ['https://box.test/alex'],
+        'stash_ids': [
+          {'endpoint': endpoint, 'stash_id': 'remote-1'},
+        ],
+      });
+
+      await tester.tap(find.text('Apply'));
+      await tester.pump();
+      expect(repo.calls, 1);
+      repo.pending.completeError(
+        const GraphQLConnectionFailure(GraphQLFailureKind.timeout),
+      );
+      await tester.pumpAndSettle();
+      await tap(find.text('Apply'));
+      expect(creates, hasLength(2));
+      expect(lookups, hasLength(3));
+      expect(lookups.last['stash_ids_endpoint'], {
+        'endpoint': endpoint,
+        'stash_ids': ['remote-1'],
+        'modifier': 'EQUALS',
+      });
+      expect(repo.savedScrapedScenes.single.performerIds, ['2', '9']);
+      expect(repo.savedScrapedScenes.single.tagIds, isEmpty);
+      expect(repo.savedScrapedScenes.single.scraped.title, 'Second');
+    },
+  );
+
+  test(
+    'concurrent requests without a remote ID share one performer creation',
+    () async {
+      final creates = <Map<String, dynamic>>[];
+      final client = gql.GraphQLClient(
+        cache: gql.GraphQLCache(),
+        link: gql.Link.function((request, [forward]) async* {
+          if (request.variables.containsKey('criteria')) {
+            expect(request.variables['criteria'], {
+              'name': {'value': 'Alex', 'modifier': 'EQUALS'},
+              'disambiguation': {'value': 'UK', 'modifier': 'EQUALS'},
+            });
+            yield const gql.Response(
+              response: {},
+              data: {
+                '__typename': 'Query',
+                'findPerformers': {
+                  '__typename': 'FindPerformersResultType',
+                  'performers': <Map<String, dynamic>>[],
+                },
+              },
+            );
+          } else {
+            creates.add(request.variables['input'] as Map<String, dynamic>);
+            yield const gql.Response(
+              response: {},
+              data: {
+                '__typename': 'Mutation',
+                'performerCreate': {'__typename': 'Performer', 'id': '9'},
+              },
+            );
+          }
+        }),
+      );
+      final repo = GraphQLPerformerRepository(client);
+      Future<String> create() => repo.resolveOrCreateScrapedPerformer(
+        const ScrapedPerformer(name: ' Alex ', disambiguation: ' UK '),
+        endpoint: 'https://box.test/graphql',
+      );
+      expect(await Future.wait([create(), create()]), ['9', '9']);
+      expect(creates.single['name'], 'Alex');
+      expect(creates.single, isNot(contains('stash_ids')));
+    },
+  );
 
   testWidgets('SceneTaggerPage opens scene details from tools route', (
     tester,
@@ -242,7 +457,7 @@ void main() {
   });
 
   testWidgets(
-    'SceneTaggerPage random unorganized mode shows only matched scenes',
+    'random mode can reveal unmatched scenes without repeating the scan',
     (tester) async {
       final repo = MockGraphQLSceneRepository()
         ..findScenesResponses.addAll([
@@ -313,9 +528,25 @@ void main() {
             .every((call) => call.sort?.startsWith('random_') ?? false),
         isTrue,
       );
+      expect(
+        repo.findSceneCalls.skip(1).map((call) => call.sort).toSet(),
+        hasLength(1),
+      );
       expect(find.text('Random Miss'), findsNothing);
       expect(find.text('Random Hit'), findsWidgets);
       expect(find.text('Matched Random Scene'), findsOneWidget);
+
+      final toggle = find.text('Hide unmatched scenes');
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Random Miss'), findsWidgets);
+      expect(find.text('No match found'), findsOneWidget);
+      expect(find.text('Matched Random Scene'), findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text('Random Miss'), findsNothing);
+      expect(repo.scrapeSceneCalls, hasLength(3));
+      expect(repo.findSceneCalls, hasLength(4));
       await tester.drag(
         find.byKey(const ValueKey('scene_tagger_results_randomUnorganized')),
         const Offset(0, -1200),
@@ -324,6 +555,315 @@ void main() {
       expect(find.text('Random Hit 2'), findsWidgets);
       expect(find.text('Matched Random Scene 2'), findsOneWidget);
       expect(find.text('No match found'), findsNothing);
+    },
+  );
+
+  testWidgets('a random scan with no matches can be reviewed and skipped', (
+    tester,
+  ) async {
+    final repo = MockGraphQLSceneRepository()
+      ..findScenesResponses.addAll([
+        <Scene>[],
+        [toolTaggerScene(id: 'miss', title: 'Miss')],
+        <Scene>[],
+      ]);
+    await _pumpSceneTagger(
+      tester,
+      prefs: prefs,
+      repo: repo,
+      stashBoxes: [
+        StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Current page');
+    await tap('Random unorganized');
+    repo.shouldThrow = true;
+    await tap('Start tagging');
+    repo.shouldThrow = false;
+    await tap('Retry');
+    expect(repo.findSceneCalls.last.organized, isFalse);
+    expect(find.text('No matched scenes yet.'), findsOneWidget);
+    await tap('Hide unmatched scenes');
+    expect(find.text('No match found'), findsOneWidget);
+    await tap('Skip');
+    await tap('Hide unmatched scenes');
+    await tap('Hide unmatched scenes');
+    expect(find.text('Miss'), findsNothing);
+    expect(repo.scrapeSceneCalls, hasLength(1));
+  });
+
+  testWidgets(
+    'tagger restores configuration but never the search or an active scan',
+    (tester) async {
+      final boxes = [
+        StashBoxEndpoint(
+          name: 'First box',
+          endpoint: 'https://first.test/graphql',
+        ),
+        StashBoxEndpoint(
+          name: 'Second box',
+          endpoint: 'https://second.test/graphql',
+        ),
+      ];
+      final repo = MockGraphQLSceneRepository();
+      Future<void> reopen(List<StashBoxEndpoint> available) async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pumpSceneTagger(
+          tester,
+          prefs: prefs,
+          repo: repo,
+          stashBoxes: available,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      Future<void> tap(String label) async {
+        await tester.tap(find.text(label).last);
+        await tester.pumpAndSettle();
+      }
+
+      await reopen(boxes);
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is TextField &&
+              widget.textInputAction == TextInputAction.search,
+        ),
+        'temporary query',
+      );
+      await tap('25');
+      await tap('50');
+      await tap('Date');
+      await tap('Title');
+      await tap('Asc');
+      await tap('First box');
+      await tap('Second box');
+      expect(repo.lastFindScenesFilter, 'temporary query');
+      await tap('Current page');
+      await tap('Random unorganized');
+      await tap('Hide unmatched scenes');
+      repo.findSceneCalls.clear();
+
+      await reopen(boxes);
+      expect(repo.findSceneCalls, isEmpty);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        isFalse,
+      );
+      expect(find.text('Second box'), findsWidgets);
+      await tap('Random unorganized');
+      await tap('Current page');
+      expect(repo.lastFindScenesFilter, isNull);
+      expect(repo.lastFindScenesPerPage, 50);
+      expect(repo.lastFindScenesSort, 'title');
+      expect(repo.lastFindScenesDescending, isFalse);
+      expect(find.text('temporary query'), findsNothing);
+
+      await reopen([boxes.first]);
+      expect(find.text('First box'), findsWidgets);
+      expect(repo.lastFindScenesFilter, isNull);
+      expect(repo.lastFindScenesPerPage, 50);
+      expect(repo.lastFindScenesSort, 'title');
+      expect(repo.lastFindScenesDescending, isFalse);
+    },
+  );
+
+  testWidgets('random order is locked and leaves current-page sorting intact', (
+    tester,
+  ) async {
+    final repo = MockGraphQLSceneRepository();
+    await _pumpSceneTagger(tester, prefs: prefs, repo: repo, stashBoxes: []);
+    await tester.pumpAndSettle();
+
+    Future<void> tap(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Date');
+    await tap('Title');
+    await tap('Asc');
+    expect(repo.lastFindScenesSort, 'title');
+    expect(repo.lastFindScenesDescending, isFalse);
+    await tap('Current page');
+    await tap('Random unorganized');
+
+    final pageSize = find.byType(DropdownMenu<int>);
+    expect(tester.widget<DropdownMenu<int>>(pageSize).enabled, isFalse);
+    final sort = find.widgetWithText(DropdownMenu<String>, 'Sort');
+    expect(tester.widget<DropdownMenu<String>>(sort).enabled, isFalse);
+    expect(
+      find.descendant(of: sort, matching: find.text('Random')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<SegmentedButton<bool>>(find.byType(SegmentedButton<bool>))
+          .onSelectionChanged,
+      isNull,
+    );
+    await tap('Random unorganized');
+    await tap('Current page');
+    expect(tester.widget<DropdownMenu<String>>(sort).enabled, isTrue);
+    expect(tester.widget<DropdownMenu<int>>(pageSize).enabled, isTrue);
+    expect(find.text('Hide unmatched scenes'), findsNothing);
+    expect(repo.lastFindScenesSort, 'title');
+    expect(repo.lastFindScenesDescending, isFalse);
+  });
+
+  testWidgets(
+    'compact controls reveal the scraper while the heading stays pinned',
+    (tester) async {
+      await _pumpSceneTagger(
+        tester,
+        prefs: prefs,
+        repo: MockGraphQLSceneRepository(),
+        stashBoxes: [
+          StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+        ],
+      );
+      tester.view.physicalSize = const Size(390, 780);
+      await tester.pumpAndSettle();
+      final hint = find.text('Scroll for more settings');
+      final heading = find.text('Configuration');
+      final headingPosition = tester.getTopLeft(heading);
+      final start = find.text('Start tagging').hitTestable();
+      expect(hint, findsOneWidget);
+      expect(start, findsNothing);
+      await tester.dragFrom(tester.getCenter(hint), const Offset(0, -500));
+      await tester.pumpAndSettle();
+      expect(hint, findsNothing);
+      expect(start, findsOneWidget);
+      expect(tester.getTopLeft(heading), headingPosition);
+      await tester.tap(heading);
+      await tester.pumpAndSettle();
+      expect(start, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'tagger pairs thumbnails and expands each description independently',
+    (tester) async {
+      const details = 'One\nTwo\nThree\nFour\nFive';
+      final repo = MockGraphQLSceneRepository()
+        ..setData([toolTaggerScene(id: 'a', title: 'Local', details: details)])
+        ..scrapedScenesBySceneId['a'] = [
+          const ScrapedScene(
+            title: 'Remote',
+            details: 'A short description',
+            image: 'https://images.test/a.jpg',
+          ),
+        ];
+      await _pumpSceneTagger(
+        tester,
+        prefs: prefs,
+        repo: repo,
+        stashBoxes: [
+          StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start tagging'));
+      await tester.pumpAndSettle();
+      expect(find.text('Details'), findsOneWidget);
+      expect(find.text('Show more'), findsOneWidget);
+      expect(tester.widget<Text>(find.text(details)).maxLines, 4);
+      await tester.tap(find.text('Show more'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.text(details)).height,
+        greaterThan(
+          tester.getSize(find.text('A short description')).height * 4,
+        ),
+      );
+      await tester.tap(find.text('Show less'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text(details)).maxLines, 4);
+      tester.view.physicalSize = const Size(390, 820);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Configuration'));
+      await tester.pumpAndSettle();
+      final local = find.byKey(const ValueKey('scene_preview_player_a'));
+      final remote = find.byKey(const ValueKey('selected_scraped_image_a'));
+      expect(
+        tester.getRect(local).bottom,
+        lessThan(tester.getRect(remote).top),
+      );
+      expect(
+        tester.getRect(find.text('Local')).bottom,
+        lessThanOrEqualTo(tester.getRect(find.text('Remote')).top),
+      );
+      expect(find.text('-'), findsWidgets);
+      expect(find.text('+'), findsWidgets);
+      tester.view.physicalSize = const Size(820, 390);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(local).right,
+        lessThan(tester.getRect(remote).left),
+      );
+      expect(tester.getRect(local).top, tester.getRect(remote).top);
+    },
+  );
+
+  testWidgets(
+    'Skip and Apply advance focus to the next scene on a short viewport',
+    (tester) async {
+      final repo = MockGraphQLSceneRepository();
+      for (final id in ['a', 'b', 'c', 'd']) {
+        repo.data.add(
+          toolTaggerScene(
+            id: id,
+            title: 'Scene $id',
+            details: 'Long details\n' * 60,
+          ),
+        );
+        repo.scrapedScenesBySceneId[id] = [ScrapedScene(title: 'Match $id')];
+      }
+      await _pumpSceneTagger(
+        tester,
+        prefs: prefs,
+        repo: repo,
+        stashBoxes: [
+          StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start tagging'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(390, 820);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Configuration'));
+      await tester.pumpAndSettle();
+      Finder card(String id) => find.byKey(ValueKey('tagger_scene_$id'));
+      for (final (id, action, next) in [
+        ('a', 'Skip', 'b'),
+        ('b', 'Apply', 'c'),
+      ]) {
+        for (final label in ['Show more', action]) {
+          final button = find.descendant(
+            of: card(id),
+            matching: find.text(label),
+          );
+          await tester.ensureVisible(button);
+          await tester.pumpAndSettle();
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+        }
+        final open = find.descendant(
+          of: card(next),
+          matching: find.byIcon(Icons.open_in_new),
+        );
+        expect(open.hitTestable(), findsOneWidget);
+        expect(Focus.of(tester.element(open)).hasFocus, isTrue);
+        expect(tester.getRect(card(next)).top, lessThan(180));
+      }
+      expect(repo.savedScrapedScenes.single.sceneId, 'b');
     },
   );
 
@@ -368,6 +908,7 @@ void main() {
           const ScrapedScene(
             title: 'Scraped A',
             details: 'Remote details A',
+            duration: 75,
             image: 'https://images.test/a.jpg',
             studio: ScrapedStudio(
               name: 'Remote Studio A',
@@ -405,10 +946,27 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
 
-      expect(find.text('/media/scene-a.mp4'), findsOneWidget);
+      for (final (label, value) in [
+        ('Files', '1920×1080'),
+        ('Path', '/media/scene-a.mp4'),
+      ]) {
+        expect(
+          tester.getTopLeft(find.text(value)).dx,
+          tester.getTopLeft(find.text(label)).dx,
+        );
+      }
       expect(
         find.byKey(const ValueKey('selected_scraped_image_scene-a')),
         findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(find.text('/media/scene-a.mp4')).dy,
+        lessThan(tester.getTopLeft(find.text('Title')).dy),
+      );
+      expect(find.text('Duration'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text('01:00')).dy,
+        lessThan(tester.getTopLeft(find.text('01:15')).dy),
       );
       expect(find.text('Show 1 more result'), findsOneWidget);
 
@@ -491,6 +1049,43 @@ void main() {
 
     expect(find.textContaining('Local A'), findsOneWidget);
   });
+
+  testWidgets(
+    'pending Apply locks the scene and a timeout allows manual retry',
+    (tester) async {
+      final repo = _SlowSaveRepository()
+        ..setData([toolTaggerScene(id: 'a', title: 'Local')])
+        ..scrapedScenesBySceneId['a'] = [const ScrapedScene(title: 'Match')];
+      await _pumpSceneTagger(
+        tester,
+        prefs: prefs,
+        repo: repo,
+        stashBoxes: [
+          StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start tagging'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
+      await tester.pump();
+      await tester.tap(find.text('Apply'));
+      await tester.tap(find.text('Skip'));
+      await tester.pump();
+      expect(repo.calls, 1);
+      expect(find.text('Match'), findsOneWidget);
+      repo.pending.completeError(
+        const GraphQLConnectionFailure(GraphQLFailureKind.timeout),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('The request timed out.'), findsOneWidget);
+      expect(repo.calls, 1);
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(repo.savedScrapedScenes.single.scraped.title, 'Match');
+      expect(find.text('Match'), findsNothing);
+    },
+  );
 
   testWidgets('SceneTaggerPage skip removes the item from the list', (
     tester,
@@ -762,6 +1357,7 @@ Future<void> _pumpSceneTagger(
   required SharedPreferences prefs,
   required MockGraphQLSceneRepository repo,
   required List<StashBoxEndpoint> stashBoxes,
+  GraphQLPerformerRepository? performers,
   Locale? locale,
 }) async {
   tester.view.physicalSize = const Size(1400, 2200);
@@ -776,6 +1372,8 @@ Future<void> _pumpSceneTagger(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         sceneRepositoryProvider.overrideWithValue(repo),
+        if (performers != null)
+          performerRepositoryProvider.overrideWithValue(performers),
         stashBoxEndpointsProvider.overrideWith((ref) async => stashBoxes),
       ],
       child: MaterialApp(

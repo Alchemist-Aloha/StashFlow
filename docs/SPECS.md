@@ -74,6 +74,30 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   widths, and manual icon sizes follow the UI scale; the side-column breakpoint
   reserves the corresponding scaled width. Pagination labels wrap within the
   space between buttons rather than overflowing on narrow screens.
+  The compact configuration panel keeps its header fixed, shows a scrollbar
+  when it overflows, and hints at more settings before the user scrolls.
+- Scene Tagger remembers mode, scraper, page size, sorting, filters, Hide
+  unmatched scenes and configuration expansion per server profile. Reopening
+  clears the search and starts on page one or an idle random scan. If the
+  saved scraper is unavailable, the first available scraper is selected.
+- Scene Tagger's Random unorganized mode uses one random order per run,
+  disables page size, sort and direction, and leaves Current page preferences intact.
+  Hide unmatched scenes is on by default. Turning it off reveals checked
+  scenes in scan order without restarting the scan or restoring skipped or
+  applied scenes.
+  Review pairs local (`-`) and scraped (`+`) values under each metadata field.
+  Files and Path are read-only context, shown without diff markers or tint.
+  Path precedes Title. Duration compares the first local file with the selected
+  scrape in clock time, omitting unavailable values.
+  Phone portraits stack previews; landscape and wide cards pair them horizontally.
+  Long descriptions expand from four lines. Skip and successful Apply advance
+  scroll and keyboard focus to the next visible scene when available.
+  Apply keeps existing performer and tag links and adds matches without
+  duplicates. Unmatched tags are skipped. Creating named unmatched performers
+  is opt-in for the selected result only. Switching matches clears that choice.
+  Creation uses the original scraper's Stash ID when available. A failed save
+  leaves the scene in review; performers already created remain in Stash and
+  are looked up again on retry.
 - Primary list-page app-bar titles keep the larger list title size. Performer,
   studio, tag, and gallery details omit the app-bar heading while keeping
   navigation and toolbar actions; their entity identity remains in the content.
@@ -672,6 +696,8 @@ predictable exit gesture/action. Scene-info and tagger previews share
 `PreviewVideoControlsTheme` for mobile and desktop control insets in normal
 and fullscreen modes. These insets follow the global UI scale; sharing the
 layout does not share or transfer player ownership.
+On Android, the inline tagger preview starts with controls visible. A single
+tap anywhere on the video toggles the controls and a separate seek bar.
 
 Scene Details lists the groups a scene belongs to, after Performers, each with
 the scene's number in that group (`#N`). Scene info's Details card adds studio
@@ -1546,7 +1572,10 @@ cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
 GraphQL HTTP requests have a 15-second deadline covering session recovery and
-response transfer. Expired requests are cancelled; a visible failure offers
+response transfer. Applying scraped scene data allows 60 seconds for cover
+uploads and server processing. While saving, Scene Tagger locks that scene's
+selection, Skip and Apply actions. A failed save keeps the match for manual retry.
+Expired requests are cancelled; a visible failure offers
 Retry instead of starting another automatic attempt. Library and detail loads
 show an inline error, while failed pagination and mutations use snackbars.
 Connection checks show their result inline. Error text is localized, with a

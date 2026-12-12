@@ -74,6 +74,12 @@ mutation PerformerUpdate($input: PerformerUpdateInput!) {
   }
 }
 
+query PerformerIdentity($criteria: PerformerFilterType!) {
+  findPerformers(filter: { per_page: 2 }, performer_filter: $criteria) {
+    performers { id }
+  }
+}
+
 mutation CreatePerformer($input: PerformerCreateInput!) {
   performerCreate(input: $input) {
     id

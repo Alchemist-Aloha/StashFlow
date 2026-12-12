@@ -3486,6 +3486,30 @@ class AppLocalizationsFr extends AppLocalizations {
   String get scene_tagger => 'Étiquetage des scènes';
 
   @override
+  String get scene_tagger_current_page => 'Page actuelle';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Non organisées au hasard';
+
+  @override
+  String get scene_tagger_hide_unmatched =>
+      'Masquer les scènes sans correspondance';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Créer les artistes sans correspondance lors de l’application : $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'État';
+
+  @override
+  String get scene_tagger_no_match => 'Aucune correspondance trouvée';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Défilez pour voir plus de réglages';
+
+  @override
   String get page_size => 'Taille des pages';
 
   @override

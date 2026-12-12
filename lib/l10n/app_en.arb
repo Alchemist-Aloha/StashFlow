@@ -1381,6 +1381,18 @@
   "save_preset": "Save Preset",
   "no_saved_presets": "No saved presets",
   "scene_tagger": "Scene Tagger",
+  "scene_tagger_current_page": "Current page",
+  "scene_tagger_random_unorganized": "Random unorganized",
+  "scene_tagger_hide_unmatched": "Hide unmatched scenes",
+  "scene_tagger_create_performers": "Create unmatched performers when applying: {names}",
+  "@scene_tagger_create_performers": {
+    "placeholders": {
+      "names": { "type": "String" }
+    }
+  },
+  "scene_tagger_status": "Status",
+  "scene_tagger_no_match": "No match found",
+  "scene_tool_scroll_for_more": "Scroll for more settings",
   "page_size": "Page size",
   "mode": "Mode",
   "sort": "Sort",
