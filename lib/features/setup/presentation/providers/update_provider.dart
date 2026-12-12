@@ -110,6 +110,16 @@ bool isNightlyNewer({
           nightlyCommit.startsWith(installedCommit));
 }
 
+/// Pubspec build number from a platform [raw] build number, undoing the
+/// `abi * 1000 +` offset Flutter adds to `--split-per-abi` Android
+/// versionCodes (arm64 build 126 installs as 2126).
+@visibleForTesting
+String pubspecBuildNumber(String raw) {
+  final code = int.tryParse(raw);
+  // shortcut: assumes pubspec builds stay below 1000, as Flutter's split scheme does; revisit before build 1000.
+  return code == null || code < 1000 ? raw : '${code % 1000}';
+}
+
 /// Whether the built-in update check follows the rolling nightly release
 /// instead of the latest stable release.
 @riverpod
@@ -129,9 +139,8 @@ class NightlyUpdateChannel extends _$NightlyUpdateChannel {
 @riverpod
 Future<String> appVersion(Ref ref) async {
   final info = await PackageInfo.fromPlatform();
-  return info.buildNumber.isEmpty
-      ? info.version
-      : '${info.version}+${info.buildNumber}';
+  final build = pubspecBuildNumber(info.buildNumber);
+  return build.isEmpty ? info.version : '${info.version}+$build';
 }
 
 @riverpod
@@ -148,9 +157,10 @@ class AppUpdate extends _$AppUpdate {
       if (!ref.mounted) return null;
       final currentVersionStr = packageInfo.version;
       final currentVersion = Version.parse(currentVersionStr);
-      final fullVersion = packageInfo.buildNumber.isEmpty
+      final buildNumber = pubspecBuildNumber(packageInfo.buildNumber);
+      final fullVersion = buildNumber.isEmpty
           ? currentVersionStr
-          : '$currentVersionStr+${packageInfo.buildNumber}';
+          : '$currentVersionStr+$buildNumber';
 
       final response = await http.get(
         Uri.parse(
@@ -167,7 +177,7 @@ class AppUpdate extends _$AppUpdate {
         if (nightly) {
           final commit = nightlyReleaseCommit(data['body'] as String?);
           final nightlyVersion = nightlyReleaseVersion(data['assets']);
-          final installedBuild = int.tryParse(packageInfo.buildNumber);
+          final installedBuild = int.tryParse(buildNumber);
           if (commit == null &&
               (nightlyVersion == null || installedBuild == null)) {
             return null;

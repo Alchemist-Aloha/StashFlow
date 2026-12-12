@@ -1751,7 +1751,8 @@ contain the target architecture; embedded universal libraries are allowed.
   semver comparison) or Nightly (the rolling `nightly` release). Release builds
   embed their commit via `--dart-define=STASHFLOW_COMMIT`. A nightly is newer
   when the build number in its asset filenames is higher than the installed
-  build number; an equal build number is not an update. When either build
+  build number (Android split-per-abi versionCodes drop their `abi * 1000`
+  offset first); an equal build number is not an update. When either build
   number is unreadable, it is newer when the `Commit:` SHA in its release body
   differs from the build's commit, and builds without a commit always treat it
   as newer. During a rolling release, use the highest published build and

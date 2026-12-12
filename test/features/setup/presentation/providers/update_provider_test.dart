@@ -103,6 +103,14 @@ void main() {
     );
   });
 
+  test('strips the split-per-abi offset from Android build numbers', () {
+    expect(pubspecBuildNumber('1126'), '126');
+    expect(pubspecBuildNumber('2126'), '126');
+    expect(pubspecBuildNumber('4126'), '126');
+    expect(pubspecBuildNumber('126'), '126');
+    expect(pubspecBuildNumber(''), '');
+  });
+
   test('compares nightly build numbers before commits', () {
     bool newer(int? nightly, int? installed, String installedCommit) =>
         isNightlyNewer(
