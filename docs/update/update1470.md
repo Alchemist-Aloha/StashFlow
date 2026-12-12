@@ -14,6 +14,12 @@
 - You can choose to create the unmatched performers listed for a result. This is off by default and resets when you select a different match.
 - Scraped scene saves now allow up to 60 seconds. If a save fails, the scene stays in review. Retrying checks for performers already created so they aren't added twice.
 
+## 🔌 Older Stash Servers
+
+- Performer and scene details now open on Stash v0.30.x instead of showing an error. On that version, career dates are read from and saved to the older career length field, and scene details have no custom fields.
+- Performer edits and scraping work on v0.30.x too.
+- StashFlow needs **Stash v0.30.0 or later**. Use **v0.32.0 or later** for every feature. The README lists what is unavailable on older servers.
+
 ## 🗂️ Browsing and Navigation
 
 - Scenes and Galleries now share the same default layout: two columns on phones and three at tablet and desktop widths. Your saved column counts still take precedence.

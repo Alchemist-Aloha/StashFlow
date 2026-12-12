@@ -342,19 +342,52 @@ class GraphQLSceneRepository {
     return false;
   }
 
+  /// Set once this server rejects scene `custom_fields` (Stash before v0.31,
+  /// Vexxx); later detail loads use the compatible document directly.
+  bool _legacySceneDetails = false;
+
   Future<Scene> getSceneById(String id, {bool refresh = false}) async {
-    final result = await _client.query$FindScene(
-      Options$Query$FindScene(
+    if (!_legacySceneDetails) {
+      final result = await _client.query$FindScene(
+        Options$Query$FindScene(
+          fetchPolicy: FetchPolicy.networkOnly,
+          variables: Variables$Query$FindScene(id: id),
+        ),
+      );
+      if (!isUnsupportedSchemaField(result.exception, 'custom_fields')) {
+        validateGraphQLResult(result);
+        final s = result.parsedData?.findScene;
+        if (s == null) throw Exception('Scene not found');
+        return _mapSceneDetail(
+          s,
+          result.data?['findScene'] as Map<String, dynamic>?,
+          customFields: s.custom_fields,
+        );
+      }
+      _legacySceneDetails = true;
+    }
+
+    final result = await _client.query$FindSceneLegacy(
+      Options$Query$FindSceneLegacy(
         fetchPolicy: FetchPolicy.networkOnly,
-        variables: Variables$Query$FindScene(id: id),
+        variables: Variables$Query$FindSceneLegacy(id: id),
       ),
     );
-
     validateGraphQLResult(result);
     final s = result.parsedData?.findScene;
     if (s == null) throw Exception('Scene not found');
-    final rawScene = result.data?['findScene'] as Map<String, dynamic>?;
+    return _mapSceneDetail(
+      s,
+      result.data?['findScene'] as Map<String, dynamic>?,
+      customFields: const {},
+    );
+  }
 
+  Scene _mapSceneDetail(
+    Fragment$SceneDetailCore s,
+    Map<String, dynamic>? rawScene, {
+    required Map<String, dynamic> customFields,
+  }) {
     return Scene(
       id: s.id,
       title: s.title ?? '',
@@ -448,7 +481,7 @@ class GraphQLSceneRepository {
       createdAt: s.created_at,
       updatedAt: s.updated_at,
       lastPlayedAt: s.last_played_at,
-      customFields: s.custom_fields,
+      customFields: customFields,
       stashIds: s.stash_ids
           .map(
             (id) => SceneStashId(endpoint: id.endpoint, stashId: id.stash_id),
