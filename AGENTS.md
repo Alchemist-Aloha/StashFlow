@@ -58,6 +58,29 @@ Repository-specific instructions for agents working in this checkout.
   values and verify supported scale extremes.
 - Document new public APIs and non-obvious ownership or lifecycle contracts.
   Avoid comments that merely restate the code.
+- Keep GraphQL backward compatible with every supported Stash server. The
+  minimum version and per-version limits are in the README's server
+  compatibility table and the "Application architecture" section of
+  `docs/SPECS.md`. When updating the bundled schema for a newer Stash release,
+  or selecting or sending a field it added:
+  - Validate every operation under `lib/features/*/data/graphql/` against the
+    minimum supported release's schema (`graphql/schema/` at its tag in
+    `stashapp/stash`), not only the newest one. Also check input fields the
+    code sends in variables, because document validation does not cover them.
+  - Never let a field missing on an older server break a whole page. Keep the
+    new field out of the version-neutral core fragment, select it in a separate
+    document, and fall back to a `…Legacy` document when
+    `isUnsupportedSchemaField` reports the rejection, as the performer and scene
+    repositories do. Map a replaced field to its legacy equivalent rather than
+    dropping data (for example `career_length`). Omit new input fields when
+    unset, and convert or drop them for older servers.
+  - A feature that cannot work on older servers may stay unavailable there, but
+    it must fail inside that feature, not on shared list or detail loads.
+  - Add a regression test that answers like the older server, with its real
+    HTTP 400 validation error body, and update the README compatibility table,
+    `docs/SPECS.md`, and the release notes whenever the minimum version or a
+    per-version limit changes. Raise the minimum only deliberately, and say so
+    in the release notes.
 
 ## Verification
 
