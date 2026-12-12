@@ -392,7 +392,9 @@ List invariants:
   with Retry, which requests the failed page again.
 - Empty and error states provide an appropriate recovery action.
 - Scene, gallery, and marker pages always use grids; there is no list layout
-  mode. Column preferences persist. Entity media pages (performer, studio,
+  mode. The main Scenes and Galleries lists default to two columns below
+  600 logical pixels wide and three at tablet and desktop widths. Saved
+  column counts override these defaults. Entity media pages (performer, studio,
   tag, group) share the Scenes column preference, and entity gallery pages
   share the Galleries column preference.
 - First-run dialogs (`OneTimeTip`) appear at most once per install. Saving the

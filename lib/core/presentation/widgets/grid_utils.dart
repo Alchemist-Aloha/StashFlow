@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../utils/responsive.dart';
 import '../theme/app_theme.dart';
 
 /// Utilities for maintaining a consistent grid layout across the application.
 class GridUtils {
+  /// Automatic column count for the Scenes and Galleries lists.
+  static int mediaListColumns(BuildContext context) =>
+      Responsive.isMobile(context) ? 2 : 3;
+
   /// The standard padding for grid containers.
   static EdgeInsets defaultPadding(BuildContext context) =>
       EdgeInsets.all(context.dimensions.spacingSmall);

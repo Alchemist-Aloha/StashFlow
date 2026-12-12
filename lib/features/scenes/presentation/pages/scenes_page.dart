@@ -31,7 +31,6 @@ import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
-import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/app_log_store.dart';
 
 import '../scene_sort.dart';
@@ -43,7 +42,7 @@ import '../../../../core/presentation/widgets/grid_utils.dart';
 ///
 /// This page supports three layout modes:
 /// 1. **List**: Standard vertical list of large [SceneCard]s.
-/// 2. **Grid**: Two-column grid of compact [SceneCard]s.
+/// 2. **Grid**: Responsive grid of compact [SceneCard]s.
 /// 3. **TikTok**: Infinite scrolling full-screen video feed via [TiktokScenesView].
 ///
 /// It also provides comprehensive sorting and filtering capabilities, search integration,
@@ -152,10 +151,6 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
         _onboardingScheduled = false;
       }
     });
-  }
-
-  int _getGridColumnCount(BuildContext context) {
-    return Responsive.isMobile(context) ? 2 : 3;
   }
 
   /// Updates the search query in the provider, triggering a data refresh.
@@ -353,9 +348,9 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
     });
 
     final isTiktokLayout = ref.watch(sceneTiktokLayoutProvider);
-    final gridColumns = ref.watch(
-      gridColumnSettingProvider(GridColumnSetting.scene),
-    );
+    final gridColumns =
+        ref.watch(gridColumnSettingProvider(GridColumnSetting.scene)) ??
+        GridUtils.mediaListColumns(context);
     final scenesAsync = ref.watch(sceneListProvider);
     final markersTabVisible = ref
         .watch(navigationTabsProvider)
@@ -486,13 +481,12 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       provider: scenesAsync,
       memCacheWidthBuilder: (context, isGrid) {
         final padding = AppTheme.spacingSmall * 2;
-        final crossAxisCount = gridColumns ?? _getGridColumnCount(context);
         // Using MediaQuery.sizeOf(context) instead of MediaQuery.of(context).size
         // to prevent unnecessary rebuilds when unrelated MediaQueryData properties change.
         final availableWidth = MediaQuery.sizeOf(context).width - padding;
         final itemWidth =
-            (availableWidth - (AppTheme.spacingSmall * (crossAxisCount - 1))) /
-            crossAxisCount;
+            (availableWidth - (AppTheme.spacingSmall * (gridColumns - 1))) /
+            gridColumns;
         return (itemWidth * MediaQuery.devicePixelRatioOf(context)).ceil();
       },
       customBody: isTiktokLayout
@@ -509,7 +503,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       actions: isTiktokLayout ? const [] : sceneActions,
       gridDelegate: GridUtils.createDelegate(
         context,
-        crossAxisCount: gridColumns ?? _getGridColumnCount(context),
+        crossAxisCount: gridColumns,
       ),
       padding: GridUtils.defaultPadding(context),
       itemBuilder: (context, scene, memCacheWidth, memCacheHeight) {

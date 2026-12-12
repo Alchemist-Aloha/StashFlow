@@ -316,7 +316,7 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
           GalleryCard.skeleton(useMasonry: true),
       gridDelegate: GridUtils.createDelegate(
         context,
-        crossAxisCount: gridColumns ?? 2,
+        crossAxisCount: gridColumns ?? GridUtils.mediaListColumns(context),
       ),
       useMasonry: true,
       padding: GridUtils.defaultPadding(context),
