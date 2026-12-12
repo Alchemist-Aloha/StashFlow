@@ -59,6 +59,13 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            // Compress native libraries in direct-download APKs.
+            useLegacyPackaging = true
+        }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
