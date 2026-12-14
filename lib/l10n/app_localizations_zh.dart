@@ -1791,11 +1791,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_gallery_images_title => '浏览图片';
 
   @override
-  String get onboarding_gallery_images_button => '点按图库顶部的图片按钮，即可在一个列表中查看所有图片。';
+  String get onboarding_gallery_images_button =>
+      '使用图库底部操作栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '选择图库顶部工具栏中的图片按钮，即可在一个列表中查看所有图片。';
 
   @override
   String get onboarding_gallery_images_details =>
-      '演员、工作室和标签页面也会显示一行其图片。点按“查看全部”查看其余图片。';
+      '演员、工作室和标签页面也会显示一行其图片。选择“查看全部”查看其余图片。';
 
   @override
   String get onboarding_gallery_images_tabs =>
@@ -5990,11 +5995,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get onboarding_gallery_images_title => '浏览图片';
 
   @override
-  String get onboarding_gallery_images_button => '点按图库顶部的图片按钮，即可在一个列表中查看所有图片。';
+  String get onboarding_gallery_images_button =>
+      '使用图库底部操作栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '选择图库顶部工具栏中的图片按钮，即可在一个列表中查看所有图片。';
 
   @override
   String get onboarding_gallery_images_details =>
-      '演员、工作室和标签页面也会显示一行其图片。点按“查看全部”查看其余图片。';
+      '演员、工作室和标签页面也会显示一行其图片。选择“查看全部”查看其余图片。';
 
   @override
   String get onboarding_gallery_images_tabs =>
@@ -10191,11 +10201,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboarding_gallery_images_title => '瀏覽圖片';
 
   @override
-  String get onboarding_gallery_images_button => '點按圖庫頂部的圖片按鈕，即可在一個列表中查看所有圖片。';
+  String get onboarding_gallery_images_button =>
+      '使用圖庫底部操作列中的圖片按鈕，即可在一個列表中查看所有圖片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '選擇圖庫頂部工具列中的圖片按鈕，即可在一個列表中查看所有圖片。';
 
   @override
   String get onboarding_gallery_images_details =>
-      '演員、工作室和標籤頁面也會顯示一列其圖片。點按「查看全部」查看其餘圖片。';
+      '演員、工作室和標籤頁面也會顯示一列其圖片。選擇「查看全部」查看其餘圖片。';
 
   @override
   String get onboarding_gallery_images_tabs =>

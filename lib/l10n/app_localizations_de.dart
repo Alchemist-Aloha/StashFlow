@@ -1863,11 +1863,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboarding_gallery_images_button =>
-      'Tippe oben in Galerien auf die Bild-Schaltfläche, um alle Bilder in einer Liste zu sehen.';
+      'Mit der Bild-Schaltfläche in der Aktionsleiste unten in Galerien siehst du alle Bilder in einer Liste.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Wähle die Bild-Schaltfläche in der Symbolleiste oben in Galerien, um alle Bilder in einer Liste zu sehen.';
 
   @override
   String get onboarding_gallery_images_details =>
-      'Darsteller-, Studio- und Tag-Seiten zeigen ebenfalls eine Reihe ihrer Bilder. Tippe auf „Alle anzeigen“, um den Rest zu sehen.';
+      'Darsteller-, Studio- und Tag-Seiten zeigen ebenfalls eine Reihe ihrer Bilder. Wähle „Alle anzeigen“, um den Rest zu sehen.';
 
   @override
   String get onboarding_gallery_images_tabs =>

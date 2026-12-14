@@ -1805,11 +1805,15 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get onboarding_gallery_images_button =>
-      '갤러리 상단의 이미지 버튼을 탭하면 모든 이미지를 하나의 목록으로 볼 수 있습니다.';
+      '갤러리 하단 작업 표시줄의 이미지 버튼을 사용하면 모든 이미지를 하나의 목록으로 볼 수 있습니다.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '갤러리 상단 도구 모음의 이미지 버튼을 선택하면 모든 이미지를 하나의 목록으로 볼 수 있습니다.';
 
   @override
   String get onboarding_gallery_images_details =>
-      '배우, 스튜디오, 태그 페이지에도 이미지가 한 줄로 표시됩니다. 나머지는 \'전체 보기\'를 탭하세요.';
+      '배우, 스튜디오, 태그 페이지에도 이미지가 한 줄로 표시됩니다. 나머지는 \'전체 보기\'를 선택하세요.';
 
   @override
   String get onboarding_gallery_images_tabs =>

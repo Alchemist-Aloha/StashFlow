@@ -1866,11 +1866,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get onboarding_gallery_images_button =>
-      'Touchez le bouton image en haut de Galeries pour voir toutes les images dans une seule liste.';
+      'Utilisez le bouton image de la barre d’actions en bas de Galeries pour voir toutes les images dans une seule liste.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Sélectionnez le bouton image de la barre d’outils en haut de Galeries pour voir toutes les images dans une seule liste.';
 
   @override
   String get onboarding_gallery_images_details =>
-      'Les pages des performeurs, studios et tags affichent aussi une rangée de leurs images. Touchez « Tout afficher » pour voir le reste.';
+      'Les pages des performeurs, studios et tags affichent aussi une rangée de leurs images. Choisissez « Tout afficher » pour voir le reste.';
 
   @override
   String get onboarding_gallery_images_tabs =>

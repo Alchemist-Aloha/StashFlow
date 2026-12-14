@@ -74,7 +74,6 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
   /// is on screen, so the tip never covers a pushed page or another tab.
   void _maybeShowImagesTip() {
     if (_imagesTipScheduled ||
-        ref.read(androidTvModeProvider) ||
         !_isShowing ||
         !OneTimeTip.galleryImages.isPending(
           ref.read(sharedPreferencesProvider),
@@ -90,7 +89,10 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
         )) {
           return;
         }
-        await showGalleryImagesTip(context);
+        await showGalleryImagesTip(
+          context,
+          androidTv: ref.read(androidTvModeProvider),
+        );
       } finally {
         _imagesTipScheduled = false;
       }

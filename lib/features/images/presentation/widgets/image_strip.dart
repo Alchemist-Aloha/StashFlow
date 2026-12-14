@@ -3,23 +3,23 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/theme/app_theme.dart';
-import '../../../../core/presentation/widgets/media_card_text.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../domain/entities/image.dart' as entity;
 import 'image_card.dart';
 
 /// Horizontal row of image thumbnails for details pages.
 ///
-/// The row is as tall as a scene or gallery strip, so details-page sections
-/// line up; images fill portrait tiles because they carry no text below.
+/// Cards share the scene and gallery strips' width and fixed 16:9 frame,
+/// with images cover-cropped. Images carry no text, so the row is only as
+/// tall as the frame plus the strips' usual padding.
 class ImageStrip extends StatefulWidget {
   const ImageStrip({super.key, required this.images, this.onTap});
 
   final List<entity.Image> images;
   final void Function(entity.Image)? onTap;
 
-  /// Shape of every tile in the row.
-  static const double tileAspectRatio = 3 / 4;
+  /// Shape of every card in the row, matching scene and gallery strips.
+  static const double tileAspectRatio = 16 / 9;
 
   @override
   State<ImageStrip> createState() => _ImageStripState();
@@ -50,28 +50,24 @@ class _ImageStripState extends State<ImageStrip> {
     super.dispose();
   }
 
-  // Scene and gallery strips size their cards from this width.
-  double _referenceWidth(BuildContext context) =>
+  // Scene and gallery strips use this card width.
+  double _cardWidth(BuildContext context) =>
       220 * context.dimensions.fontSizeFactor;
 
   double _verticalPadding(BuildContext context) =>
       context.dimensions.spacingSmall;
 
-  double _rowHeight(BuildContext context) => MediaCardText.stripItemHeight(
-    context,
-    _referenceWidth(context),
-    extra: 2 * _verticalPadding(context),
-  );
+  double _rowHeight(BuildContext context) =>
+      (_cardWidth(context) / ImageStrip.tileAspectRatio +
+              2 * _verticalPadding(context))
+          .ceilToDouble();
 
   /// Slot width, including the card's own inset on both sides.
-  double _tileWidth(BuildContext context) {
-    final inset = context.dimensions.spacingSmall;
-    final cardHeight = _rowHeight(context) - 2 * _verticalPadding(context);
-    return (cardHeight * ImageStrip.tileAspectRatio + inset).floorToDouble();
-  }
+  double _tileWidth(BuildContext context) =>
+      _cardWidth(context) + context.dimensions.spacingSmall;
 
   int _memCacheWidth(BuildContext context) =>
-      (_tileWidth(context) * MediaQuery.devicePixelRatioOf(context)).ceil();
+      (_cardWidth(context) * MediaQuery.devicePixelRatioOf(context)).ceil();
 
   void _prefetch(BuildContext context, entity.Image image) {
     final url = image.paths.thumbnail ?? image.paths.preview;

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
+import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_card.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_strip.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart'
     as entity;
@@ -147,7 +148,7 @@ void main() {
     expect(pushed.last, '/entity-images/performer/7/image/2');
   });
 
-  testWidgets('image tiles are uniform and the row matches a gallery strip', (
+  testWidgets('image cards are landscape and as wide as gallery cards', (
     tester,
   ) async {
     final images = [
@@ -169,14 +170,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final wide = tester.getSize(find.byType(Card).at(0));
-    final tall = tester.getSize(find.byType(Card).at(1));
-    expect(wide, tall);
-    expect(wide.width / wide.height, closeTo(ImageStrip.tileAspectRatio, 0.02));
-    expect(
-      tester.getSize(find.byType(ImageStrip)).height,
-      tester.getSize(find.byType(GalleryStrip)).height,
+    final cards = find.descendant(
+      of: find.byType(ImageStrip),
+      matching: find.byType(Card),
     );
+    final wide = tester.getRect(cards.at(0));
+    final tall = tester.getRect(cards.at(1));
+    expect(wide.size, tall.size);
+    expect(wide.width / wide.height, closeTo(16 / 9, 0.01));
+    final gallery = tester.getRect(
+      find.descendant(
+        of: find.byType(GalleryStrip),
+        matching: find.byType(GalleryCard),
+      ),
+    );
+    expect(wide.width, closeTo(gallery.width, 0.5));
+    expect(wide.left, closeTo(gallery.left, 0.5));
+    expect(tall.left - wide.right, closeTo(8, 0.5));
     expect(tester.takeException(), isNull);
   });
 }

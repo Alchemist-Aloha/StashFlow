@@ -90,6 +90,8 @@ class OneTimeTipDialog extends StatelessWidget {
                 Align(
                   alignment: AlignmentDirectional.centerEnd,
                   child: FilledButton(
+                    // Remote and keyboard users can dismiss without hunting.
+                    autofocus: true,
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(context.l10n.onboarding_got_it),
                   ),

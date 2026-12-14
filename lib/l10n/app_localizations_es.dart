@@ -1873,11 +1873,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get onboarding_gallery_images_button =>
-      'Toca el botón de imagen en la parte superior de Galerías para ver todas las imágenes en una sola lista.';
+      'Usa el botón de imagen de la barra de acciones en la parte inferior de Galerías para ver todas las imágenes en una sola lista.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Selecciona el botón de imagen de la barra de herramientas en la parte superior de Galerías para ver todas las imágenes en una sola lista.';
 
   @override
   String get onboarding_gallery_images_details =>
-      'Las páginas de intérpretes, estudios y etiquetas también muestran una fila con sus imágenes. Toca «Ver todo» para ver el resto.';
+      'Las páginas de intérpretes, estudios y etiquetas también muestran una fila con sus imágenes. Elige «Ver todo» para ver el resto.';
 
   @override
   String get onboarding_gallery_images_tabs =>

@@ -451,10 +451,13 @@ List invariants:
   - Fullscreen images (first open): vertical/horizontal swipe choice saved to
     the Interface setting.
   - Galleries (route on screen, all-images button shown because the Images
-    tab is hidden; not on Android TV): the image button opens every image in
-    one list, entity details pages show an image row, and Settings › Interface
-    › Customize Tabs can show the Images tab instead. While the Images tab is
-    visible the tip stays pending.
+    tab is hidden): the image button opens every image in one list; it is
+    named in the bottom action pill on phones, tablets, and desktop, and in
+    the top toolbar on Android TV, where list actions live. The tip also notes
+    the entity details image rows and that Settings › Interface › Customize
+    Tabs can show the Images tab instead. While the Images tab is visible the
+    tip stays pending. Its "Got it" button takes focus for remotes and
+    keyboards.
   - Choice dialogs close on a choice and keep the current value when
     dismissed; each notes where the setting can be changed later.
 - In grids with a column setting, Ctrl+mouse wheel adjusts that category's
@@ -918,9 +921,10 @@ browser: the same entity restriction and image-filter method, in path-ascending
 order. View all opens `/entity-images/<kind>/<id>`; tapping an image opens it in
 that browser's fullscreen viewer (`…/image/<imageId>`), so swiping continues
 through all of the entity's images. The preview stays within the browser's
-first page, so a tapped image is always loaded. The row is exactly as tall as a
-scene or gallery strip and holds uniform 3:4 cover-cropped tiles with one small
-spacing between them and no text. Pull-to-refresh reloads it; an empty preview
+first page, so a tapped image is always loaded. Its cards are landscape, with
+the scene and gallery strips' card width, fixed 16:9 cover-cropped frame, small
+spacing, and left inset; they carry no text, so the row is the frame plus the
+strips' vertical padding. Pull-to-refresh reloads it; an empty preview
 omits the section like the media and gallery sections.
 
 Scene–gallery links are many-to-many. Scene Details shows a Galleries strip

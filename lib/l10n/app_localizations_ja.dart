@@ -1804,11 +1804,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboarding_gallery_images_button =>
-      'ギャラリー上部の画像ボタンをタップすると、すべての画像を1つのリストで表示できます。';
+      'ギャラリー下部のアクションバーにある画像ボタンを使うと、すべての画像を1つのリストで表示できます。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'ギャラリー上部のツールバーにある画像ボタンを選択すると、すべての画像を1つのリストで表示できます。';
 
   @override
   String get onboarding_gallery_images_details =>
-      '出演者・スタジオ・タグのページにも画像が一列に表示されます。「すべて表示」をタップすると残りを見られます。';
+      '出演者・スタジオ・タグのページにも画像が一列に表示されます。「すべて表示」を選ぶと残りを見られます。';
 
   @override
   String get onboarding_gallery_images_tabs =>

@@ -3276,13 +3276,19 @@ abstract class AppLocalizations {
   /// No description provided for @onboarding_gallery_images_button.
   ///
   /// In en, this message translates to:
-  /// **'Tap the image button at the top of Galleries to see every image in one list.'**
+  /// **'Use the image button in the action bar at the bottom of Galleries to see every image in one list.'**
   String get onboarding_gallery_images_button;
+
+  /// No description provided for @onboarding_gallery_images_button_tv.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the image button in the toolbar at the top of Galleries to see every image in one list.'**
+  String get onboarding_gallery_images_button_tv;
 
   /// No description provided for @onboarding_gallery_images_details.
   ///
   /// In en, this message translates to:
-  /// **'Performer, studio, and tag pages show a row of their images too. Tap View all to see the rest.'**
+  /// **'Performer, studio, and tag pages show a row of their images too. Choose View all to see the rest.'**
   String get onboarding_gallery_images_details;
 
   /// No description provided for @onboarding_gallery_images_tabs.
