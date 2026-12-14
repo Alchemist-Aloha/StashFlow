@@ -90,6 +90,10 @@ enum _DragMode { none, determining, horizontal, vertical }
 class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   static const _gestureSeekSeconds = 10;
 
+  /// Height of the top strip on Android/iOS where touches are ignored.
+  /// Not UI-scaled: it tracks the system status bar gesture, not app content.
+  static const _topTouchDeadZone = 32.0;
+
   /// How long after a tap seek further taps keep seeking without a double tap.
   static const _tapSeekStreakWindow = Duration(milliseconds: 700);
   static const _dragSeekSensitivity = 0.30;
@@ -1847,6 +1851,22 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                         ),
                       ),
                     ),
+                    // Swallows touches that start at the top edge so pulling
+                    // down the system status bar never seeks, toggles controls,
+                    // or changes brightness. Controls above still get taps.
+                    if (!kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.android ||
+                            defaultTargetPlatform == TargetPlatform.iOS))
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        height: _topTouchDeadZone,
+                        child: const Listener(
+                          key: Key('video_top_touch_dead_zone'),
+                          behavior: HitTestBehavior.opaque,
+                        ),
+                      ),
 
                     Positioned.fill(
                       child: Stack(

@@ -988,6 +988,10 @@ Responsibilities:
   double-click toggles fullscreen, and any primary-button drag seeks. Taps are
   resolved from raw pointer events, not tap recognizers, so double-tap and drag
   seeking never compete in the gesture arena; both are always enabled.
+  On Android and iOS, inline and fullscreen, touches that start in the top
+  32 logical pixels are ignored so pulling down the system status bar never
+  seeks, toggles controls, or changes brightness; controls drawn there still
+  respond.
 - One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
   uses the drag to move its scene panel.

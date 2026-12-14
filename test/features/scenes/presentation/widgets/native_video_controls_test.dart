@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -484,6 +485,36 @@ void main() {
     expect(find.textContaining(RegExp(r'^-\d+s$')), findsOneWidget);
     await gesture.up();
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('mobile ignores touches in the top dead zone', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      await _pumpControls(tester, scene: _buildScene(), revealControls: false);
+      final rect = tester.getRect(find.byType(NativeVideoControls));
+      expect(
+        find.byKey(const Key('video_top_touch_dead_zone')),
+        findsOneWidget,
+      );
+
+      final top = Offset(rect.left + rect.width * 0.75, rect.top + 8);
+      await tester.tapAt(top);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(top);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('+10s'), findsNothing);
+      await tester.pump(const Duration(seconds: 1));
+
+      final below = Offset(top.dx, rect.center.dy);
+      await tester.tapAt(below);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(below);
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('+10s'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('mouse double-click toggles fullscreen without seeking', (
