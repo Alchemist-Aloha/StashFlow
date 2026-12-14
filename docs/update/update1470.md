@@ -20,10 +20,16 @@
 - Performer edits and scraping work on v0.30.x too.
 - StashFlow needs **Stash v0.30.0 or later**. Use **v0.32.0 or later** for every feature. The README lists what is unavailable on older servers.
 
+## 🎬 Video Player Gestures
+
+- Double-tap seeking and drag seeking now work together, so the **Seek interaction** setting is gone. Double-tap the left or right side to skip 10 seconds, keep tapping to skip further, or drag sideways to scrub.
+- With a mouse on desktop and web, double-click toggles fullscreen and dragging the video seeks. Touchscreens on desktop and web use the same gestures as phones.
+- On Android and iOS, swiping down from the top edge of the video opens the status bar without seeking, showing controls, or changing brightness.
+
 ## 🖼️ Images on Performer, Studio, and Tag Pages
 
-- Performer, studio, and tag pages now have an **Images** row next to their scenes and galleries. Tap an image to open it fullscreen and swipe through all of that page's images, or tap **View all** to see them in a grid.
-- The first time you open **Galleries**, a short tip shows the image button that lists every image in one place. If you'd rather browse images than galleries, show the **Images** tab in **Settings › Interface › Customize Tabs**.
+- Performer, studio, and tag pages now have an **Images** row next to their scenes and galleries, with landscape cards the same size as the scene and gallery cards. Tap an image to open it fullscreen and swipe through all of that page's images, or tap **View all** to see them in a grid.
+- The first time you open **Galleries**, a short tip points to the image button that lists every image in one place: in the bottom action bar on phones, tablets, and desktop, or in the top toolbar on Android TV. If you'd rather browse images than galleries, show the **Images** tab in **Settings › Interface › Customize Tabs**.
 
 ## 🗂️ Browsing and Navigation
 
@@ -34,4 +40,5 @@
 
 - Opening **Settings → Support** or switching update channels runs a fresh check. Support now shows the installed build number alongside the version.
 - The 24-hour limit on update notices applies to each release separately. A newer release can prompt you the same day.
+- Android APKs are smaller to download because their native libraries are now compressed.
 - Nightly downloads include the build number in their filenames. StashFlow recognizes a higher build even when the version stays the same and no longer offers the same build again.
