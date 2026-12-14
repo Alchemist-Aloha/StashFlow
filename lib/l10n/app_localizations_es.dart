@@ -1865,10 +1865,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onboarding_got_it => 'Entendido';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Puedes cambiarlo más tarde en Ajustes › Ajustes de reproducción.';
-
-  @override
   String get onboarding_gallery_images_title => 'Explorar imágenes';
 
   @override
@@ -1915,10 +1911,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Desliza el título a la izquierda o a la derecha para ir a la escena anterior o siguiente.';
-
-  @override
-  String get onboarding_details_seek_label =>
-      '¿Cómo quieres buscar en el vídeo?';
 
   @override
   String get onboarding_image_title => 'Elige la dirección de deslizamiento';
@@ -2264,25 +2256,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Alineación para subtítulos de varias líneas';
 
   @override
-  String get settings_playback_seek => 'Interacción de búsqueda';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Elige cómo funciona el desplazamiento durante la reproducción';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Doble toque izquierda/derecha para buscar 10s';
 
   @override
   String get settings_playback_seek_drag =>
       'Arrastra la línea de tiempo para buscar';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Arrastrar';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Doble toque';
 
   @override
   String get settings_playback_gravity_orientation =>

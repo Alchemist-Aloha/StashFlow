@@ -882,20 +882,14 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     return true;
   }
 
-  /// Shows the first-run details tip and applies the chosen seek method.
+  /// Shows the first-run details tip.
   void _maybeShowDetailsTip() {
     if (ref.read(androidTvModeProvider)) return;
     if (!OneTimeTip.sceneDetails.consume(ref.read(sharedPreferencesProvider))) {
       return;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final useDoubleTap = await showSceneDetailsTip(context);
-      if (useDoubleTap != null && mounted) {
-        ref
-            .read(playerStateProvider.notifier)
-            .setUseDoubleTapSeek(useDoubleTap);
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showSceneDetailsTip(context));
     });
   }
 

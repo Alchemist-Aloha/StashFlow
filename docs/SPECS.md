@@ -446,8 +446,8 @@ List invariants:
     then the tip for the active layout. Grid: long press a card for details.
     Feed: long press to fast-forward, tap the title to hide controls, open the
     up chevron for more actions.
-  - Scene details (scene loaded): swipe the title to change scenes, plus a
-    double-tap/drag seek choice saved to the playback setting.
+  - Scene details (scene loaded): swipe the title to change scenes,
+    double-tap to seek, and drag to seek.
   - Fullscreen images (first open): vertical/horizontal swipe choice saved to
     the Interface setting.
   - Galleries (route on screen, all-images button shown because the Images
@@ -980,7 +980,15 @@ Responsibilities:
   buffering, and casting placeholders.
   Hidden native controls ignore position ticks unless scrubbing; their time
   pills and progress bar refresh on the next tick after they show.
-- One-finger vertical drags adjust brightness (left half) and volume (right
+- Native player surface gestures depend on the pointer kind, not the
+  platform, so desktop and web touchscreens behave like Android and iOS.
+  Touch: tap toggles controls, double-tap on the left/right half seeks ∓10s,
+  and further taps within 700 ms keep adding 10s steps from the streak's start
+  position; one-finger horizontal drags seek. Mouse: click toggles controls,
+  double-click toggles fullscreen, and any primary-button drag seeks. Taps are
+  resolved from raw pointer events, not tap recognizers, so double-tap and drag
+  seeking never compete in the gesture arena; both are always enabled.
+- One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
   uses the drag to move its scene panel.
 - `GlobalFullscreenOverlay` owns overlay visibility and platform fullscreen

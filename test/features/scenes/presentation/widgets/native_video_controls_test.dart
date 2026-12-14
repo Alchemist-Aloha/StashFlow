@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -435,7 +436,7 @@ void main() {
     tester,
   ) async {
     final scene = _buildScene(vttPath: '/api/vtt');
-    await _pumpControls(tester, scene: scene, useDoubleTapSeek: false);
+    await _pumpControls(tester, scene: scene);
 
     final feedback = find.byKey(const Key('video_seek_feedback'));
     final initialCenter = tester.getCenter(feedback);
@@ -452,6 +453,78 @@ void main() {
     expect(tester.getCenter(feedback), initialCenter);
 
     await gesture.up();
+  });
+
+  testWidgets('touch double-tap seeks and further taps keep seeking', (
+    tester,
+  ) async {
+    await _pumpControls(tester, scene: _buildScene());
+    final rect = tester.getRect(find.byType(NativeVideoControls));
+    final right = Offset(rect.left + rect.width * 0.75, rect.center.dy);
+    final controlsShown = find.byType(VideoProgressBar).evaluate().length;
+
+    await tester.tapAt(right);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(right);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('+10s'), findsOneWidget);
+
+    // A third tap inside the streak window adds another step, no double tap.
+    await tester.tapAt(right);
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.text('+20s'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(VideoProgressBar).evaluate().length, controlsShown);
+
+    // Dragging right after a tap seek still seeks.
+    final gesture = await tester.startGesture(right);
+    await gesture.moveBy(const Offset(-80, 0));
+    await tester.pump();
+    expect(find.textContaining(RegExp(r'^-\d+s$')), findsOneWidget);
+    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('mouse double-click toggles fullscreen without seeking', (
+    tester,
+  ) async {
+    var toggles = 0;
+    await _pumpControls(
+      tester,
+      scene: _buildScene(),
+      isDesktop: true,
+      onFullScreenToggle: () => toggles++,
+    );
+    final rect = tester.getRect(find.byType(NativeVideoControls));
+    final right = Offset(rect.left + rect.width * 0.75, rect.center.dy);
+
+    await tester.tapAt(right, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tapAt(right, kind: PointerDeviceKind.mouse);
+    await tester.pump(const Duration(milliseconds: 50));
+
+    expect(toggles, 1);
+    expect(find.text('+10s'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('mouse drag seeks even when it moves mostly vertically', (
+    tester,
+  ) async {
+    await _pumpControls(tester, scene: _buildScene(), isDesktop: true);
+    final rect = tester.getRect(find.byType(NativeVideoControls));
+    final gesture = await tester.startGesture(
+      Offset(rect.left + rect.width / 4, rect.center.dy),
+      kind: PointerDeviceKind.mouse,
+    );
+    await gesture.moveBy(const Offset(10, 40));
+    await gesture.moveBy(const Offset(80, 10));
+    await tester.pump();
+
+    expect(find.textContaining(RegExp(r'^\+\d+s$')), findsOneWidget);
+    await gesture.up();
+    await tester.pump(const Duration(seconds: 1));
   });
 
   testWidgets(
@@ -1114,14 +1187,12 @@ Future<void> _pumpTvFullscreenControls(
                   child: Offstage(
                     child: NativeVideoControls(
                       controller: _TvRecordingVideoController(tvPlayer),
-                      useDoubleTapSeek: true,
                       scene: _buildScene(),
                     ),
                   ),
                 ),
                 NativeVideoControls(
                   controller: _TvRecordingVideoController(tvPlayer),
-                  useDoubleTapSeek: true,
                   onFullScreenToggle: onFullScreenToggle,
                   scene: _buildScene(),
                   isFullscreenSurface: true,
@@ -1251,7 +1322,6 @@ Future<void> _pumpControls(
   bool isDesktop = false,
   double scale = 1,
   bool preparingPip = false,
-  bool useDoubleTapSeek = true,
   VoidCallback? onInlineBack,
   VoidCallback? onFullScreenToggle,
   VoidCallback? onRandomScene,
@@ -1285,7 +1355,6 @@ Future<void> _pumpControls(
         home: Scaffold(
           body: NativeVideoControls(
             controller: mockController,
-            useDoubleTapSeek: useDoubleTapSeek,
             onInlineBack: onInlineBack,
             onFullScreenToggle: onFullScreenToggle,
             onRandomScene: onRandomScene,

@@ -3261,12 +3261,6 @@ abstract class AppLocalizations {
   /// **'Got it'**
   String get onboarding_got_it;
 
-  /// No description provided for @onboarding_playback_settings_hint.
-  ///
-  /// In en, this message translates to:
-  /// **'You can change this later in Settings › Playback Settings.'**
-  String get onboarding_playback_settings_hint;
-
   /// No description provided for @onboarding_gallery_images_title.
   ///
   /// In en, this message translates to:
@@ -3344,12 +3338,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Swipe the title left or right to go to the previous or next scene.'**
   String get onboarding_details_swipe_title;
-
-  /// No description provided for @onboarding_details_seek_label.
-  ///
-  /// In en, this message translates to:
-  /// **'How would you like to seek?'**
-  String get onboarding_details_seek_label;
 
   /// No description provided for @onboarding_image_title.
   ///
@@ -3921,18 +3909,6 @@ abstract class AppLocalizations {
   /// **'Alignment for multiline subtitles'**
   String get settings_playback_subtitle_align_subtitle;
 
-  /// No description provided for @settings_playback_seek.
-  ///
-  /// In en, this message translates to:
-  /// **'Seek interaction'**
-  String get settings_playback_seek;
-
-  /// No description provided for @settings_playback_seek_subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose how scrubbing works during playback'**
-  String get settings_playback_seek_subtitle;
-
   /// No description provided for @settings_playback_seek_double_tap.
   ///
   /// In en, this message translates to:
@@ -3944,18 +3920,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag the timeline to seek'**
   String get settings_playback_seek_drag;
-
-  /// No description provided for @settings_playback_seek_drag_label.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag'**
-  String get settings_playback_seek_drag_label;
-
-  /// No description provided for @settings_playback_seek_double_tap_label.
-  ///
-  /// In en, this message translates to:
-  /// **'Double-tap'**
-  String get settings_playback_seek_double_tap_label;
 
   /// No description provided for @settings_playback_gravity_orientation.
   ///

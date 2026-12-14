@@ -1837,10 +1837,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboarding_got_it => 'Got it';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'You can change this later in Settings › Playback Settings.';
-
-  @override
   String get onboarding_gallery_images_title => 'Browsing images';
 
   @override
@@ -1887,9 +1883,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Swipe the title left or right to go to the previous or next scene.';
-
-  @override
-  String get onboarding_details_seek_label => 'How would you like to seek?';
 
   @override
   String get onboarding_image_title => 'Choose a swipe direction';
@@ -2221,24 +2214,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Alignment for multiline subtitles';
 
   @override
-  String get settings_playback_seek => 'Seek interaction';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Choose how scrubbing works during playback';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Double-tap left/right to seek 10s';
 
   @override
   String get settings_playback_seek_drag => 'Drag the timeline to seek';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Drag';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Double-tap';
 
   @override
   String get settings_playback_gravity_orientation =>

@@ -149,6 +149,7 @@ final class AppConfigSettingsRegistry {
     _jsonString('navigation_tabs_config', expectList: true),
     _jsonString('desktop_keybinds'),
     _string('video_play_end_behavior', allowed: {'stop', 'next', 'loop'}),
+    // Retired setting; kept so older backups still validate and import.
     _bool('video_use_double_tap_seek'),
     _jsonString(PlayerControlsLayoutNotifier.inlineKey, expectList: true),
     _jsonString(PlayerControlsLayoutNotifier.fullscreenKey, expectList: true),

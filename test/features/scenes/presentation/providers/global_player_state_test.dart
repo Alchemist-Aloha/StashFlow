@@ -96,7 +96,6 @@ void main() {
       expect(state.prewarmLatencyMs, isNull);
       expect(state.playEndBehavior, VideoEndBehavior.stop);
       expect(state.showVideoDebugInfo, isFalse);
-      expect(state.useDoubleTapSeek, isFalse);
       expect(state.enableBackgroundPlayback, isTrue);
       expect(state.respectAudioFocus, isTrue);
       final optOut = state.copyWith(respectAudioFocus: false);
@@ -122,7 +121,6 @@ void main() {
         prewarmLatencyMs: 50,
         playEndBehavior: VideoEndBehavior.next,
         showVideoDebugInfo: true,
-        useDoubleTapSeek: false,
         enableBackgroundPlayback: true,
         videoGravityOrientation: false,
       );
@@ -140,7 +138,6 @@ void main() {
       expect(state.prewarmLatencyMs, equals(50));
       expect(state.playEndBehavior, VideoEndBehavior.next);
       expect(state.showVideoDebugInfo, isTrue);
-      expect(state.useDoubleTapSeek, isFalse);
       expect(state.enableBackgroundPlayback, isTrue);
       expect(state.videoGravityOrientation, isFalse);
     });

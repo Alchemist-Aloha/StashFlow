@@ -1785,9 +1785,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
-
-  @override
   String get onboarding_gallery_images_title => '浏览图片';
 
   @override
@@ -1829,9 +1826,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboarding_details_swipe_title => '在标题上左右滑动可切换到上一个或下一个场景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快进/快退？';
 
   @override
   String get onboarding_image_title => '选择滑动方向';
@@ -2132,22 +2126,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的对齐方式';
 
   @override
-  String get settings_playback_seek => '快进/快退交互';
-
-  @override
-  String get settings_playback_seek_subtitle => '选择播放时的进度条拖动方式';
-
-  @override
   String get settings_playback_seek_double_tap => '双击左/右侧快进/快退 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖动时间轴进行快进/快退';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖动';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '双击';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';
@@ -5989,9 +5971,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
-
-  @override
   String get onboarding_gallery_images_title => '浏览图片';
 
   @override
@@ -6033,9 +6012,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get onboarding_details_swipe_title => '在标题上左右滑动可切换到上一个或下一个场景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快进/快退？';
 
   @override
   String get onboarding_image_title => '选择滑动方向';
@@ -6336,22 +6312,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的对齐方式';
 
   @override
-  String get settings_playback_seek => '快进/快退交互';
-
-  @override
-  String get settings_playback_seek_subtitle => '选择播放时的进度条拖动方式';
-
-  @override
   String get settings_playback_seek_double_tap => '双击左/右侧快进/快退 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖动时间轴进行快进/快退';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖动';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '双击';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';
@@ -10195,9 +10159,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之後可在 設定 › 播放設定 中變更。';
-
-  @override
   String get onboarding_gallery_images_title => '瀏覽圖片';
 
   @override
@@ -10239,9 +10200,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboarding_details_swipe_title => '在標題上左右滑動可切換到上一個或下一個場景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快轉／倒轉？';
 
   @override
   String get onboarding_image_title => '選擇滑動方向';
@@ -10544,22 +10502,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的對齊方式';
 
   @override
-  String get settings_playback_seek => '尋找互動';
-
-  @override
-  String get settings_playback_seek_subtitle => '選擇播放時如何進行尋找';
-
-  @override
   String get settings_playback_seek_double_tap => '雙擊左/右尋找 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖動時間軸進行尋找';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖動';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '雙擊';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';

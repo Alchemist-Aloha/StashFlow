@@ -1845,10 +1845,6 @@ class AppLocalizationsRu extends AppLocalizations {
   String get onboarding_got_it => 'Понятно';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Это можно изменить позже в разделе Настройки › Настройки воспроизведения.';
-
-  @override
   String get onboarding_gallery_images_title => 'Просмотр изображений';
 
   @override
@@ -1895,9 +1891,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Проведите по названию влево или вправо, чтобы перейти к предыдущей или следующей сцене.';
-
-  @override
-  String get onboarding_details_seek_label => 'Как вы хотите перематывать?';
 
   @override
   String get onboarding_image_title => 'Выберите направление пролистывания';
@@ -2238,25 +2231,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выравнивание для многострочных субтитров';
 
   @override
-  String get settings_playback_seek => 'Взаимодействие при перемотке';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Выберите способ перемотки во время воспроизведения';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Двойное нажатие влево/вправо для перемотки на 10с';
 
   @override
   String get settings_playback_seek_drag =>
       'Перетаскивание временной шкалы для перемотки';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Перетаскивание';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Двойное нажатие';
 
   @override
   String get settings_playback_gravity_orientation =>

@@ -48,7 +48,6 @@ import '../../../../core/utils/format_duration.dart';
 class NativeVideoControls extends ConsumerStatefulWidget {
   const NativeVideoControls({
     required this.controller,
-    required this.useDoubleTapSeek,
     this.onFullScreenToggle,
     this.onInlineBack,
     this.onRandomScene,
@@ -64,7 +63,6 @@ class NativeVideoControls extends ConsumerStatefulWidget {
   });
 
   final VideoController controller;
-  final bool useDoubleTapSeek;
   final VoidCallback? onFullScreenToggle;
   final VoidCallback? onInlineBack;
   final VoidCallback? onRandomScene;
@@ -91,6 +89,9 @@ enum _DragMode { none, determining, horizontal, vertical }
 
 class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   static const _gestureSeekSeconds = 10;
+
+  /// How long after a tap seek further taps keep seeking without a double tap.
+  static const _tapSeekStreakWindow = Duration(milliseconds: 700);
   static const _dragSeekSensitivity = 0.30;
   static const _dragSeekCurveExponent = 1.6;
 
@@ -121,6 +122,19 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   Timer? _feedbackTimer;
 
   _DragMode _currentDragMode = _DragMode.none;
+
+  // Taps are resolved from raw pointers instead of tap recognizers, so they
+  // never compete with drag seeking or long-press in the gesture arena.
+  PointerDeviceKind _pointerKind = PointerDeviceKind.touch;
+  int _activePointers = 0;
+  Offset? _tapDownPosition;
+  Duration _tapDownTime = Duration.zero;
+  Offset? _lastTapPosition;
+  Timer? _singleTapTimer;
+  Timer? _tapSeekStreakTimer;
+  Duration _tapSeekBase = Duration.zero;
+  int _tapSeekTotalSeconds = 0;
+  bool _tapSeekResume = false;
   double _dragStartValue = 0.0;
   bool _dragIsLeft = false;
 
@@ -259,6 +273,8 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     );
     _cancelAutoHide();
     _seekFeedbackTimer?.cancel();
+    _singleTapTimer?.cancel();
+    _tapSeekStreakTimer?.cancel();
     _feedbackTimer?.cancel();
     _tvPendingSeekResetTimer?.cancel();
     _desktopSettingsSubscription?.close();
@@ -790,7 +806,105 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     }
   }
 
+  void _onSurfacePointerDown(PointerDownEvent event) {
+    _activePointers++;
+    final isMouse = event.kind == PointerDeviceKind.mouse;
+    if (_activePointers > 1 || (isMouse && event.buttons != kPrimaryButton)) {
+      _tapDownPosition = null;
+      return;
+    }
+    _pointerKind = event.kind;
+    _tapDownPosition = event.localPosition;
+    _tapDownTime = event.timeStamp;
+  }
+
+  void _onSurfacePointerMove(PointerMoveEvent event) {
+    final down = _tapDownPosition;
+    if (down != null &&
+        (event.localPosition - down).distance >
+            computeHitSlop(event.kind, null)) {
+      _tapDownPosition = null;
+    }
+  }
+
+  void _onSurfacePointerUp(PointerUpEvent event, double width) {
+    _activePointers = math.max(0, _activePointers - 1);
+    final down = _tapDownPosition;
+    _tapDownPosition = null;
+    // Holds become long-press fast-forward, not taps.
+    if (down == null || event.timeStamp - _tapDownTime >= kLongPressTimeout) {
+      return;
+    }
+    _handleSurfaceTap(event.localPosition, width);
+  }
+
+  void _onSurfacePointerCancel(PointerCancelEvent event) {
+    _activePointers = math.max(0, _activePointers - 1);
+    _tapDownPosition = null;
+  }
+
+  /// Mouse: click toggles controls, double-click toggles fullscreen.
+  /// Touch: tap toggles controls, double-tap seeks by side, and further taps
+  /// inside the streak window keep seeking.
+  void _handleSurfaceTap(Offset position, double width) {
+    final isMouse = _pointerKind == PointerDeviceKind.mouse;
+    final direction = position.dx < width / 2 ? -1 : 1;
+    if (!isMouse && (_tapSeekStreakTimer?.isActive ?? false)) {
+      _tapSeek(direction);
+      return;
+    }
+    final last = _lastTapPosition;
+    final isSecondTap =
+        (_singleTapTimer?.isActive ?? false) &&
+        last != null &&
+        (position - last).distance <= kDoubleTapSlop;
+    _singleTapTimer?.cancel();
+    _lastTapPosition = null;
+    if (isSecondTap) {
+      if (isMouse) {
+        widget.onFullScreenToggle?.call();
+      } else {
+        _tapSeek(direction);
+      }
+      return;
+    }
+    _lastTapPosition = position;
+    _singleTapTimer = Timer(kDoubleTapTimeout, () {
+      if (mounted) _toggleControls();
+    });
+  }
+
+  /// Seeks from the streak's start position, so rapid taps accumulate even
+  /// before the player reports the previous seek's position.
+  void _tapSeek(int direction) {
+    if (widget.controller.player.state.width == null) return;
+    final castState = ref.read(castServiceProvider);
+    if (!(_tapSeekStreakTimer?.isActive ?? false)) {
+      _tapSeekBase = castState.isCasting
+          ? castState.remotePosition
+          : widget.controller.player.state.position;
+      _tapSeekResume = castState.isCasting
+          ? castState.remoteIsPlaying
+          : widget.controller.player.state.playing;
+      _tapSeekTotalSeconds = 0;
+    }
+    _tapSeekStreakTimer?.cancel();
+    _tapSeekStreakTimer = Timer(_tapSeekStreakWindow, () {});
+    _tapSeekTotalSeconds += direction * _gestureSeekSeconds;
+    final durationMs = widget.controller.player.state.duration.inMilliseconds;
+    final targetMs = (_tapSeekBase.inMilliseconds + _tapSeekTotalSeconds * 1000)
+        .clamp(0, math.max(0, durationMs));
+    unawaited(
+      _seekToKeepingPlayback(
+        Duration(milliseconds: targetMs.toInt()),
+        keepPlayingAfterSeek: _tapSeekResume,
+      ),
+    );
+    _showSeekFeedback(_tapSeekTotalSeconds, transient: true);
+  }
+
   void _beginDragSeek() {
+    _singleTapTimer?.cancel();
     final isActive =
         ref.read(playerStateProvider).activeScene?.id == widget.scene.id;
     if (!isActive) return;
@@ -1565,26 +1679,13 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                               }
                             }
                           },
+                          onPointerDown: _onSurfacePointerDown,
+                          onPointerMove: _onSurfacePointerMove,
+                          onPointerUp: (event) =>
+                              _onSurfacePointerUp(event, constraints.maxWidth),
+                          onPointerCancel: _onSurfacePointerCancel,
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
-                            onTap: _toggleControls,
-                            onDoubleTapDown: widget.useDoubleTapSeek
-                                ? (details) {
-                                    if (details.localPosition.dx <
-                                        constraints.maxWidth / 2) {
-                                      _seekRelativeSeconds(
-                                        -_gestureSeekSeconds,
-                                      );
-                                    } else {
-                                      _seekRelativeSeconds(_gestureSeekSeconds);
-                                    }
-                                  }
-                                : null,
-                            onDoubleTap: isDesktop
-                                ? () {
-                                    widget.onFullScreenToggle?.call();
-                                  }
-                                : null,
                             onLongPressStart: (_) {
                               _originalSpeed =
                                   widget.controller.player.state.rate;
@@ -1636,8 +1737,11 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                             onScaleUpdate: (details) {
                               if (details.pointerCount == 1) {
                                 if (_currentDragMode == _DragMode.determining) {
-                                  // Determine primary drag axis
-                                  if (details.focalPointDelta.dy.abs() >
+                                  // Mouse drags only seek; touch picks an axis.
+                                  if (_pointerKind == PointerDeviceKind.mouse) {
+                                    _currentDragMode = _DragMode.horizontal;
+                                    _beginDragSeek();
+                                  } else if (details.focalPointDelta.dy.abs() >
                                       details.focalPointDelta.dx.abs() * 1.5) {
                                     _currentDragMode = _DragMode.vertical;
                                     _dragIsLeft =
@@ -1665,9 +1769,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                   } else if (details.focalPointDelta.dx.abs() >
                                       details.focalPointDelta.dy.abs() * 1.5) {
                                     _currentDragMode = _DragMode.horizontal;
-                                    if (!widget.useDoubleTapSeek) {
-                                      _beginDragSeek();
-                                    }
+                                    _beginDragSeek();
                                   }
                                 }
 
@@ -1723,12 +1825,10 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                   }
                                 } else if (_currentDragMode ==
                                     _DragMode.horizontal) {
-                                  if (!widget.useDoubleTapSeek) {
-                                    _updateDragSeek(
-                                      details,
-                                      constraints.maxWidth,
-                                    );
-                                  }
+                                  _updateDragSeek(
+                                    details,
+                                    constraints.maxWidth,
+                                  );
                                 }
                               } else if (details.pointerCount >= 2) {
                                 widget.onScaleUpdate?.call(details);

@@ -1858,10 +1858,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get onboarding_got_it => 'Compris';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Vous pourrez le modifier plus tard dans Paramètres › Paramètres de lecture.';
-
-  @override
   String get onboarding_gallery_images_title => 'Parcourir les images';
 
   @override
@@ -1908,10 +1904,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Balayez le titre vers la gauche ou la droite pour passer à la scène précédente ou suivante.';
-
-  @override
-  String get onboarding_details_seek_label =>
-      'Comment voulez-vous vous déplacer dans la vidéo ?';
 
   @override
   String get onboarding_image_title => 'Choisissez le sens de balayage';
@@ -2254,25 +2246,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Alignement pour les sous-titres multilignes';
 
   @override
-  String get settings_playback_seek => 'Interaction de recherche';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Choisissez comment le défilement fonctionne pendant la lecture';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Appuyez deux fois à gauche/droite pour avancer/reculer de 10s';
 
   @override
   String get settings_playback_seek_drag =>
       'Faire glisser la chronologie pour chercher';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Glisser';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Double-appui';
 
   @override
   String get settings_playback_gravity_orientation =>

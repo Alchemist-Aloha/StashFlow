@@ -1797,9 +1797,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_got_it => '了解';
 
   @override
-  String get onboarding_playback_settings_hint => 'この設定は後で「設定 › 再生設定」から変更できます。';
-
-  @override
   String get onboarding_gallery_images_title => '画像の閲覧';
 
   @override
@@ -1843,9 +1840,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboarding_details_swipe_title => 'タイトルを左右にスワイプすると、前後のシーンに移動します。';
-
-  @override
-  String get onboarding_details_seek_label => 'シーク方法を選んでください';
 
   @override
   String get onboarding_image_title => 'スワイプ方向を選択';
@@ -2158,22 +2152,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '複数行字幕の配置設定';
 
   @override
-  String get settings_playback_seek => 'シーク操作';
-
-  @override
-  String get settings_playback_seek_subtitle => '再生中のスクラブ動作を選択します';
-
-  @override
   String get settings_playback_seek_double_tap => '左右をダブルタップして10秒シーク';
 
   @override
   String get settings_playback_seek_drag => 'タイムラインをドラッグしてシーク';
-
-  @override
-  String get settings_playback_seek_drag_label => 'ドラッグ';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'ダブルタップ';
 
   @override
   String get settings_playback_gravity_orientation => '重力制御の画面向き';

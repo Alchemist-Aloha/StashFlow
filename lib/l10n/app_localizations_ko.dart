@@ -1797,10 +1797,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get onboarding_got_it => '확인';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      '나중에 설정 › 재생 설정에서 변경할 수 있습니다.';
-
-  @override
   String get onboarding_gallery_images_title => '이미지 둘러보기';
 
   @override
@@ -1845,9 +1841,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       '제목을 좌우로 스와이프하면 이전 또는 다음 장면으로 이동합니다.';
-
-  @override
-  String get onboarding_details_seek_label => '탐색 방식을 선택하세요';
 
   @override
   String get onboarding_image_title => '스와이프 방향 선택';
@@ -2159,22 +2152,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '다중 행 자막 정렬';
 
   @override
-  String get settings_playback_seek => '탐색 상호작용';
-
-  @override
-  String get settings_playback_seek_subtitle => '재생 중 스크러빙 작동 방식 선택';
-
-  @override
   String get settings_playback_seek_double_tap => '왼쪽/오른쪽 두 번 탭하여 10초 탐색';
 
   @override
   String get settings_playback_seek_drag => '타임라인을 드래그하여 탐색';
-
-  @override
-  String get settings_playback_seek_drag_label => '드래그';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '두 번 탭';
 
   @override
   String get settings_playback_gravity_orientation => '중력 제어 화면 방향';

@@ -183,7 +183,7 @@ void main() {
     );
   });
 
-  testWidgets('SceneDetailsPage asks once for the seek method', (tester) async {
+  testWidgets('SceneDetailsPage shows the gesture tip once', (tester) async {
     tester.view.physicalSize = const Size(1200, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -201,13 +201,13 @@ void main() {
     }
 
     expect(find.text('Watching a scene'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('scene-seek-double-tap')));
+    expect(find.text('Double-tap left/right to seek 10s'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
     expect(find.text('Watching a scene'), findsNothing);
-    expect(prefs.getBool('video_use_double_tap_seek'), isTrue);
     expect(OneTimeTip.sceneDetails.isPending(prefs), isFalse);
   });
 

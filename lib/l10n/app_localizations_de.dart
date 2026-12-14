@@ -1855,10 +1855,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get onboarding_got_it => 'Verstanden';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Du kannst dies später unter Einstellungen › Wiedergabe-Einstellungen ändern.';
-
-  @override
   String get onboarding_gallery_images_title => 'Bilder durchsuchen';
 
   @override
@@ -1905,9 +1901,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Wische über den Titel nach links oder rechts, um zur vorherigen oder nächsten Szene zu wechseln.';
-
-  @override
-  String get onboarding_details_seek_label => 'Wie möchtest du spulen?';
 
   @override
   String get onboarding_image_title => 'Wischrichtung wählen';
@@ -2246,25 +2239,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ausrichtung für mehrzeilige Untertitel';
 
   @override
-  String get settings_playback_seek => 'Seek-Interaktion';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Wählen Sie, wie das Vorspulen während der Wiedergabe funktioniert';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Doppeltippen links/rechts zum Springen (10s)';
 
   @override
   String get settings_playback_seek_drag =>
       'Ziehen Sie auf der Zeitachse zum Suchen';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Ziehen';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Doppeltippen';
 
   @override
   String get settings_playback_gravity_orientation =>
