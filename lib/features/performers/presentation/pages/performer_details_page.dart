@@ -17,6 +17,8 @@ import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import '../../domain/entities/performer.dart';
 import '../providers/performer_details_provider.dart';
 import '../../../galleries/presentation/providers/entity_gallery_filter_scope.dart';
+import '../../../images/presentation/providers/entity_image_preview_provider.dart';
+import '../../../images/presentation/widgets/entity_images_section.dart';
 
 import '../../../../core/presentation/widgets/entity_links_section.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
@@ -143,6 +145,12 @@ class PerformerDetailsPage extends ConsumerWidget {
                   performerId,
                 ),
               );
+              ref.invalidate(
+                entityImagePreviewProvider(
+                  EntityGalleryFilterKind.performer,
+                  performerId,
+                ),
+              );
               await Future.wait([
                 ref.read(performerDetailsProvider(performerId).future),
                 ref.read(
@@ -153,6 +161,12 @@ class PerformerDetailsPage extends ConsumerWidget {
                 ),
                 ref.read(
                   entityGalleryPreviewProvider(
+                    EntityGalleryFilterKind.performer,
+                    performerId,
+                  ).future,
+                ),
+                ref.read(
+                  entityImagePreviewProvider(
                     EntityGalleryFilterKind.performer,
                     performerId,
                   ).future,
@@ -478,6 +492,10 @@ class PerformerDetailsPage extends ConsumerWidget {
                       color: context.colors.onSurfaceVariant,
                     ),
                   ),
+                ),
+                EntityImagesSection(
+                  kind: EntityGalleryFilterKind.performer,
+                  entityId: performer.id,
                 ),
                 for (final (kind, title, icon) in [
                   (

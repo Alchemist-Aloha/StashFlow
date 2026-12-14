@@ -1800,6 +1800,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_playback_settings_hint => 'この設定は後で「設定 › 再生設定」から変更できます。';
 
   @override
+  String get onboarding_gallery_images_title => '画像の閲覧';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'ギャラリー上部の画像ボタンをタップすると、すべての画像を1つのリストで表示できます。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '出演者・スタジオ・タグのページにも画像が一列に表示されます。「すべて表示」をタップすると残りを見られます。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'ギャラリーより画像を見たい場合は、設定 › インターフェース › タブをカスタマイズ で画像タブを表示できます。';
+
+  @override
   String get onboarding_grid_title => 'シーンの閲覧';
 
   @override

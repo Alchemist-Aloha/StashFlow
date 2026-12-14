@@ -1841,6 +1841,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can change this later in Settings › Playback Settings.';
 
   @override
+  String get onboarding_gallery_images_title => 'Browsing images';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Tap the image button at the top of Galleries to see every image in one list.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Performer, studio, and tag pages show a row of their images too. Tap View all to see the rest.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Prefer images to galleries? Show the Images tab in Settings › Interface › Customize Tabs.';
+
+  @override
   String get onboarding_grid_title => 'Browsing scenes';
 
   @override

@@ -14,6 +14,8 @@ import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import '../providers/studio_details_provider.dart';
 import '../../../galleries/presentation/providers/entity_gallery_filter_scope.dart';
+import '../../../images/presentation/providers/entity_image_preview_provider.dart';
+import '../../../images/presentation/widgets/entity_images_section.dart';
 
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
@@ -146,6 +148,12 @@ class StudioDetailsPage extends ConsumerWidget {
                   studioId,
                 ),
               );
+              ref.invalidate(
+                entityImagePreviewProvider(
+                  EntityGalleryFilterKind.studio,
+                  studioId,
+                ),
+              );
               await Future.wait([
                 ref.read(studioDetailsProvider(studioId).future),
                 ref.read(
@@ -156,6 +164,12 @@ class StudioDetailsPage extends ConsumerWidget {
                 ),
                 ref.read(
                   entityGalleryPreviewProvider(
+                    EntityGalleryFilterKind.studio,
+                    studioId,
+                  ).future,
+                ),
+                ref.read(
+                  entityImagePreviewProvider(
                     EntityGalleryFilterKind.studio,
                     studioId,
                   ).future,
@@ -413,6 +427,10 @@ class StudioDetailsPage extends ConsumerWidget {
                       color: context.colors.onSurfaceVariant,
                     ),
                   ),
+                ),
+                EntityImagesSection(
+                  kind: EntityGalleryFilterKind.studio,
+                  entityId: studio.id,
                 ),
                 for (final (kind, title, icon) in [
                   (

@@ -1859,6 +1859,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Du kannst dies später unter Einstellungen › Wiedergabe-Einstellungen ändern.';
 
   @override
+  String get onboarding_gallery_images_title => 'Bilder durchsuchen';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Tippe oben in Galerien auf die Bild-Schaltfläche, um alle Bilder in einer Liste zu sehen.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Darsteller-, Studio- und Tag-Seiten zeigen ebenfalls eine Reihe ihrer Bilder. Tippe auf „Alle anzeigen“, um den Rest zu sehen.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Lieber Bilder statt Galerien? Blende den Tab „Bilder“ unter Einstellungen › Benutzeroberfläche › Tabs anpassen ein.';
+
+  @override
   String get onboarding_grid_title => 'Szenen durchsuchen';
 
   @override

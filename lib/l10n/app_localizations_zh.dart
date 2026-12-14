@@ -1788,6 +1788,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
 
   @override
+  String get onboarding_gallery_images_title => '浏览图片';
+
+  @override
+  String get onboarding_gallery_images_button => '点按图库顶部的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演员、工作室和标签页面也会显示一行其图片。点按“查看全部”查看其余图片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜欢图片而不是图库？可在 设置 › 界面 › 自定义标签页 中显示图片标签页。';
+
+  @override
   String get onboarding_grid_title => '浏览场景';
 
   @override
@@ -5971,6 +5985,20 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
+
+  @override
+  String get onboarding_gallery_images_title => '浏览图片';
+
+  @override
+  String get onboarding_gallery_images_button => '点按图库顶部的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演员、工作室和标签页面也会显示一行其图片。点按“查看全部”查看其余图片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜欢图片而不是图库？可在 设置 › 界面 › 自定义标签页 中显示图片标签页。';
 
   @override
   String get onboarding_grid_title => '浏览场景';
@@ -10158,6 +10186,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboarding_playback_settings_hint => '之後可在 設定 › 播放設定 中變更。';
+
+  @override
+  String get onboarding_gallery_images_title => '瀏覽圖片';
+
+  @override
+  String get onboarding_gallery_images_button => '點按圖庫頂部的圖片按鈕，即可在一個列表中查看所有圖片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演員、工作室和標籤頁面也會顯示一列其圖片。點按「查看全部」查看其餘圖片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜歡圖片而不是圖庫？可在 設定 › 介面 › 自訂分頁 中顯示圖片分頁。';
 
   @override
   String get onboarding_grid_title => '瀏覽場景';

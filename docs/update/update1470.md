@@ -20,6 +20,11 @@
 - Performer edits and scraping work on v0.30.x too.
 - StashFlow needs **Stash v0.30.0 or later**. Use **v0.32.0 or later** for every feature. The README lists what is unavailable on older servers.
 
+## 🖼️ Images on Performer, Studio, and Tag Pages
+
+- Performer, studio, and tag pages now have an **Images** row next to their scenes and galleries. Tap an image to open it fullscreen and swipe through all of that page's images, or tap **View all** to see them in a grid.
+- The first time you open **Galleries**, a short tip shows the image button that lists every image in one place. If you'd rather browse images than galleries, show the **Images** tab in **Settings › Interface › Customize Tabs**.
+
 ## 🗂️ Browsing and Navigation
 
 - Scenes and Galleries now share the same default layout: two columns on phones and three at tablet and desktop widths. Your saved column counts still take precedence.

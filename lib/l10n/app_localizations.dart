@@ -3267,6 +3267,30 @@ abstract class AppLocalizations {
   /// **'You can change this later in Settings › Playback Settings.'**
   String get onboarding_playback_settings_hint;
 
+  /// No description provided for @onboarding_gallery_images_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Browsing images'**
+  String get onboarding_gallery_images_title;
+
+  /// No description provided for @onboarding_gallery_images_button.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the image button at the top of Galleries to see every image in one list.'**
+  String get onboarding_gallery_images_button;
+
+  /// No description provided for @onboarding_gallery_images_details.
+  ///
+  /// In en, this message translates to:
+  /// **'Performer, studio, and tag pages show a row of their images too. Tap View all to see the rest.'**
+  String get onboarding_gallery_images_details;
+
+  /// No description provided for @onboarding_gallery_images_tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer images to galleries? Show the Images tab in Settings › Interface › Customize Tabs.'**
+  String get onboarding_gallery_images_tabs;
+
   /// No description provided for @onboarding_grid_title.
   ///
   /// In en, this message translates to:

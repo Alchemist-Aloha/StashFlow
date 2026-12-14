@@ -25,13 +25,15 @@ class ImageCard extends StatelessWidget {
          urls: [],
          files: [entity.ImageFile(width: 1, height: 1, path: '')],
          paths: entity.ImagePaths(thumbnail: '', preview: '', image: ''),
-       );
+       ),
+       aspectRatio = null;
 
   const ImageCard({
     required this.image,
     this.onTap,
     this.memCacheWidth,
     this.focusNode,
+    this.aspectRatio,
     super.key,
   });
 
@@ -42,9 +44,13 @@ class ImageCard extends StatelessWidget {
   /// Optional focus node used to restore keyboard focus after fullscreen.
   final FocusNode? focusNode;
 
+  /// Fixed thumbnail shape, for rows of uniform tiles. Defaults to the
+  /// image's own shape.
+  final double? aspectRatio;
+
   @override
   Widget build(BuildContext context) {
-    final double aspectRatio =
+    final double imageAspectRatio =
         (image.files.isNotEmpty &&
             image.files.first.width > 0 &&
             image.files.first.height > 0)
@@ -77,7 +83,7 @@ class ImageCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
             ),
             child: AspectRatio(
-              aspectRatio: aspectRatio.clamp(0.5, 2.0),
+              aspectRatio: aspectRatio ?? imageAspectRatio.clamp(0.5, 2.0),
               child: Stack(
                 fit: StackFit.expand,
                 children: [

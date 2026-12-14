@@ -1862,6 +1862,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'Vous pourrez le modifier plus tard dans Paramètres › Paramètres de lecture.';
 
   @override
+  String get onboarding_gallery_images_title => 'Parcourir les images';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Touchez le bouton image en haut de Galeries pour voir toutes les images dans une seule liste.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Les pages des performeurs, studios et tags affichent aussi une rangée de leurs images. Touchez « Tout afficher » pour voir le reste.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Vous préférez les images aux galeries ? Affichez l’onglet Images dans Paramètres › Interface › Personnaliser les onglets.';
+
+  @override
   String get onboarding_grid_title => 'Parcourir les scènes';
 
   @override

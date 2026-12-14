@@ -1849,6 +1849,21 @@ class AppLocalizationsRu extends AppLocalizations {
       'Это можно изменить позже в разделе Настройки › Настройки воспроизведения.';
 
   @override
+  String get onboarding_gallery_images_title => 'Просмотр изображений';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Нажмите кнопку изображения вверху раздела «Галереи», чтобы увидеть все изображения одним списком.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'На страницах исполнителей, студий и тегов тоже есть ряд их изображений. Нажмите «Посмотреть все», чтобы увидеть остальные.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Предпочитаете изображения галереям? Включите вкладку «Изображения» в Настройки › Интерфейс › Настройка вкладок.';
+
+  @override
   String get onboarding_grid_title => 'Просмотр сцен';
 
   @override

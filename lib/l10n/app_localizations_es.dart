@@ -1869,6 +1869,21 @@ class AppLocalizationsEs extends AppLocalizations {
       'Puedes cambiarlo más tarde en Ajustes › Ajustes de reproducción.';
 
   @override
+  String get onboarding_gallery_images_title => 'Explorar imágenes';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Toca el botón de imagen en la parte superior de Galerías para ver todas las imágenes en una sola lista.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Las páginas de intérpretes, estudios y etiquetas también muestran una fila con sus imágenes. Toca «Ver todo» para ver el resto.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '¿Prefieres imágenes en lugar de galerías? Muestra la pestaña Imágenes en Ajustes › Interfaz › Personalizar pestañas.';
+
+  @override
   String get onboarding_grid_title => 'Explorar escenas';
 
   @override

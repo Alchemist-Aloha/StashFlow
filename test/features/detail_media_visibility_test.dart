@@ -10,6 +10,7 @@ import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dar
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_strip.dart';
 import 'package:stash_app_flutter/features/groups/domain/entities/group.dart';
+import 'package:stash_app_flutter/features/images/presentation/providers/entity_image_preview_provider.dart';
 import 'package:stash_app_flutter/features/groups/presentation/pages/group_details_page.dart';
 import 'package:stash_app_flutter/features/groups/presentation/providers/group_details_provider.dart';
 import 'package:stash_app_flutter/features/performers/domain/entities/performer.dart';
@@ -144,6 +145,11 @@ void main() {
                     kind,
                     'owner',
                   ).overrideWith((ref) => hasGalleries ? [gallery] : []),
+                if (testCase.galleryKind case final kind?)
+                  entityImagePreviewProvider(
+                    kind,
+                    'owner',
+                  ).overrideWith((ref) => []),
               ],
               child: testCase.page,
             );
@@ -192,6 +198,8 @@ void main() {
               kind,
               'owner',
             ).overrideWith((ref) => []),
+          if (testCase.galleryKind case final kind?)
+            entityImagePreviewProvider(kind, 'owner').overrideWith((ref) => []),
         ],
         child: testCase.page,
       );

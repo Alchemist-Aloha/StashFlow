@@ -1861,6 +1861,21 @@ class AppLocalizationsIt extends AppLocalizations {
       'Puoi cambiarlo in seguito in Impostazioni › Impostazioni Riproduzione.';
 
   @override
+  String get onboarding_gallery_images_title => 'Sfogliare le immagini';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Tocca il pulsante immagine in alto in Gallerie per vedere tutte le immagini in un unico elenco.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Anche le pagine di performer, studi e tag mostrano una riga delle loro immagini. Tocca «Vedi tutto» per vedere le altre.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Preferisci le immagini alle gallerie? Mostra la scheda Immagini in Impostazioni › Interfaccia › Personalizza Schede.';
+
+  @override
   String get onboarding_grid_title => 'Sfogliare le scene';
 
   @override

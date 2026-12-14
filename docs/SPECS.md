@@ -437,7 +437,9 @@ List invariants:
   share the Galleries column preference.
 - First-run dialogs (`OneTimeTip`) appear at most once per install. Saving the
   first server profile arms them all; installs that predate them never see
-  them, and Develop settings can re-arm them. Each screen consumes its tip
+  them. A tip added in a later release is pending on installs that already
+  armed the original tips, so upgrading users see it once. Develop settings
+  can re-arm them. Each screen consumes its tip
   before opening the dialog, so dismissal or a rebuild never repeats it.
   - Scenes (route current, scenes loaded and non-empty, player not
     fullscreen): from the grid, first a Grid/Feed choice with layout sketches;
@@ -448,6 +450,11 @@ List invariants:
     double-tap/drag seek choice saved to the playback setting.
   - Fullscreen images (first open): vertical/horizontal swipe choice saved to
     the Interface setting.
+  - Galleries (route on screen, all-images button shown because the Images
+    tab is hidden; not on Android TV): the image button opens every image in
+    one list, entity details pages show an image row, and Settings › Interface
+    › Customize Tabs can show the Images tab instead. While the Images tab is
+    visible the tip stays pending.
   - Choice dialogs close on a choice and keep the current value when
     dismissed; each notes where the setting can be changed later.
 - In grids with a column setting, Ctrl+mouse wheel adjusts that category's
@@ -904,6 +911,17 @@ Entity details may show related galleries and gallery images through scoped
 gallery filters. These views must not overwrite the user's top-level Gallery or
 Image filter state. The entity image-filter-method preference controls the
 server strategy and refreshes only the affected scoped view.
+
+Performer, studio, and tag details show an Images section (`ImageStrip`, after
+Galleries) previewing the first 24 images of that entity's scoped All Images
+browser: the same entity restriction and image-filter method, in path-ascending
+order. View all opens `/entity-images/<kind>/<id>`; tapping an image opens it in
+that browser's fullscreen viewer (`…/image/<imageId>`), so swiping continues
+through all of the entity's images. The preview stays within the browser's
+first page, so a tapped image is always loaded. The row is exactly as tall as a
+scene or gallery strip and holds uniform 3:4 cover-cropped tiles with one small
+spacing between them and no text. Pull-to-refresh reloads it; an empty preview
+omits the section like the media and gallery sections.
 
 Scene–gallery links are many-to-many. Scene Details shows a Galleries strip
 (`GalleryStrip`, after Performers) and Gallery Details' expanded header shows a

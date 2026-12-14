@@ -12,6 +12,8 @@ import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import '../providers/tag_details_provider.dart';
 import '../../../galleries/presentation/providers/entity_gallery_filter_scope.dart';
+import '../../../images/presentation/providers/entity_image_preview_provider.dart';
+import '../../../images/presentation/widgets/entity_images_section.dart';
 
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
@@ -108,6 +110,9 @@ class TagDetailsPage extends ConsumerWidget {
                   tagId,
                 ),
               );
+              ref.invalidate(
+                entityImagePreviewProvider(EntityGalleryFilterKind.tag, tagId),
+              );
               await Future.wait([
                 ref.read(tagDetailsProvider(tagId).future),
                 ref.read(
@@ -118,6 +123,12 @@ class TagDetailsPage extends ConsumerWidget {
                 ),
                 ref.read(
                   entityGalleryPreviewProvider(
+                    EntityGalleryFilterKind.tag,
+                    tagId,
+                  ).future,
+                ),
+                ref.read(
+                  entityImagePreviewProvider(
                     EntityGalleryFilterKind.tag,
                     tagId,
                   ).future,
@@ -338,6 +349,10 @@ class TagDetailsPage extends ConsumerWidget {
                       color: context.colors.onSurfaceVariant,
                     ),
                   ),
+                ),
+                EntityImagesSection(
+                  kind: EntityGalleryFilterKind.tag,
+                  entityId: tag.id,
                 ),
                 for (final (kind, title, icon) in [
                   (
