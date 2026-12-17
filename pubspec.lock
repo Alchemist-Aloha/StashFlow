@@ -557,10 +557,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_staggered_grid_view
-      sha256: "97ac7d4165d4840edfa591da9c632a7c4f7e5fbea1d31db5c250cb21ffa5754b"
+      sha256: "9219198957fe1d9634771b43b32d66f716b6d40d7a9cac303a49199cdfb0a4ba"
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0-dev.3"
+    version: "0.8.0"
   flutter_svg:
     dependency: "direct main"
     description:
