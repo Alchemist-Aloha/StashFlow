@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
@@ -40,8 +42,8 @@ void main() {
   test(
     'scene random selection respects active filters and exclusion id',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final repo = MockGraphQLSceneRepository()
         ..findScenesResponses.addAll([
           [_scene('listed')],
@@ -72,10 +74,8 @@ void main() {
   );
 
   test('scene random selection can ignore active filters', () async {
-    SharedPreferences.setMockInitialValues({
-      'scene_random_respect_active_filter': false,
-    });
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({'scene_random_respect_active_filter': false});
+    final prefs = await openPreferences();
     final repo = MockGraphQLSceneRepository()
       ..findScenesResponses.addAll([
         [_scene('listed')],

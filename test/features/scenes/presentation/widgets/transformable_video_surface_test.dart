@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/transformable_video_surface.dart';
 
 class _NoCaptions extends LocalCaptionsNotifier {
@@ -98,7 +100,7 @@ class MockPlayerStream extends Fake implements mk.PlayerStream {
 void main() {
   setUpAll(() {
     mk.MediaKit.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
+    seedPreferences({});
   });
 
   testWidgets('wide video fits inline width with vertical letterboxing', (

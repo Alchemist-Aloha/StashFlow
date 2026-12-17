@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_video_player.dart';
@@ -107,13 +108,11 @@ class MockStreamPrewarmer extends StreamPrewarmer {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
+    prefs = await openPreferences();
     MockPlayerState.initialActiveScene = null;
     MockPlayerState.initialPlayer = null;
     MockPlayerState.fullscreenEntryRequests = 0;

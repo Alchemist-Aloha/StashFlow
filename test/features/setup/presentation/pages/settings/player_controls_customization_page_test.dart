@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_controls_layout.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/player_controls_customization_page.dart';
@@ -18,8 +20,8 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         await pumpTestWidget(
           tester,
           prefs: prefs,

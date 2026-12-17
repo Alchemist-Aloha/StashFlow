@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/native_video_controls.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -144,8 +146,8 @@ void main() {
               messenger.setMockMessageHandler(wakeChannel, null);
             });
 
-            SharedPreferences.setMockInitialValues({});
-            final prefs = await SharedPreferences.getInstance();
+            seedPreferences({});
+            final prefs = await openPreferences();
             final scenes = [
               for (var i = 0; i < 3; i++)
                 createTestScene(id: '$i', title: 'Navigation Scene $i'),

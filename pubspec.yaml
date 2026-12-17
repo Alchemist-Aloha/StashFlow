@@ -78,6 +78,7 @@ dependencies:
   jxl_native: ^0.1.0
 
 dev_dependencies:
+  shared_preferences_platform_interface: ^2.4.2
   marian_native: ^1.0.0
   sherpa_onnx: ^2.0.1
   msix: ^3.18.0

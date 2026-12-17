@@ -253,7 +253,7 @@ final class AppConfigSettingsRegistry {
   Set<String> get managedKeys =>
       Set.unmodifiable(_settings.map((setting) => setting.key));
 
-  Future<Map<String, Object>> read(SharedPreferences prefs) async {
+  Future<Map<String, Object>> read(SharedPreferencesWithCache prefs) async {
     final result = <String, Object>{};
     for (final setting in _settings) {
       final value = prefs.get(setting.key);
@@ -277,7 +277,7 @@ final class AppConfigSettingsRegistry {
   }
 
   Future<void> replace(
-    SharedPreferences prefs,
+    SharedPreferencesWithCache prefs,
     Map<String, Object> values,
   ) async {
     validate(values);
@@ -297,26 +297,25 @@ final class AppConfigSettingsRegistry {
   }
 
   Future<void> _writeAll(
-    SharedPreferences prefs,
+    SharedPreferencesWithCache prefs,
     Map<String, Object> values,
   ) async {
     for (final key in managedKeys) {
-      if (!await prefs.remove(key)) throw AppConfigSettingException(key);
+      await prefs.remove(key);
     }
     for (final entry in values.entries) {
       final value = entry.value;
-      final saved = switch (value) {
-        final bool value => await prefs.setBool(entry.key, value),
-        final int value => await prefs.setInt(entry.key, value),
-        final double value => await prefs.setDouble(entry.key, value),
-        final String value => await prefs.setString(entry.key, value),
-        final List<dynamic> value => await prefs.setStringList(
+      await switch (value) {
+        final bool value => prefs.setBool(entry.key, value),
+        final int value => prefs.setInt(entry.key, value),
+        final double value => prefs.setDouble(entry.key, value),
+        final String value => prefs.setString(entry.key, value),
+        final List<dynamic> value => prefs.setStringList(
           entry.key,
           value.cast<String>(),
         ),
-        _ => false,
+        _ => throw AppConfigSettingException(entry.key),
       };
-      if (!saved) throw AppConfigSettingException(entry.key);
     }
   }
 

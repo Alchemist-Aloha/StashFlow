@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/list_page_scaffold.dart';
 
@@ -13,7 +15,7 @@ void main() {
   Future<
     ({
       ProviderContainer container,
-      SharedPreferences prefs,
+      SharedPreferencesWithCache prefs,
       ScrollController scroll,
     })
   >
@@ -27,8 +29,8 @@ void main() {
     bool customBody = false,
     VoidCallback? onItemTap,
   }) async {
-    SharedPreferences.setMockInitialValues({setting.storageKey: ?columns});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({setting.storageKey: ?columns});
+    final prefs = await openPreferences();
     final scroll = ScrollController();
     addTearDown(scroll.dispose);
     await pumpTestWidget(

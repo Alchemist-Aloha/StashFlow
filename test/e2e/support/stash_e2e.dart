@@ -14,7 +14,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -143,8 +145,8 @@ Future<({GraphQLClient client, ProviderContainer container})> clientFor(
   Map<String, String> credentials, {
   String? unreadableCredential,
 }) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
   final secureStorage = AppSecureStorage(
     secureStorage: MemoryFlutterSecureStorage()
       ..unreadableKey = unreadableCredential == null
@@ -173,8 +175,8 @@ Future<ProviderContainer> activePasswordProfile(
   bool failFirstRead = false,
 }) async {
   const id = 'e2e-active-password';
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
   final keychain = MemoryFlutterSecureStorage();
   final storage = AppSecureStorage(
     secureStorage: keychain,

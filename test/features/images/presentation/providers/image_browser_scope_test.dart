@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/core/domain/entities/filter_options.dart';
@@ -68,7 +70,7 @@ class _DelayedImages extends MockGraphQLImageRepository {
 void main() {
   late ProviderContainer library;
   late _DelayedImages repository;
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   ProviderContainer gallery(String id) {
     final scope = ProviderContainer(
@@ -84,8 +86,8 @@ void main() {
   }
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
     repository = _DelayedImages()..withData([_image]);
     library = ProviderContainer(
       overrides: [
@@ -161,7 +163,7 @@ void main() {
     () async {
       library.read(imageSortProvider.notifier).setSort(sort: 'rating');
       await library.read(imageSortProvider.notifier).saveAsDefault();
-      final saved = {for (final key in prefs.getKeys()) key: prefs.get(key)};
+      final saved = {for (final key in prefs.keys) key: prefs.get(key)};
       final scope = gallery('a');
       scope.read(imageFilterStateProvider.notifier).setGalleryId('other');
       scope.read(imageFilterStateProvider.notifier).clearGalleryId();
@@ -179,7 +181,7 @@ void main() {
       await scope.read(imageListProvider.future);
       expect(repository.findImageCalls.last.galleryId, 'a');
       expect(repository.findImageCalls.last.imageFilter?.rating100?.value, 20);
-      expect({for (final key in prefs.getKeys()) key: prefs.get(key)}, saved);
+      expect({for (final key in prefs.keys) key: prefs.get(key)}, saved);
       expect(library.read(imageFilterStateProvider).galleryId, isNull);
       expect(library.read(imageSortProvider).sort, 'rating');
     },

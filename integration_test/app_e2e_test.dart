@@ -29,7 +29,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart';
@@ -572,7 +574,7 @@ void main() {
       );
       addTearDown(() => PathProviderPlatform.instance = platform);
       FlutterSecureStorage.setMockInitialValues({});
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_language': 'en',
         if (_deleteFixtureFiles) 'scene_sort_field': 'random',
         'last_app_update_check_timestamp':

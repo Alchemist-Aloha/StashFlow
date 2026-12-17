@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/presentation/providers/desktop_capabilities_provider.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
@@ -22,14 +24,14 @@ class _EmptyGalleries extends GalleryList {
 }
 
 void main() {
-  Future<SharedPreferences> pumpGalleries(
+  Future<SharedPreferencesWithCache> pumpGalleries(
     WidgetTester tester, {
     required Map<String, Object> prefs,
     bool androidTv = false,
     bool desktop = false,
   }) async {
-    SharedPreferences.setMockInitialValues(prefs);
-    final instance = await SharedPreferences.getInstance();
+    seedPreferences(prefs);
+    final instance = await openPreferences();
     await pumpTestWidget(
       tester,
       prefs: instance,

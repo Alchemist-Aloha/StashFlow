@@ -10,7 +10,8 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/utils/vtt_service.dart';
@@ -220,7 +221,7 @@ class _FakeCastSession extends dc.CastSession {
 void main() {
   setUpAll(() {
     mk.MediaKit.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
+    seedPreferences({});
   });
 
   testWidgets('renders controls normally', (tester) async {
@@ -780,7 +781,7 @@ void main() {
     tester.view.physicalSize = const Size(390, 220);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     addTearDown(() => prefs.remove(PlayerControlsLayoutNotifier.inlineKey));
     await prefs.setString(
       PlayerControlsLayoutNotifier.inlineKey,
@@ -811,7 +812,7 @@ void main() {
   });
 
   testWidgets('inline controls follow the saved button layout', (tester) async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     addTearDown(() => prefs.remove(PlayerControlsLayoutNotifier.inlineKey));
     await prefs.setString(
       PlayerControlsLayoutNotifier.inlineKey,
@@ -1189,8 +1190,8 @@ Future<void> _pumpTvFullscreenControls(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
 
   await tester.pumpWidget(
     ProviderScope(
@@ -1360,7 +1361,7 @@ Future<void> _pumpControls(
 }) async {
   final mockController = FakeVideoController(isPlaying: isPlaying);
 
-  final mockPrefs = await SharedPreferences.getInstance();
+  final mockPrefs = await openPreferences();
 
   await tester.pumpWidget(
     ProviderScope(

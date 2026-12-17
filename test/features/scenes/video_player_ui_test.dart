@@ -10,7 +10,8 @@ import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
@@ -39,14 +40,14 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import '../../helpers/test_helpers.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'server_base_url': 'http://localhost:9999',
       'show_scene_metadata_section': true,
     });
-    prefs = await SharedPreferences.getInstance();
+    prefs = await openPreferences();
   });
 
   Future<void> openSceneActions(WidgetTester tester) async {

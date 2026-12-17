@@ -24,14 +24,14 @@ enum OneTimeTip {
   /// Preference key holding this tip's pending state.
   final String key;
 
-  bool isPending(SharedPreferences prefs) =>
+  bool isPending(SharedPreferencesWithCache prefs) =>
       prefs.getBool(key) ?? prefs.containsKey(sceneViewMode.key);
 
   /// Marks the tip shown and returns whether it was pending.
   ///
   /// The in-memory preference updates synchronously, so later rebuilds in the
   /// same frame already see the tip as consumed.
-  bool consume(SharedPreferences prefs) {
+  bool consume(SharedPreferencesWithCache prefs) {
     if (!isPending(prefs)) return false;
     unawaited(prefs.setBool(key, false));
     return true;
@@ -39,7 +39,7 @@ enum OneTimeTip {
 
   /// Arms every tip; without [force], only on installs that never armed them.
   static Future<void> armAll(
-    SharedPreferences prefs, {
+    SharedPreferencesWithCache prefs, {
     bool force = false,
   }) async {
     for (final tip in values) {

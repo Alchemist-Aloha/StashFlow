@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/pages/galleries_page.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
@@ -32,14 +34,14 @@ void main() {
       testWidgets('$tooltip pill shortcut with tab visible $initiallyVisible', (
         tester,
       ) async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           if (initiallyVisible)
             'navigation_tabs_config': jsonEncode([
               const NavigationTab(type: NavigationTabType.scenes).toJson(),
               NavigationTab(type: tab).toJson(),
             ]),
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         await pumpTestWidget(
           tester,
           prefs: prefs,

@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
@@ -16,12 +18,12 @@ import 'package:mockito/annotations.dart';
 import 'profile_credentials_test.mocks.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
   late MockFlutterSecureStorage secureStorage;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
     secureStorage = MockFlutterSecureStorage();
   });
 

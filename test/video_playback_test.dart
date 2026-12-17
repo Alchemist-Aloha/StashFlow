@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_deduplication.dart';
@@ -146,7 +148,7 @@ Future<StreamChoice?> mockStreamResolver(Scene scene) async =>
 void main() {
   setUpAll(() {
     MediaKit.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
+    seedPreferences({});
   });
 
   testWidgets('Video Playback Startup Test', (tester) async {
@@ -155,10 +157,8 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
 
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
+    final prefs = await openPreferences();
 
     final testScene = Scene(
       id: 'play-1',

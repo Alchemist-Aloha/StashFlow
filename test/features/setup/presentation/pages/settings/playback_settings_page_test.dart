@@ -2,7 +2,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
@@ -22,7 +24,7 @@ class _NoDownloadedModels extends LocalCaptionSettingsNotifier {
 
 Future<void> pumpTestWidget(
   WidgetTester tester, {
-  SharedPreferences? prefs,
+  SharedPreferencesWithCache? prefs,
   required Widget child,
   List<dynamic> overrides = const [],
 }) => helpers.pumpTestWidget(
@@ -36,11 +38,11 @@ Future<void> pumpTestWidget(
 );
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'video_gravity_orientation': true});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'video_gravity_orientation': true});
+    prefs = await openPreferences();
   });
 
   for (final scale in [0.5, 2.0]) {

@@ -4,7 +4,9 @@ import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:offline_video_captions/caption_model_store.dart';
@@ -93,8 +95,8 @@ void main() {
   test(
     'selected model pair persists and incompatible sources cannot translate',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final store = _Store();
       final container = ProviderContainer.test(
         overrides: [
@@ -134,8 +136,8 @@ void main() {
   test(
     'applied options and translation choice survive transcription and restart',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final store = _Store();
       addTearDown(store.dio.close);
       final overrides = [
@@ -350,11 +352,11 @@ void main() {
   );
 
   test('backup selections do not enable missing weights', () async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       captionModelPreference: 'zipformer-en',
       captionTranslationPreference: 'marian-en-zh',
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final store = _Store();
     final container = ProviderContainer.test(
       overrides: [

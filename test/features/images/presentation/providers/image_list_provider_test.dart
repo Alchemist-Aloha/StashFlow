@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart';
@@ -15,8 +17,8 @@ void main() {
 
   setUp(() async {
     mockRepository = MockGraphQLImageRepository();
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final sharedPrefs = await openPreferences();
 
     container = ProviderContainer(
       overrides: [
@@ -53,7 +55,7 @@ void main() {
       await sort.saveAsDefault();
 
       // Create new container to check persistence
-      final sharedPrefs = await SharedPreferences.getInstance();
+      final sharedPrefs = await openPreferences();
       final newContainer = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(sharedPrefs)],
       );
@@ -72,7 +74,7 @@ void main() {
         );
         await filterState.saveAsDefault();
 
-        final sharedPrefs = await SharedPreferences.getInstance();
+        final sharedPrefs = await openPreferences();
         final newContainer = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(sharedPrefs)],
         );

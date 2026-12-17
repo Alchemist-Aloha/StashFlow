@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/performers/domain/entities/performer.dart';
 import 'package:stash_app_flutter/features/performers/presentation/pages/performers_page.dart';
@@ -29,11 +30,11 @@ class MockPerformerFilterState extends PerformerFilterState {
 }
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   const testPerformer = Performer(

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 
@@ -8,11 +10,11 @@ void main() {
   test(
     'SceneSort keeps runtime non-random sort after random default seed changes',
     () async {
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'scene_sort_field': 'random',
         'scene_sort_descending': true,
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       );

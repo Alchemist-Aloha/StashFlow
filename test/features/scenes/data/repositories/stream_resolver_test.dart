@@ -1,17 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 
 Future<ProviderContainer> _container(Map<String, Object> prefs) async {
-  SharedPreferences.setMockInitialValues(prefs);
+  seedPreferences(prefs);
   final container = ProviderContainer(
     overrides: [
-      sharedPreferencesProvider.overrideWithValue(
-        await SharedPreferences.getInstance(),
-      ),
+      sharedPreferencesProvider.overrideWithValue(await openPreferences()),
     ],
   );
   addTearDown(container.dispose);

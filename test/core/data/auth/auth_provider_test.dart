@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
@@ -70,8 +72,8 @@ void main() {
 
   group('AuthProvider', () {
     test('a saved cookie alone cannot restore a password session', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       final secureStorage = FakeSecureStorage({
         'profile_${profileId}_username': 'alice',
@@ -105,8 +107,8 @@ void main() {
     });
 
     test('hydrates basic mode and sets loggedIn status', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       final secureStorage = FakeSecureStorage({
         'profile_${profileId}_username': 'alice',
@@ -141,8 +143,8 @@ void main() {
     });
 
     test('hydrates bearer mode and sets loggedIn status', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       final secureStorage = FakeSecureStorage({
         'profile_${profileId}_api_key': 'some-token',

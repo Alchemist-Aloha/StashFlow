@@ -11,7 +11,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
@@ -133,7 +135,7 @@ void main() {
       );
 
       FlutterSecureStorage.setMockInitialValues({});
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_language': 'en',
         'last_app_update_check_timestamp':
             DateTime.now().millisecondsSinceEpoch,

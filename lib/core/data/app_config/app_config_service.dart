@@ -40,7 +40,7 @@ final class AppConfigService {
     'cookie_header',
   ];
 
-  final SharedPreferences preferences;
+  final SharedPreferencesWithCache preferences;
   final AppSecureStorageStore _secureStorage;
   final String appVersion;
   final DateTime Function() _now;
@@ -235,16 +235,14 @@ final class AppConfigService {
 
   Future<void> _setOptionalString(String key, String? value) async {
     if (value == null || value.isEmpty) {
-      if (!await preferences.remove(key)) throw StateError('write failed');
+      await preferences.remove(key);
     } else {
       await _setString(key, value);
     }
   }
 
   Future<void> _setString(String key, String value) async {
-    if (!await preferences.setString(key, value)) {
-      throw StateError('write failed');
-    }
+    await preferences.setString(key, value);
   }
 
   static void _validateAuthModes(Iterable<AppConfigProfile> profiles) {

@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:dart_cast/dart_cast.dart' as dc;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
@@ -13,8 +15,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('stopping the player ends an active cast session', () async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final sharedPrefs = await openPreferences();
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(sharedPrefs)],
     );
@@ -33,8 +35,8 @@ void main() {
   });
 
   test('stopping the player preserves playback preferences', () async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final sharedPrefs = await openPreferences();
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(sharedPrefs)],
     );

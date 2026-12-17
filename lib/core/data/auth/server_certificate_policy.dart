@@ -10,5 +10,5 @@ import 'server_certificate_policy_io.dart'
 void configureServerCertificates(Dio dio, ServerProfile? profile) =>
     platform.configureServerCertificates(dio, profile);
 
-void installServerCertificatePolicy(SharedPreferences preferences) =>
+void installServerCertificatePolicy(SharedPreferencesWithCache preferences) =>
     platform.installServerCertificatePolicy(preferences);

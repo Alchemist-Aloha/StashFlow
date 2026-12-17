@@ -29,7 +29,9 @@ import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_card.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_card.dart';
@@ -189,7 +191,7 @@ void main() {
       );
       addTearDown(() => PathProviderPlatform.instance = platform);
       FlutterSecureStorage.setMockInitialValues({});
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_language': 'en',
         'last_app_update_check_timestamp':
             DateTime.now().millisecondsSinceEpoch,

@@ -32,7 +32,7 @@ void configureServerCertificates(Dio dio, ServerProfile? profile) {
 class _ServerCertificateOverrides extends HttpOverrides {
   _ServerCertificateOverrides(this.preferences);
 
-  final SharedPreferences preferences;
+  final SharedPreferencesWithCache preferences;
 
   @override
   HttpClient createHttpClient(SecurityContext? context) =>
@@ -66,6 +66,6 @@ class _ServerCertificateOverrides extends HttpOverrides {
   }
 }
 
-void installServerCertificatePolicy(SharedPreferences preferences) {
+void installServerCertificatePolicy(SharedPreferencesWithCache preferences) {
   HttpOverrides.global = _ServerCertificateOverrides(preferences);
 }

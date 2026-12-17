@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/performers/domain/entities/performer.dart';
@@ -44,8 +46,8 @@ void main() {
   testWidgets('performer picker search does not update performer page search', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final performerRepo = MockGraphQLPerformerRepository()
       ..setData([
         const Performer(
@@ -97,8 +99,8 @@ void main() {
   testWidgets('multi picker keeps initial tags when search excludes them', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final tagRepo = FilteringTagRepository()
       ..setData([
         const Tag(

@@ -325,7 +325,7 @@ class PlayerSettingsStore {
     },
   };
 
-  final SharedPreferences prefs;
+  final SharedPreferencesWithCache prefs;
 
   const PlayerSettingsStore(this.prefs);
 

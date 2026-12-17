@@ -8,7 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:stash_app_flutter/core/utils/app_log_store.dart';
@@ -114,12 +116,12 @@ class _PipOrientationPlayerState extends PlayerState {
 
 void main() {
   const nativeFullscreenChannel = MethodChannel('stash_app_flutter/fullscreen');
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
   late Future<Object?> Function(MethodCall call) nativeFullscreenHandler;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
     AppLogStore.instance
       ..isEnabled = true
       ..clear();

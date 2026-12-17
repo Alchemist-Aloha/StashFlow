@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -23,7 +25,7 @@ import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 Widget _wrapTestApp({
   required Widget child,
   required bool isAndroidTv,
-  required SharedPreferences prefs,
+  required SharedPreferencesWithCache prefs,
 }) {
   return ProviderScope(
     overrides: [
@@ -187,8 +189,8 @@ void main() {
     testWidgets('short and long Confirm trigger distinct actions on TV', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       var taps = 0;
       var longPresses = 0;
 
@@ -242,8 +244,8 @@ void main() {
     testWidgets('non-TV mode keeps MediaCardMetadata More button intact', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       await tester.pumpWidget(
         _wrapTestApp(
@@ -277,8 +279,8 @@ void main() {
     testWidgets(
       'expands on focus, navigates with D-pad, and shows Now Playing',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final railKey = GlobalKey<TvNavigationRailState>();
         final focusScopeNode = FocusScopeNode();
         addTearDown(focusScopeNode.dispose);
@@ -363,8 +365,8 @@ void main() {
     testWidgets(
       'promotes actions to top bar on TV and opens Quick Menu on Long Back',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         var randomPressed = 0;
         var sortPressed = 0;
         var filterPressed = 0;
@@ -476,8 +478,8 @@ void main() {
     testWidgets('keeps floating bottom pill and FAB on non-TV tablet', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       await tester.pumpWidget(
         _wrapTestApp(
@@ -520,8 +522,8 @@ void main() {
     testWidgets(
       'docks top app bar above the scroll viewport on TV so top items are never obscured after D-pad scrolling',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         tester.view.physicalSize = const Size(960, 540);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -605,8 +607,8 @@ void main() {
     testWidgets('Confirm activates controls, but holding it only applies', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       var applied = 0;
       var selected = false;
       var organized = false;
@@ -704,8 +706,8 @@ void main() {
     testWidgets(
       'traverses full form without auto-opening IME, switches to Password Login, enters/exits edit mode cleanly, and reaches Save',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         tester.view.physicalSize = const Size(960, 540);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -883,8 +885,8 @@ void main() {
     testWidgets(
       'Password visibility IconButton is reachable via D-pad Right without trapping Up/Down',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         tester.view.physicalSize = const Size(960, 540);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -933,8 +935,8 @@ void main() {
     testWidgets(
       'pressing Down out of an active edit field and immediately Up returns to the field gate',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         tester.view.physicalSize = const Size(960, 540);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -990,8 +992,8 @@ void main() {
     testWidgets('separates card activation and edit button for D-pad Right', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       var edited = 0;
       const profile = ServerProfile(
         id: 'p1',

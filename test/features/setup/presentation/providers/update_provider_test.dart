@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/setup/domain/entities/update_info.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/update_provider.dart';
@@ -129,7 +131,7 @@ void main() {
   });
 
   group('startup notices', () {
-    late SharedPreferences prefs;
+    late SharedPreferencesWithCache prefs;
 
     setUp(() async {
       PackageInfo.setMockInitialValues(
@@ -139,8 +141,8 @@ void main() {
         buildNumber: '120',
         buildSignature: '',
       );
-      SharedPreferences.setMockInitialValues({});
-      prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      prefs = await openPreferences();
     });
 
     Future<UpdateInfo?> launch({
@@ -258,15 +260,13 @@ void main() {
         buildNumber: '1',
         buildSignature: '',
       );
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         StartupUpdateCheck.forceKey: true,
         NightlyUpdateChannel.key: nightly,
       });
       final container = ProviderContainer(
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(
-            await SharedPreferences.getInstance(),
-          ),
+          sharedPreferencesProvider.overrideWithValue(await openPreferences()),
           appUpdateProvider.overrideWith(_FailedUpdate.new),
         ],
       );

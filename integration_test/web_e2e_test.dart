@@ -34,7 +34,9 @@ import 'package:go_router/go_router.dart';
 import 'package:graphql/client.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/features/images/presentation/pages/image_fullscreen_page.dart';
@@ -207,7 +209,7 @@ void main() {
       expect(stashApiKey, isNotEmpty, reason: 'pass STASH_API_KEY');
       expect(kIsWasm, _expectWasm, reason: 'compiled as WebAssembly');
       FlutterSecureStorage.setMockInitialValues({});
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_language': 'en',
         'last_app_update_check_timestamp':
             DateTime.now().millisecondsSinceEpoch,

@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/theme_mode_provider.dart';
@@ -11,8 +12,8 @@ void main() {
     test(
       'Should default to ThemeMode.system when no preference is saved',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -24,10 +25,8 @@ void main() {
     );
 
     test('Should restore to ThemeMode.dark when "dark" is saved', () async {
-      SharedPreferences.setMockInitialValues({
-        appThemeModePreferenceKey: 'dark',
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({appThemeModePreferenceKey: 'dark'});
+      final prefs = await openPreferences();
 
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -38,10 +37,8 @@ void main() {
     });
 
     test('Should restore to ThemeMode.light when "light" is saved', () async {
-      SharedPreferences.setMockInitialValues({
-        appThemeModePreferenceKey: 'light',
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({appThemeModePreferenceKey: 'light'});
+      final prefs = await openPreferences();
 
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -54,8 +51,8 @@ void main() {
     test(
       'Calling setThemeMode(ThemeMode.dark) updates state and saves "dark"',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -80,8 +77,8 @@ void main() {
     test(
       'Calling setThemeMode(ThemeMode.light) updates state and saves "light"',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -103,10 +100,10 @@ void main() {
     test(
       'Calling setThemeMode(ThemeMode.system) updates state and saves "system"',
       () async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           appThemeModePreferenceKey: 'dark', // Start with dark
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -129,10 +126,8 @@ void main() {
     );
 
     test('Calling setThemeMode with the same mode returns early', () async {
-      SharedPreferences.setMockInitialValues({
-        appThemeModePreferenceKey: 'dark',
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({appThemeModePreferenceKey: 'dark'});
+      final prefs = await openPreferences();
 
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -156,7 +151,7 @@ void main() {
       expect(container.read(appThemeModeProvider), ThemeMode.dark);
 
       // Verify preferences wasn't written to (since we removed it and it returned early)
-      // When SharedPreferences sets values in tests, we cleared it.
+      // When SharedPreferencesWithCache sets values in tests, we cleared it.
       expect(prefs.getString(appThemeModePreferenceKey), null);
     });
   });

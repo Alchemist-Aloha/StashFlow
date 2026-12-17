@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/player_mpv_properties_native.dart'
     as native;
@@ -36,12 +38,8 @@ void main() {
   group('PlayerSettingsStore', () {
     test('audio focus defaults on, validates, and persists opt-out', () async {
       for (final value in <Object?>[null, 'false', 0]) {
-        SharedPreferences.setMockInitialValues({
-          PlayerSettingsStore.respectAudioFocusKey: ?value,
-        });
-        final store = PlayerSettingsStore(
-          await SharedPreferences.getInstance(),
-        );
+        seedPreferences({PlayerSettingsStore.respectAudioFocusKey: ?value});
+        final store = PlayerSettingsStore(await openPreferences());
         expect(const PlayerSettings().respectAudioFocus, isTrue);
         expect(store.load().respectAudioFocus, isTrue);
         await store.saveRespectAudioFocus(false);
@@ -52,8 +50,8 @@ void main() {
     });
 
     test('control auto-hide delay defaults, validates, and persists', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final store = PlayerSettingsStore(prefs);
       expect(const PlayerSettings().controlsAutoHideSeconds, 2);
       expect(store.load().controlsAutoHideSeconds, 2);
@@ -77,15 +75,13 @@ void main() {
       'mpv defaults and corrupt preferences preserve platform defaults',
       () async {
         for (final value in <Object?>[null, 'unsupported', 42]) {
-          SharedPreferences.setMockInitialValues({
+          seedPreferences({
             if (value != null) ...{
               PlayerSettingsStore.mpvVoKey: value,
               PlayerSettingsStore.mpvHwdecKey: value,
             },
           });
-          final store = PlayerSettingsStore(
-            await SharedPreferences.getInstance(),
-          );
+          final store = PlayerSettingsStore(await openPreferences());
           expect(store.load().mpvVo, 'default');
           expect(store.load().mpvHwdec, 'default');
           for (final platform in TargetPlatform.values) {
@@ -101,8 +97,8 @@ void main() {
     test(
       'every supported mpv choice reaches the next controller configuration',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
         for (final platform in TargetPlatform.values) {
           for (final vo in PlayerSettingsStore.supportedMpvVoValues(platform)) {
@@ -140,11 +136,11 @@ void main() {
     test(
       'imported mpv choices are guarded by platform and decoder compatibility',
       () async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           PlayerSettingsStore.mpvVoKey: 'mediacodec_embed',
           PlayerSettingsStore.mpvHwdecKey: 'no',
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
         final software = store.loadVideoConfiguration(
           platform: TargetPlatform.android,
@@ -182,10 +178,8 @@ void main() {
     test(
       'Linux-only modes preserve embedding and are filtered elsewhere',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final store = PlayerSettingsStore(
-          await SharedPreferences.getInstance(),
-        );
+        seedPreferences({});
+        final store = PlayerSettingsStore(await openPreferences());
         for (final decoder in [
           'vaapi',
           'vaapi-copy',
@@ -237,10 +231,8 @@ void main() {
     test(
       'invalid mpv selections do not overwrite persisted preferences',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final store = PlayerSettingsStore(
-          await SharedPreferences.getInstance(),
-        );
+        seedPreferences({});
+        final store = PlayerSettingsStore(await openPreferences());
         await store.saveMpvConfiguration(vo: 'gpu', hwdec: 'no');
         for (final (vo, hwdec) in [
           ('invalid', 'no'),
@@ -260,8 +252,8 @@ void main() {
     test(
       'rendering choices persist and custom options take precedence',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
         expect(store.loadMpvProperties(), isEmpty);
         for (final entry in PlayerSettingsStore.mpvChoices.entries) {
@@ -317,8 +309,8 @@ void main() {
           ),
           {'deband': 'yes', 'tscale': 'oversample'},
         );
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
         await store.saveMpvConf('deband=yes');
         for (final invalid in [
@@ -366,10 +358,8 @@ void main() {
     test(
       'runtime options are awaited and applied to the native player',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final store = PlayerSettingsStore(
-          await SharedPreferences.getInstance(),
-        );
+        seedPreferences({});
+        final store = PlayerSettingsStore(await openPreferences());
         final native = _RecordingNativePlayer();
         final player = _TestPlayer(native);
         await store.applyMpvProperties(player);
@@ -388,10 +378,8 @@ void main() {
     test(
       'migrates legacy autoplay_next when play_end_behavior is missing',
       () async {
-        SharedPreferences.setMockInitialValues({
-          PlayerSettingsStore.autoplayNextKey: true,
-        });
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({PlayerSettingsStore.autoplayNextKey: true});
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
 
         final settings = store.load();
@@ -401,25 +389,23 @@ void main() {
     );
 
     test('defaults to next and keeps legacy autoplay_next opt-out', () async {
-      SharedPreferences.setMockInitialValues({});
-      var prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      var prefs = await openPreferences();
       expect(PlayerSettingsStore(prefs).load().playEndBehaviorName, 'next');
 
-      SharedPreferences.setMockInitialValues({
-        PlayerSettingsStore.autoplayNextKey: false,
-      });
-      prefs = await SharedPreferences.getInstance();
+      seedPreferences({PlayerSettingsStore.autoplayNextKey: false});
+      prefs = await openPreferences();
       expect(PlayerSettingsStore(prefs).load().playEndBehaviorName, 'stop');
     });
 
     test(
       'prefers explicit play_end_behavior over legacy autoplay_next',
       () async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           PlayerSettingsStore.autoplayNextKey: false,
           PlayerSettingsStore.playEndBehaviorKey: 'loop',
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
 
         final settings = store.load();
@@ -429,10 +415,10 @@ void main() {
     );
 
     test('loads and saves actual scene video miniplayer preference', () async {
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         PlayerSettingsStore.useActualSceneVideoInMiniPlayerKey: true,
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       final store = PlayerSettingsStore(prefs);
 
       expect(store.load().useActualSceneVideoInMiniPlayer, isTrue);
@@ -449,8 +435,8 @@ void main() {
     test(
       'defaults actual scene video miniplayer preference to enabled',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final store = PlayerSettingsStore(prefs);
 
         expect(store.load().useActualSceneVideoInMiniPlayer, isTrue);

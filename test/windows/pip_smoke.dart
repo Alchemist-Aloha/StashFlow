@@ -10,7 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:multiview_desktop/multiview_desktop.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/utils/desktop_window.dart';
@@ -124,8 +125,8 @@ Future<void> main(List<String> arguments) async {
     await DesktopWindow.instance.initialize();
     final player = Player();
     final controller = VideoController(player);
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final container = ProviderContainer(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),

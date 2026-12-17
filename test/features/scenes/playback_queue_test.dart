@@ -5,7 +5,8 @@ import 'package:stash_app_flutter/features/scenes/presentation/providers/playbac
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
 
 import 'dart:async';
 
@@ -54,13 +55,13 @@ class MockSceneList extends SceneList {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  SharedPreferences.setMockInitialValues({});
+  seedPreferences({});
 
   group('PlaybackQueue', () {
-    late SharedPreferences prefs;
+    late SharedPreferencesWithCache prefs;
 
     setUp(() async {
-      prefs = await SharedPreferences.getInstance();
+      prefs = await openPreferences();
     });
 
     ProviderContainer createContainer({List<Scene> initialScenes = const []}) {

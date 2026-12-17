@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/preferences/preferences_cache.dart';
 
 import '../../utils/app_log_store.dart';
 
@@ -278,7 +278,7 @@ class KeybindsNotifier extends Notifier<Keybinds> {
 
   Future<void> _load() async {
     final revision = _revision;
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final jsonStr = prefs.getString('desktop_keybinds');
     if (jsonStr != null && revision == _revision) {
       try {
@@ -325,14 +325,14 @@ class KeybindsNotifier extends Notifier<Keybinds> {
   }
 
   Future<void> _save() async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     await prefs.setString('desktop_keybinds', json.encode(state.toJson()));
   }
 
   Future<void> resetToDefaults() async {
     _revision++;
     state = Keybinds(Keybinds.defaultBinds);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     await prefs.remove('desktop_keybinds');
   }
 }

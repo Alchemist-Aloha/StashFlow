@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
@@ -73,11 +75,11 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({});
+    seedPreferences({});
   });
 
   test('scene list rebuilds when the repository dependency changes', () async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final firstRepo = MockGraphQLSceneRepository()..setData([_scene('old')]);
     final secondRepo = MockGraphQLSceneRepository()..setData([_scene('new')]);
     final container = ProviderContainer(
@@ -107,7 +109,7 @@ void main() {
   });
 
   test('scene list ignores an old next page after a search rebuild', () async {
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final repository = _DelayedPageRepository();
     final container = ProviderContainer(
       overrides: [

@@ -13,7 +13,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -50,8 +52,8 @@ void main() {
   late _FakeAudioFocus audioFocus;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final sharedPrefs = await openPreferences();
 
     mockRepo = MockGraphQLSceneRepository();
     mockPlayer = MockPlayer();

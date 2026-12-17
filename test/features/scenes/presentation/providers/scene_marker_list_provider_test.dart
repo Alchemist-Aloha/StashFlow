@@ -6,7 +6,8 @@ import 'package:stash_app_flutter/core/utils/pagination.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_marker_repository.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_marker_list_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
 
 void main() {
   test(
@@ -15,8 +16,8 @@ void main() {
       final repository = _FakeGraphQLSceneMarkerRepository([
         _marker('m1', title: 'Opening beat'),
       ]);
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -64,8 +65,8 @@ void main() {
       final repository = _FakeGraphQLSceneMarkerRepository([
         for (final id in ids) _marker(id),
       ]);
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
@@ -91,7 +92,7 @@ void main() {
   );
 
   test('scene marker defaults use marker-specific preference keys', () async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'scene_sort_field': 'date',
       'scene_sort_descending': true,
       'scene_marker_sort_field': 'seconds',
@@ -100,7 +101,7 @@ void main() {
       'scene_marker_filter_state':
           '{"duration":{"value":30,"modifier":"GREATER_THAN"}}',
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );

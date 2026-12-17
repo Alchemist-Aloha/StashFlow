@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 
 class _StubFlutterSecureStorage extends FlutterSecureStorage {
@@ -62,8 +64,8 @@ void main() {
 
   group('AppSecureStorage', () {
     test('default storage disables macOS data protection keychain', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final recordedCalls = <MethodCall>[];
       const channel = MethodChannel(
         'plugins.it_nomads.com/flutter_secure_storage',
@@ -92,8 +94,8 @@ void main() {
     test(
       'reads fallback value when write fails with -34018 and read returns null',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final storage = AppSecureStorage(
           sharedPreferences: prefs,
@@ -128,8 +130,8 @@ void main() {
     test(
       'falls back on localized -34018 PlatformException via code and details',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final storage = AppSecureStorage(
           sharedPreferences: prefs,
@@ -157,10 +159,10 @@ void main() {
     );
 
     test('successful secure write clears stale fallback value', () async {
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'secure_fallback_profile_1_cookie_header': 'session=stale',
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       final keychain = <String, String>{};
 
       final storage = AppSecureStorage(
@@ -200,8 +202,8 @@ void main() {
     });
 
     test('rethrows unrelated PlatformException', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       final storage = AppSecureStorage(
         sharedPreferences: prefs,

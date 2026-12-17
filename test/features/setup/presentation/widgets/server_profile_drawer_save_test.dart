@@ -6,7 +6,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -78,13 +80,13 @@ void main() {
     tester.view.physicalSize = const Size(360, 1200);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       if (profile != null) ...{
         'server_profiles': jsonEncode([profile.toJson()]),
         'active_server_profile_id': profile.id,
       },
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     storage = MemoryStorage();
     service = LoginService();
     container = ProviderContainer(

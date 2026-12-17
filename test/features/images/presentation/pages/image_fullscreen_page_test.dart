@@ -12,7 +12,9 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
@@ -121,10 +123,8 @@ void main() {
                 right: size.width > size.height ? 16 : 0,
               );
               addTearDown(tester.view.resetPadding);
-              SharedPreferences.setMockInitialValues({
-                'image_fullscreen_vertical_swipe': vertical,
-              });
-              final prefs = await SharedPreferences.getInstance();
+              seedPreferences({'image_fullscreen_vertical_swipe': vertical});
+              final prefs = await openPreferences();
               final player = FakeClipPlayer();
               var sessions = 0;
               mockRepository.withData([
@@ -432,10 +432,8 @@ void main() {
     });
 
     testWidgets('first open asks once for the swipe direction', (tester) async {
-      SharedPreferences.setMockInitialValues({
-        OneTimeTip.imageViewer.key: true,
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({OneTimeTip.imageViewer.key: true});
+      final prefs = await openPreferences();
       mockRepository.withData([
         const entity.Image(id: 'still', files: [], paths: entity.ImagePaths()),
       ]);
@@ -1224,8 +1222,8 @@ void main() {
               paths: const entity.ImagePaths(),
             ),
         ]);
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final router = GoRouter(
           routes: [
             GoRoute(

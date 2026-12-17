@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/theme_color_provider.dart';
 
@@ -10,8 +12,8 @@ void main() {
     test(
       'build() returns defaultSeedColor when no preference is saved',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -23,27 +25,30 @@ void main() {
       },
     );
 
-    test('build() returns saved color from SharedPreferences', () async {
-      const savedColor = Color(0xFF123456);
-      SharedPreferences.setMockInitialValues({
-        appThemeSeedColorPreferenceKey: savedColor.toARGB32(),
-      });
-      final prefs = await SharedPreferences.getInstance();
+    test(
+      'build() returns saved color from SharedPreferencesWithCache',
+      () async {
+        const savedColor = Color(0xFF123456);
+        seedPreferences({
+          appThemeSeedColorPreferenceKey: savedColor.toARGB32(),
+        });
+        final prefs = await openPreferences();
 
-      final container = ProviderContainer(
-        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
-      );
-      addTearDown(container.dispose);
+        final container = ProviderContainer(
+          overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+        );
+        addTearDown(container.dispose);
 
-      final color = container.read(appThemeColorProvider);
-      expect(color, equals(savedColor));
-    });
+        final color = container.read(appThemeColorProvider);
+        expect(color, equals(savedColor));
+      },
+    );
 
     test(
-      'setThemeColor() updates state and saves to SharedPreferences',
+      'setThemeColor() updates state and saves to SharedPreferencesWithCache',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -63,7 +68,7 @@ void main() {
 
         // Verify new state
         expect(container.read(appThemeColorProvider), equals(newColor));
-        // Verify value in SharedPreferences
+        // Verify value in SharedPreferencesWithCache
         expect(
           prefs.getInt(appThemeSeedColorPreferenceKey),
           equals(newColor.toARGB32()),
@@ -72,8 +77,8 @@ void main() {
     );
 
     test('setThemeColor() does nothing if color is the same', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
 
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],

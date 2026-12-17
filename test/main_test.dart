@@ -7,7 +7,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/theme_mode_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/true_black_provider.dart';
@@ -32,9 +34,7 @@ class TestAppLanguageNotifier extends AppLanguageNotifier {
 
 void main() {
   setUp(() {
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
   });
 
   test('Linux configures MPRIS controls before starting the audio service', () {
@@ -246,7 +246,7 @@ void main() {
         ],
       );
       addTearDown(router.dispose);
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -312,7 +312,7 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -369,7 +369,7 @@ void main() {
       }
     };
 
-    final sharedPreferences = await SharedPreferences.getInstance();
+    final sharedPreferences = await openPreferences();
 
     await tester.pumpWidget(
       ProviderScope(
@@ -391,7 +391,7 @@ void main() {
   testWidgets(
     'MyApp handles theme mode and true black correctly during initialization',
     (WidgetTester tester) async {
-      final sharedPreferences = await SharedPreferences.getInstance();
+      final sharedPreferences = await openPreferences();
 
       await tester.pumpWidget(
         ProviderScope(
@@ -419,7 +419,7 @@ void main() {
   testWidgets('MyApp initializes with custom locales successfully', (
     WidgetTester tester,
   ) async {
-    final sharedPreferences = await SharedPreferences.getInstance();
+    final sharedPreferences = await openPreferences();
     const testLocale = Locale('fr', 'FR');
 
     await tester.pumpWidget(
@@ -443,7 +443,7 @@ void main() {
   testWidgets('MyApp supports only script-specific Chinese locales', (
     WidgetTester tester,
   ) async {
-    final sharedPreferences = await SharedPreferences.getInstance();
+    final sharedPreferences = await openPreferences();
 
     await tester.pumpWidget(
       ProviderScope(

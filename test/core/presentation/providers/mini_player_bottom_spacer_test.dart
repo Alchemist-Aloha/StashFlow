@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/app_config/app_config_settings_registry.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
@@ -11,8 +13,8 @@ void main() {
   test(
     'spacer settings persist and round-trip through configuration backup',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       );
@@ -70,10 +72,8 @@ void main() {
     (double.nan, 64.0),
   ]) {
     test('invalid saved offset $saved is normalized to $expected', () async {
-      SharedPreferences.setMockInitialValues({
-        'mini_player_bottom_offset': saved,
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'mini_player_bottom_offset': saved});
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       );

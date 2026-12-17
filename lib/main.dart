@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/preferences/preferences_cache.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -134,7 +135,7 @@ Future<void> main() async {
       }
     }
 
-    final sharedPreferences = await SharedPreferences.getInstance();
+    final sharedPreferences = await openPreferences();
     installServerCertificatePolicy(sharedPreferences);
 
     AppLogStore.instance.isEnabled =
@@ -145,7 +146,7 @@ Future<void> main() async {
     );
     final graphqlStore = DeferredGraphqlStore();
 
-    // Migrate API key from SharedPreferences to Secure Storage if needed.
+    // Migrate API key from SharedPreferencesWithCache to Secure Storage if needed.
     if (sharedPreferences.containsKey('server_api_key')) {
       final oldApiKey = sharedPreferences.getString('server_api_key');
       if (oldApiKey != null && oldApiKey.isNotEmpty) {
@@ -232,7 +233,9 @@ Future<void> _attachPersistentGraphqlStore(
   }
 }
 
-Future<void> _enforceStartupCacheLimits(SharedPreferences prefs) async {
+Future<void> _enforceStartupCacheLimits(
+  SharedPreferencesWithCache prefs,
+) async {
   final imageLimitMb = prefs.getInt('max_image_cache_size_mb') ?? 500;
   final videoLimitMb = prefs.getInt('max_video_cache_size_mb') ?? 1024;
 

@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/preferences_fixture.dart';
+
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -27,8 +29,8 @@ void main() {
   late Scene testScene;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    final sharedPrefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final sharedPrefs = await openPreferences();
 
     container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(sharedPrefs)],

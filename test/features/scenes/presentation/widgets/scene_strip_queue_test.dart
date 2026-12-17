@@ -2,7 +2,9 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/stash_image.dart';
@@ -43,8 +45,8 @@ void main() {
       testWidgets(
         'SceneStrip crops $dimensions thumbnails above titles at scale $scale',
         (tester) async {
-          SharedPreferences.setMockInitialValues({});
-          final prefs = await SharedPreferences.getInstance();
+          seedPreferences({});
+          final prefs = await openPreferences();
           final scene = _scene('cropped', 'Scene title').copyWith(
             resumeTime: 30,
             files: [
@@ -111,10 +113,8 @@ void main() {
   testWidgets('SceneStrip disables SceneCard VTT scrubbing on Android', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
+    final prefs = await openPreferences();
     final scene = _scene('scene-1', 'Scene 1').copyWith(
       files: const [
         SceneFile(
@@ -162,10 +162,8 @@ void main() {
     testWidgets(
       'SceneStrip scrollbar stays at the bottom with an inset at scale $scale',
       (tester) async {
-        SharedPreferences.setMockInitialValues({
-          'server_base_url': 'http://localhost:9999',
-        });
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({'server_base_url': 'http://localhost:9999'});
+        final prefs = await openPreferences();
 
         await tester.pumpWidget(
           ProviderScope(
@@ -226,10 +224,8 @@ void main() {
       final relatedOne = _scene('related-1', 'Related One');
       final relatedTwo = _scene('related-2', 'Related Two');
       final selected = <String>[];
-      SharedPreferences.setMockInitialValues({
-        'server_base_url': 'http://localhost:9999',
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'server_base_url': 'http://localhost:9999'});
+      final prefs = await openPreferences();
 
       late ProviderContainer container;
 

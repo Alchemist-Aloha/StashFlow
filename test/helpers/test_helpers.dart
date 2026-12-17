@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/error_state_view.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
@@ -571,14 +573,14 @@ class MockGraphQLImageRepository extends MockRepositoryState<Image>
 
 Future<void> pumpTestWidget(
   WidgetTester tester, {
-  SharedPreferences? prefs,
+  SharedPreferencesWithCache? prefs,
   required Widget child,
   List<dynamic> overrides = const [],
   List<RouteBase> routes = const [],
 }) async {
   if (prefs == null) {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   }
   PackageInfo.setMockInitialValues(
     appName: 'StashFlow',

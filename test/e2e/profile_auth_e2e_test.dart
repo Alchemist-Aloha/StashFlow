@@ -9,7 +9,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -38,8 +40,8 @@ void main() {
     test(
       'switching to a profile edited while inactive uses its saved auth mode',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final storage = AppSecureStorage(
           secureStorage: MemoryFlutterSecureStorage(),
           sharedPreferences: prefs,
@@ -110,8 +112,8 @@ void main() {
     test(
       'the first request after activating an API key profile is authenticated',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final storage = AppSecureStorage(
           secureStorage: MemoryFlutterSecureStorage(),
           sharedPreferences: prefs,

@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/gallery_location.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/pages/gallery_details_page.dart';
@@ -97,7 +99,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'navigation_tabs_config': jsonEncode([
         const NavigationTab(type: NavigationTabType.performers).toJson(),
         const NavigationTab(type: NavigationTabType.galleries).toJson(),
@@ -110,7 +112,7 @@ void main() {
           NavigationTab(type: type, visible: false).toJson(),
       ]),
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final images = MockGraphQLImageRepository()
       ..withData([
         for (var i = 0; i < 3; i++)

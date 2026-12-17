@@ -8,7 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'package:graphql/client.dart' as gql;
 import 'package:stash_app_flutter/features/performers/data/repositories/graphql_performer_repository.dart';
 import 'package:stash_app_flutter/features/performers/presentation/providers/performer_list_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
@@ -52,11 +54,11 @@ class _SlowSaveRepository extends MockGraphQLSceneRepository {
 }
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   testWidgets('ToolsPage links to Scene Tagger subpage', (tester) async {
@@ -1354,7 +1356,7 @@ void main() {
 
 Future<void> _pumpSceneTagger(
   WidgetTester tester, {
-  required SharedPreferences prefs,
+  required SharedPreferencesWithCache prefs,
   required MockGraphQLSceneRepository repo,
   required List<StashBoxEndpoint> stashBoxes,
   GraphQLPerformerRepository? performers,

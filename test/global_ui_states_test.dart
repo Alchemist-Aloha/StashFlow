@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scenes_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
@@ -14,14 +15,12 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'helpers/test_helpers.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
     // Error tests need a configured server; otherwise lists show setup help.
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'https://stash.local',
-    });
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'https://stash.local'});
+    prefs = await openPreferences();
   });
 
   group('Global Empty States', () {

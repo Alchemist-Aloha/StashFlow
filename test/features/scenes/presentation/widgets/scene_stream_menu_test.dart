@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -73,8 +75,8 @@ Future<_FakePlayer> _pump(
   double scale = 1.0,
   List<StreamChoice> Function()? loadStreams,
 }) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
   final player = _FakePlayer(current);
   await tester.pumpWidget(
     ProviderScope(
