@@ -49,6 +49,8 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 part 'video_player_provider.g.dart';
+part 'player_pip_controller.dart';
+part 'notification_artwork_controller.dart';
 
 enum VideoEndBehavior { stop, loop, next }
 
@@ -364,30 +366,25 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Internal flag to track the last speed reported to the media handler.
   double? _lastSpeed;
 
-  /// Published cover files stay available until the media session ends.
-  ///
-  /// audio_service does not expose an artwork-load acknowledgement, so
-  /// deleting a previous file during a scene transition can race the native
-  /// read.
-  // ponytail: session-scoped temp retention; use a native load acknowledgement
-  // if long sessions make temporary storage measurable.
-  final Set<String> _notificationArtTempPaths = <String>{};
-  int _notificationArtGeneration = 0;
+  late final _artwork = _NotificationArtworkController(
+    ref,
+    () => state.activeScene?.id,
+  );
+  late final _pip = _PlayerPipController(
+    ref,
+    () => state,
+    (next) => state = next,
+    () => _appLifecycleState,
+    requestEnterFullscreen,
+    requestExitFullscreen,
+    _applyVideoEndBehavior,
+  );
 
   late final PlaybackActivityTracker _activityTracker;
   late final PlaybackSessionController _sessionController;
   final PlaybackStartupRecovery _startupRecovery =
       const PlaybackStartupRecovery();
-  bool? _fullscreenBeforePip;
-  PlayerViewMode? _viewModeBeforePip;
-  bool _pipRequestInFlight = false;
-  Completer<bool>? _pipFullscreenExit;
-  double? _lastAndroidPipRatio;
-  bool _autoPip = false;
-  // NaN = never sent, null = disarmed.
-  double? _armedAutoPipRatio = double.nan;
-  DateTime? _lastPipRequestAt;
-  static const Duration _pipRequestCooldown = Duration(milliseconds: 700);
+
   AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
   int _backgroundRecoveryToken = 0;
   bool _backgroundRecoverySuppressed = false;
@@ -454,14 +451,14 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       WidgetsBinding.instance.removeObserver(this);
       _localPlayToken++;
       unawaited(_audioFocus.dispose().catchError(_logAudioFocusError));
-      PipMode.isInPipMode.removeListener(_onPipModeChanged);
+      PipMode.isInPipMode.removeListener(_pip._onPipModeChanged);
       PipMode.clearWindowedHandlers();
-      final pipFullscreenExit = _pipFullscreenExit;
+      final pipFullscreenExit = _pip._pipFullscreenExit;
       if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
         pipFullscreenExit.complete(false);
       }
       unawaited(DesktopPipWindowSession.close());
-      _cleanupNotificationArt();
+      _artwork.clear();
       _activityTracker.dispose();
 
       unawaited(
@@ -472,18 +469,18 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       );
     });
 
-    PipMode.isInPipMode.addListener(_onPipModeChanged);
-    _autoPip =
+    PipMode.isInPipMode.addListener(_pip._onPipModeChanged);
+    _pip._autoPip =
         ref
             .read(sharedPreferencesProvider)
             .getBool(PlayerSettingsStore.autoPipKey) ??
         false;
     listenSelf((_, next) {
-      _syncAutoPip(next);
+      _pip._syncAutoPip(next);
       _syncSystemMediaControls(next);
     });
     ref.listen(castServiceProvider, (previous, next) {
-      if (previous?.isCasting != next.isCasting) _syncAutoPip(state);
+      if (previous?.isCasting != next.isCasting) _pip._syncAutoPip(state);
     });
     if (PipMode.isWindowed) {
       PipMode.configureWindowedHandlers(
@@ -594,16 +591,16 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   /// Whether leaving the app moves a playing scene to Android PiP.
-  bool get autoPip => _autoPip;
+  bool get autoPip => _pip._autoPip;
 
   void setAutoPip(bool value) {
-    _autoPip = value;
+    _pip._autoPip = value;
     unawaited(
       ref
           .read(sharedPreferencesProvider)
           .setBool(PlayerSettingsStore.autoPipKey, value),
     );
-    _syncAutoPip(state);
+    _pip._syncAutoPip(state);
   }
 
   /// Re-reads the Android system media controls preference.
@@ -623,238 +620,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   // Without background playback, focus opt-out is ignored: pause like default.
   bool get _respectsAudioFocus =>
       state.respectAudioFocus || !state.enableBackgroundPlayback;
-
-  /// Keeps Android's auto-PiP armed exactly while a scene plays locally.
-  void _syncAutoPip(GlobalPlayerState next) {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    final player = next.player;
-    final armed =
-        _autoPip &&
-        next.enableBackgroundPlayback &&
-        player != null &&
-        next.activeScene != null &&
-        next.isPlaying &&
-        !ref.read(castServiceProvider).isCasting;
-    final ratio = armed
-        ? pipDisplayAspectRatio(player.state.videoParams) ?? 16 / 9
-        : null;
-    if (ratio == _armedAutoPipRatio) return;
-    _armedAutoPipRatio = ratio;
-    unawaited(PipMode.setAutoPip(ratio));
-  }
-
-  void _onPipModeChanged() {
-    final nextInPip = PipMode.isInPipMode.value;
-    final wasInPip = state.isInPipMode;
-    if (nextInPip &&
-        !wasInPip &&
-        !PipMode.isWindowed &&
-        !_pipRequestInFlight &&
-        _fullscreenBeforePip == null) {
-      // Android entered PiP by itself; show the video-only surface and
-      // restore this presentation when the user returns.
-      _fullscreenBeforePip = state.isFullScreen;
-      _viewModeBeforePip = state.viewMode;
-      state = !state.isFullScreen || state.viewMode == PlayerViewMode.tiktok
-          ? state.copyWith(
-              isInPipMode: true,
-              isFullScreen: true,
-              viewMode: PlayerViewMode.fullscreen,
-              fullscreenPhase: FullscreenPhase.entering,
-            )
-          : state.copyWith(isInPipMode: true);
-    }
-    if (!nextInPip) {
-      _lastAndroidPipRatio = null;
-    } else {
-      _updateAndroidPipAspectRatio();
-    }
-
-    if (wasInPip && !nextInPip) {
-      final restoreFullscreen = _fullscreenBeforePip;
-      final restoreViewMode = _viewModeBeforePip;
-      _fullscreenBeforePip = null;
-      _viewModeBeforePip = null;
-
-      if (restoreFullscreen != null && restoreViewMode != null) {
-        state = state.copyWith(
-          isInPipMode: false,
-          isFullScreen: restoreFullscreen,
-          viewMode: restoreViewMode,
-          fullscreenPhase: restoreViewMode == PlayerViewMode.tiktok
-              ? FullscreenPhase.tiktok
-              : restoreFullscreen
-              ? FullscreenPhase.fullscreen
-              : FullscreenPhase.inline,
-        );
-        return;
-      }
-    }
-
-    state = state.copyWith(isInPipMode: nextInPip);
-    // A feed auto-scroll may still be animating when PiP takes ownership.
-    // Resume its pending end action instead of freezing the completed frame.
-    if (nextInPip &&
-        !wasInPip &&
-        state.playEndBehavior == VideoEndBehavior.next &&
-        state.player?.state.completed == true) {
-      final sceneId = state.activeScene?.id;
-      if (sceneId != null) unawaited(_applyVideoEndBehavior(sceneId));
-    }
-  }
-
-  /// Fetches the scene cover image with proper auth headers and updates
-  /// the system media notification via a local temp file.
-  ///
-  /// Android's MediaSession does not support `data:` URIs for album art,
-  /// and the system notification image loader cannot supply custom HTTP
-  /// headers for auth modes like Basic, Cookie, or Bearer. We work around
-  /// both limitations by fetching the image in-app (with auth headers),
-  /// writing it to a temp file, and passing a `file://` URI to audio_service.
-  void _updateMediaNotification(Scene scene, Duration? duration) {
-    final generation = ++_notificationArtGeneration;
-    final screenshotUrl = scene.paths.screenshot?.trim();
-    if (screenshotUrl == null || screenshotUrl.isEmpty || isTestMode) {
-      mediaHandler?.updateMetadata(
-        id: scene.id,
-        title: scene.displayTitle,
-        studio: scene.studioName,
-        duration: duration,
-      );
-      return;
-    }
-
-    // Publish one complete item after the image is ready. This avoids sending
-    // a metadata-only item that can race and clear native artwork.
-    unawaited(_fetchAndUpdateArt(scene, screenshotUrl, duration, generation));
-  }
-
-  /// Deletes published temp notification art files when the session ends.
-  void _cleanupNotificationArt() {
-    for (final path in _notificationArtTempPaths) {
-      try {
-        File(path).deleteSync();
-      } on FileSystemException catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'cleanupNotificationArt',
-          error,
-          stackTrace,
-          source: 'video_player_provider',
-        );
-        // Best-effort cleanup; ignore failures.
-      }
-    }
-    _notificationArtTempPaths.clear();
-  }
-
-  bool _isCurrentNotificationRequest(Scene scene, int generation) {
-    return ref.mounted &&
-        generation == _notificationArtGeneration &&
-        state.activeScene?.id == scene.id;
-  }
-
-  void _publishNotificationMetadata(
-    Scene scene,
-    Duration? duration,
-    int generation, {
-    String? thumbnailUri,
-  }) {
-    if (!_isCurrentNotificationRequest(scene, generation)) return;
-    mediaHandler?.updateMetadata(
-      id: scene.id,
-      title: scene.displayTitle,
-      studio: scene.studioName,
-      duration: duration,
-      thumbnailUri: thumbnailUri,
-    );
-  }
-
-  Future<void> _fetchAndUpdateArt(
-    Scene scene,
-    String url,
-    Duration? duration,
-    int generation,
-  ) async {
-    File? tempFile;
-    try {
-      final headers = ref.read(mediaHeadersProvider);
-      final apiKey = ref.read(serverApiKeyProvider);
-
-      final effectiveUrl = appendApiKey(url, apiKey.trim());
-
-      final dio = Dio(
-        BaseOptions(
-          headers: headers,
-          responseType: ResponseType.bytes,
-          receiveTimeout: const Duration(seconds: 10),
-          connectTimeout: const Duration(seconds: 5),
-        ),
-      );
-
-      final response = await dio.getUri<List<int>>(Uri.parse(effectiveUrl));
-      if (response.statusCode != 200 || response.data is! List<int>) {
-        AppLogStore.instance.add(
-          'Failed to fetch scene cover for notification: '
-          'status=${response.statusCode}',
-          source: 'player_provider',
-        );
-        _publishNotificationMetadata(scene, duration, generation);
-        return;
-      }
-
-      final tempDir = await getTemporaryDirectory();
-      final downloadedFile = File(
-        '${tempDir.path}/stash_notification_art_${scene.id}_'
-        '${DateTime.now().microsecondsSinceEpoch}.jpg',
-      );
-      tempFile = downloadedFile;
-
-      await downloadedFile.writeAsBytes(response.data as List<int>);
-      if (!_isCurrentNotificationRequest(scene, generation)) {
-        try {
-          await downloadedFile.delete();
-        } on FileSystemException catch (error, stackTrace) {
-          AppLogStore.instance.addError(
-            'fetchAndUpdateArt',
-            error,
-            stackTrace,
-            source: 'video_player_provider',
-          );
-          // Best-effort cleanup for stale downloads.
-        }
-        return;
-      }
-
-      _notificationArtTempPaths.add(downloadedFile.path);
-      _publishNotificationMetadata(
-        scene,
-        duration,
-        generation,
-        thumbnailUri: Uri.file(downloadedFile.path).toString(),
-      );
-      return;
-    } on Object catch (e) {
-      // Playback recovery must also handle non-Exception plugin failures.
-      if (tempFile != null) {
-        try {
-          await tempFile.delete();
-        } on FileSystemException catch (error, stackTrace) {
-          AppLogStore.instance.addError(
-            'fetchAndUpdateArt',
-            error,
-            stackTrace,
-            source: 'video_player_provider',
-          );
-          // Best-effort cleanup; ignore failures.
-        }
-      }
-      AppLogStore.instance.add(
-        'Failed to fetch scene cover for notification: $e',
-        source: 'player_provider',
-      );
-      _publishNotificationMetadata(scene, duration, generation);
-    }
-  }
 
   void setPlayEndBehavior(VideoEndBehavior behavior) {
     state = state.copyWith(playEndBehavior: behavior);
@@ -946,107 +711,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   /// Whether the video-only presentation is being prepared for PiP entry.
   /// Mobile fullscreen must defer orientation changes until this request ends.
-  bool get isPreparingPip => _pipRequestInFlight;
+  bool get isPreparingPip => _pip._pipRequestInFlight;
 
-  Future<bool> requestEnterPip({double? aspectRatio}) async {
-    final now = DateTime.now();
-    final elapsedSinceLast = _lastPipRequestAt == null
-        ? null
-        : now.difference(_lastPipRequestAt!);
-    if (_pipRequestInFlight ||
-        state.isInPipMode ||
-        (elapsedSinceLast != null && elapsedSinceLast < _pipRequestCooldown)) {
-      return false;
-    }
-
-    final previousPresentation = state;
-    var entered = false;
-    _pipRequestInFlight = true;
-    _lastPipRequestAt = now;
-    try {
-      _fullscreenBeforePip = state.isFullScreen;
-      _viewModeBeforePip = state.viewMode;
-      if (PipMode.isWindowed) {
-        if (state.fullscreenPhase == FullscreenPhase.entering ||
-            state.fullscreenPhase == FullscreenPhase.fullscreen ||
-            state.fullscreenPhase == FullscreenPhase.exiting) {
-          final exit = _pipFullscreenExit = Completer<bool>();
-          if (state.fullscreenPhase != FullscreenPhase.exiting) {
-            requestExitFullscreen();
-          }
-          // The overlay owns both native restoration and its exit animation.
-          // Do not create/focus a second window until that handoff completes.
-          final exited = await exit.future.timeout(
-            const Duration(seconds: 12),
-            onTimeout: () => false,
-          );
-          if (!exited || !ref.mounted) return false;
-        }
-        entered = await PipMode.enterIfAvailable(aspectRatio: aspectRatio);
-        return entered;
-      }
-      // TikTok also needs the global video-only surface for Android's transition.
-      if (!state.isFullScreen || state.viewMode == PlayerViewMode.tiktok) {
-        requestEnterFullscreen();
-      } else {
-        // Rebuild controls so they disappear before Android captures the surface.
-        state = state.copyWith();
-      }
-      if (_appLifecycleState == AppLifecycleState.resumed ||
-          _appLifecycleState == AppLifecycleState.inactive) {
-        // One prepared frame is enough. A lifecycle change can suspend frames,
-        // so never let background PiP wait indefinitely for the renderer.
-        await WidgetsBinding.instance.endOfFrame.timeout(
-          const Duration(milliseconds: 100),
-          onTimeout: () {},
-        );
-      }
-      if (!ref.mounted) return false;
-      final player = state.player;
-      final displayRatio = player == null
-          ? null
-          : pipDisplayAspectRatio(player.state.videoParams);
-      // Entry already supplies this ratio; don't resend it during the animation.
-      _lastAndroidPipRatio = displayRatio;
-      entered = await PipMode.enterIfAvailable(
-        aspectRatio: displayRatio ?? aspectRatio,
-      );
-      return entered;
-    } finally {
-      _pipRequestInFlight = false;
-      _pipFullscreenExit = null;
-      if (!entered && ref.mounted) {
-        _lastAndroidPipRatio = null;
-        _fullscreenBeforePip = null;
-        _viewModeBeforePip = null;
-        state = state.copyWith(
-          isFullScreen: previousPresentation.isFullScreen,
-          viewMode: previousPresentation.viewMode,
-          fullscreenPhase: previousPresentation.fullscreenPhase,
-        );
-      }
-    }
-  }
-
-  void _updateAndroidPipAspectRatio() {
-    if (PipMode.isWindowed || !PipMode.isInPipMode.value) return;
-    final player = state.player;
-    if (player == null) return;
-    final ratio = pipDisplayAspectRatio(player.state.videoParams);
-    if (ratio == null || ratio == _lastAndroidPipRatio) return;
-    _lastAndroidPipRatio = ratio;
-    unawaited(
-      PipMode.updateAspectRatio(ratio).then((updated) {
-        if (ref.mounted &&
-            state.player == player &&
-            !updated &&
-            _lastAndroidPipRatio == ratio) {
-          _lastAndroidPipRatio = null;
-        }
-      }),
-    );
-  }
-
+  Future<bool> requestEnterPip({double? aspectRatio}) =>
+      _pip.requestEnterPip(aspectRatio: aspectRatio);
   Future<bool> _openDesktopPipWindow(double? aspectRatio) async {
     final controller = state.videoController;
     if (controller == null || !ref.mounted) return false;
@@ -1089,21 +757,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     );
   }
 
-  /// Leaves the windowed PiP mode. No-op on platforms where the system owns the
-  /// PiP window (Android).
-  Future<void> requestExitPip() async {
-    if (!PipMode.canExit || !ref.mounted) return;
-    await PipMode.exitIfAvailable();
-  }
-
-  /// Enters PiP, or leaves it when the platform allows that.
-  Future<void> togglePip({double? aspectRatio}) async {
-    if (PipMode.canExit && PipMode.isInPipMode.value) {
-      await requestExitPip();
-      return;
-    }
-    await requestEnterPip(aspectRatio: aspectRatio);
-  }
+  Future<void> requestExitPip() => _pip.requestExitPip();
+  Future<void> togglePip({double? aspectRatio}) =>
+      _pip.togglePip(aspectRatio: aspectRatio);
 
   Future<void> setSubtitle(String? languageCode, {String? captionType}) async {
     if (!ref.mounted) return;
@@ -1191,7 +847,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   void requestEnterFullscreen() {
     state = state.copyWith(
       isFullScreen: true,
-      viewMode: !_pipRequestInFlight && state.viewMode == PlayerViewMode.tiktok
+      viewMode:
+          !_pip._pipRequestInFlight && state.viewMode == PlayerViewMode.tiktok
           ? PlayerViewMode.tiktok
           : PlayerViewMode.fullscreen,
       fullscreenPhase: FullscreenPhase.entering,
@@ -1225,7 +882,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       viewMode: PlayerViewMode.inline,
       fullscreenPhase: FullscreenPhase.inline,
     );
-    final pipFullscreenExit = _pipFullscreenExit;
+    final pipFullscreenExit = _pip._pipFullscreenExit;
     if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
       pipFullscreenExit.complete(true);
     }
@@ -1237,7 +894,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       viewMode: PlayerViewMode.fullscreen,
       fullscreenPhase: FullscreenPhase.fullscreen,
     );
-    final pipFullscreenExit = _pipFullscreenExit;
+    final pipFullscreenExit = _pip._pipFullscreenExit;
     if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
       pipFullscreenExit.complete(false);
     }
@@ -1612,7 +1269,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       );
 
       if (!isTestMode) {
-        _updateMediaNotification(scene, player.state.duration);
+        _artwork.update(scene, player.state.duration);
       }
 
       AppLogStore.instance.add(
@@ -1774,7 +1431,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       startupLatencyMs: 0, // Attached, no initialization latency to report
     );
 
-    _updateMediaNotification(scene, player.state.duration);
+    _artwork.update(scene, player.state.duration);
 
     if (!isTestMode) {
       unawaited(WakelockPlus.enable());
@@ -2118,8 +1775,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     }
     _activeSceneRef = null;
     _lastIsPlaying = null;
-    _notificationArtGeneration++;
-    _cleanupNotificationArt();
+    _artwork.clear();
     if (!ref.mounted) return disposal;
 
     state = GlobalPlayerState(
@@ -2206,7 +1862,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
     final player = state.player;
     if (player != null) {
-      _updateAndroidPipAspectRatio();
+      _pip._updateAndroidPipAspectRatio();
       final activeSceneId = state.activeScene?.id;
       final isInitialized = player.state.width != null;
       if (activeSceneId != null &&
