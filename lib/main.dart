@@ -33,6 +33,7 @@ import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
 import 'core/presentation/widgets/app_lock_gate.dart';
+import 'core/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
 import 'core/data/graphql/graphql_exception.dart';
@@ -373,7 +374,9 @@ class MyApp extends ConsumerWidget {
               // and need its Theme and MaterialLocalizations; drop this once
               // dependencies migrate to material_ui.
               // ignore: deprecated_member_use
-              child: MaterialUiCompatibilityBridge(child: child),
+              child: MaterialUiCompatibilityBridge(
+                child: SideSystemBarInset(child: child),
+              ),
             ),
           ),
         );

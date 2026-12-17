@@ -136,6 +136,10 @@ sheets, saved-filter UI, `StashImage`, and common state views.
 - A surface that floats over scrolling content must publish its height as an
   inset (scroll padding, or `MediaQuery` bottom padding) so no content is
   permanently hidden behind it.
+- `SideSystemBarInset` in the app builder keeps every route clear of left and
+  right system insets (the landscape navigation bar and display cutouts),
+  backed by the surface color. Top and bottom insets stay with each page.
+  Fullscreen video is exempt and keeps the whole screen.
 - Scene, performer, studio, tag, and group details use `DetailPageScrollView`
   for lazy vertical sections with native per-section repaint boundaries.
   Headers remain full-width, content padding follows the theme, and floating
