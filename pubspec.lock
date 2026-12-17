@@ -242,22 +242,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.19.1"
-  connectivity_plus:
-    dependency: transitive
-    description:
-      name: connectivity_plus
-      sha256: d7749fd36d8b404a4935612b94eca7c3ce3705377ab678e24ff2a4301436f741
-      url: "https://pub.dev"
-    source: hosted
-    version: "7.3.2"
-  connectivity_plus_platform_interface:
-    dependency: transitive
-    description:
-      name: connectivity_plus_platform_interface
-      sha256: "3c09627c536d22fd24691a905cdd8b14520de69da52c7a97499c8be5284a32ed"
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.1.0"
   console:
     dependency: transitive
     description:
@@ -306,14 +290,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.9.0"
-  cupertino_icons:
-    dependency: "direct main"
-    description:
-      name: cupertino_icons
-      sha256: b7cc2390aac296c083bea762859413eb1cf5b630c70e0c7e4d831018f762a8b2
-      url: "https://pub.dev"
-    source: hosted
-    version: "2.0.0"
   cupertino_ui:
     dependency: transitive
     description:
@@ -492,14 +468,6 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
-  flutter_hooks:
-    dependency: transitive
-    description:
-      name: flutter_hooks
-      sha256: b4f6eb8f13fc92523023a47d4a2e541b17827535334941f9a974f10da0797a7e
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.21.4"
   flutter_launcher_icons:
     dependency: "direct dev"
     description:
@@ -760,14 +728,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.2"
-  graphql_flutter:
-    dependency: "direct main"
-    description:
-      name: graphql_flutter
-      sha256: "4164962170998bc88bed833d1aa6efc5c3a85cbc8e66a8e62f790b43f4953980"
-      url: "https://pub.dev"
-    source: hosted
-    version: "5.3.0"
   graphs:
     dependency: transitive
     description:
@@ -1119,14 +1079,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.6.3"
-  nm:
-    dependency: transitive
-    description:
-      name: nm
-      sha256: "2ae480aa3379716b8bb58dfebb168e2919394c92b629efaaa0baaa5d140786e6"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.6.0"
   normalize:
     dependency: transitive
     description:

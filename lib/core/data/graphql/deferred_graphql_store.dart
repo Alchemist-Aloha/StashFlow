@@ -1,4 +1,4 @@
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 
 /// A GraphQL cache store that can attach persistent storage after startup.
 ///

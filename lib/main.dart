@@ -22,7 +22,7 @@ import 'core/utils/root_app_runner.dart' as root_app_runner;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_mpris/audio_service_mpris.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 
 import 'core/utils/desktop_window.dart';
 
