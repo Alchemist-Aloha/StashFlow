@@ -8,7 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/local_caption_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/local_captions_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/local_caption_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/subtitle_presentation.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/video_controls/scene_subtitle_menu.dart';

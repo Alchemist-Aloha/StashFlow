@@ -20,7 +20,7 @@ import 'package:stash_app_flutter/core/presentation/providers/desktop_capabiliti
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';

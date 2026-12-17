@@ -8,10 +8,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_view_mode.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 

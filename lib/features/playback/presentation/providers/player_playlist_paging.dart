@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'entity_media_filter_scope.dart';
+import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'playback_queue_provider.dart';
-import 'scene_list_provider.dart';
+import '../../../scenes/presentation/providers/scene_list_provider.dart';
 
 enum PlaylistPagingKind {
   none,

@@ -14,7 +14,7 @@ import 'package:offline_video_captions/caption_worker.dart';
 import 'package:offline_video_captions/local_caption_model.dart';
 
 import 'local_caption_settings.dart';
-import 'video_player_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 
 export 'package:offline_video_captions/caption_session.dart'
     show CaptionFrame, CaptionStatus;

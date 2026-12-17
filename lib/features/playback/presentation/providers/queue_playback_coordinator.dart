@@ -1,4 +1,4 @@
-import '../../domain/entities/scene.dart';
+import '../../../scenes/domain/entities/scene.dart';
 import 'playback_queue_provider.dart';
 
 ({Scene scene, int targetIndex})? findQueuePlaybackTarget({

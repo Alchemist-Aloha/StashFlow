@@ -8,8 +8,8 @@ import '../../../../../support/preferences_fixture.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/playback_settings_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/settings_page_shell.dart';
 

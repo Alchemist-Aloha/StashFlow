@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_controls_layout.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/player_controls_customization_page.dart';
 
 import '../../../../../helpers/test_helpers.dart';

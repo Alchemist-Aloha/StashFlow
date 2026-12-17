@@ -10,10 +10,10 @@ import '../../../../../core/presentation/theme/app_theme.dart';
 import '../../../../../core/tv/tv_focus_widgets.dart';
 import '../../../../../core/utils/app_log_store.dart';
 import '../../../../../core/utils/l10n_extensions.dart';
-import '../../../data/repositories/playback_media.dart';
+import '../../../../playback/data/repositories/playback_media.dart';
 import '../../../data/repositories/stream_resolver.dart';
 import '../../../domain/entities/scene.dart';
-import '../../providers/video_player_provider.dart';
+import '../../../../playback/presentation/providers/video_player_provider.dart';
 
 /// Server labels are the format then the resolution, e.g. "MP4 HD (720p)".
 String _resolutionLabel(BuildContext context, StreamChoice s) {

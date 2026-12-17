@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:stash_app_flutter/core/utils/pip_mode.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/desktop_pip_window.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/desktop_pip_window.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,7 +62,7 @@ void main() {
   test('PiP never imports main-window controls', () {
     for (final path in [
       'lib/core/utils/pip_mode.dart',
-      'lib/features/scenes/presentation/widgets/desktop_pip_window.dart',
+      'lib/features/playback/presentation/widgets/desktop_pip_window.dart',
     ]) {
       final source = File(path).readAsStringSync();
       expect(source, isNot(contains('desktop_window')));

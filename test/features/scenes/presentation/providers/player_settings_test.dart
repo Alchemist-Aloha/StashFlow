@@ -4,10 +4,10 @@ import 'package:media_kit/media_kit.dart';
 
 import '../../../../support/preferences_fixture.dart';
 
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/player_mpv_properties_native.dart'
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/player_mpv_properties_native.dart'
     as native;
-import 'package:stash_app_flutter/features/scenes/data/repositories/player_mpv_properties_stub.dart'
+import 'package:stash_app_flutter/features/playback/data/repositories/player_mpv_properties_stub.dart'
     as web;
 
 class _RecordingNativePlayer implements NativePlayer {

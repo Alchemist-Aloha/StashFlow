@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../domain/entities/scene.dart';
+import '../../../scenes/domain/entities/scene.dart';
 import '../../../../core/utils/app_log_store.dart';
 
 part 'playback_queue_provider.g.dart';

@@ -5,7 +5,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../core/utils/l10n_extensions.dart';
 import '../providers/local_captions_provider.dart';
-import '../providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import 'local_caption_labels.dart';
 import 'subtitle_presentation.dart';
 

@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_controls_layout.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/settings_page_shell.dart';
 
 /// Lets users show, order, and place the player's utility buttons.

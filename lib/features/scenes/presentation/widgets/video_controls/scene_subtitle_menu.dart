@@ -12,7 +12,7 @@ import '../../../../../core/utils/l10n_extensions.dart';
 import '../../../domain/entities/scene.dart';
 import '../../providers/local_caption_settings.dart';
 import '../../providers/local_captions_provider.dart';
-import '../../providers/video_player_provider.dart';
+import '../../../../playback/presentation/providers/video_player_provider.dart';
 import 'caption_tuning_dialog.dart';
 
 /// Shared subtitle menu, including scenes with no server-provided captions.

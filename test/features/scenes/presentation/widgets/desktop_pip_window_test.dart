@@ -8,7 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
 import 'package:multiview_desktop/multiview_desktop.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/desktop_pip_window.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/desktop_pip_window.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/core/utils/pip_mode.dart';
 import 'package:stash_app_flutter/core/presentation/providers/keybinds_provider.dart';

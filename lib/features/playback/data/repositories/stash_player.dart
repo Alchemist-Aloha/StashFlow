@@ -8,7 +8,7 @@ import '../../../../core/utils/app_log_store.dart';
 
 import 'player_mpv_properties_stub.dart'
     if (dart.library.io) 'player_mpv_properties_native.dart';
-import 'stream_resolver.dart';
+import '../../../scenes/data/repositories/stream_resolver.dart';
 
 /// [Media.extras] key carrying the scene's full duration in milliseconds.
 const stashDurationExtra = 'stashDurationMs';

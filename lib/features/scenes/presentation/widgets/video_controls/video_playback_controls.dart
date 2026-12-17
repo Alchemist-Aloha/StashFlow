@@ -14,8 +14,8 @@ import '../../../domain/entities/scene_title_utils.dart';
 import 'cast_selection_sheet.dart';
 import 'scene_stream_menu.dart';
 import 'scene_subtitle_menu.dart';
-import '../../providers/player_controls_layout.dart';
-import '../../providers/video_player_provider.dart';
+import '../../../../playback/presentation/providers/player_controls_layout.dart';
+import '../../../../playback/presentation/providers/video_player_provider.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

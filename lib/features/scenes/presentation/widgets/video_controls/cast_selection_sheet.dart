@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import '../../providers/video_player_provider.dart';
+import '../../../../playback/presentation/providers/video_player_provider.dart';
 
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:dart_cast/dart_cast.dart' as dc;

@@ -12,9 +12,9 @@ import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/frosted_surface.dart';
 import '../../../../core/utils/responsive.dart';
-import '../../../scenes/data/repositories/playback_media.dart';
-import '../../../scenes/presentation/providers/playback_session_controller.dart';
-import '../../../scenes/presentation/providers/player_settings.dart';
+import '../../../playback/data/repositories/playback_media.dart';
+import '../../../playback/presentation/providers/playback_session_controller.dart';
+import '../../../playback/presentation/providers/player_settings.dart';
 import '../../../scenes/presentation/widgets/video_controls/video_progress_bar.dart';
 
 /// Each viewer owns its session; the factory also allows native-free UI tests.

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:mockito/mockito.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_session_controller.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_session_controller.dart';
 
 import 'playend_behavior_test.mocks.dart';
 

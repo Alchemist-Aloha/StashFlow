@@ -9,8 +9,8 @@ import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
-import '../providers/playback_queue_provider.dart';
-import '../providers/player_playlist_paging.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/player_playlist_paging.dart';
 import '../providers/scene_list_provider.dart';
 
 class PlaylistFloatingPanel extends ConsumerStatefulWidget {

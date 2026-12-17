@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_controls_layout.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 
 Future<ProviderContainer> _container(Map<String, Object> values) async {
   seedPreferences(values);

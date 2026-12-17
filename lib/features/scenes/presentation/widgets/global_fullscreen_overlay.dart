@@ -7,10 +7,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-import '../providers/video_player_provider.dart';
-import '../providers/player_view_mode.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/player_view_mode.dart';
 import '../providers/scene_list_provider.dart';
-import 'player_surface.dart';
+import '../../../playback/presentation/widgets/player_surface.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';

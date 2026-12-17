@@ -30,7 +30,7 @@ import '../../../../core/presentation/providers/navigation_customization_provide
 import '../providers/studio_list_provider.dart';
 
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_strip.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_strip.dart';
 
 import '../../domain/entities/studio.dart';

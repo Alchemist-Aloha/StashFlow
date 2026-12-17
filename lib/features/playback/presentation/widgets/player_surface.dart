@@ -10,10 +10,10 @@ import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/utils/pip_mode.dart';
-import '../../domain/entities/scene.dart';
+import '../../../scenes/domain/entities/scene.dart';
 import '../providers/video_player_provider.dart';
 import 'native_video_controls.dart';
-import 'transformable_video_surface.dart';
+import '../../../scenes/presentation/widgets/transformable_video_surface.dart';
 
 TextAlign _subtitleTextAlign(String setting) {
   switch (setting) {

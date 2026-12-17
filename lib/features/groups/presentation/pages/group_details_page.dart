@@ -19,7 +19,7 @@ import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
-import '../../../scenes/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
 import '../providers/group_details_provider.dart';
 import '../providers/group_list_provider.dart';

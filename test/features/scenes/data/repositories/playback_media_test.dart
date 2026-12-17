@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/playback_media.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/playback_media.dart';
 
 void main() {
   test('web omits HTTP headers and preserves authenticated URL and resume', () {

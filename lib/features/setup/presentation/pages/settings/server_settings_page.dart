@@ -18,7 +18,7 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resol
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/connection_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';

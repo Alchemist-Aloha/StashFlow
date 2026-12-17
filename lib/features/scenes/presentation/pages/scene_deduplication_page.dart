@@ -5,7 +5,7 @@ import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 
 import '../../domain/entities/scene_deduplication.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/format_bytes.dart';

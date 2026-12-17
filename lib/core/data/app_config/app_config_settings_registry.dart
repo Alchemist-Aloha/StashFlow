@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../features/scenes/data/repositories/stream_resolver.dart';
-import '../../../features/scenes/presentation/providers/player_controls_layout.dart';
-import '../../../features/scenes/presentation/providers/player_settings.dart';
+import '../../../features/playback/presentation/providers/player_controls_layout.dart';
+import '../../../features/playback/presentation/providers/player_settings.dart';
 
 import 'package:offline_video_captions/local_caption_model.dart';
 import 'package:offline_video_captions/caption_options.dart';

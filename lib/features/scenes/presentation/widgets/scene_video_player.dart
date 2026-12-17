@@ -8,9 +8,9 @@ import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/scene.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/player_view_mode.dart';
-import '../providers/player_settings.dart';
-import '../providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/player_view_mode.dart';
+import '../../../playback/presentation/providers/player_settings.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
@@ -23,7 +23,7 @@ import '../../../../core/presentation/widgets/stash_image.dart';
 
 import 'package:media_kit_video/media_kit_video.dart';
 
-import 'player_surface.dart';
+import '../../../playback/presentation/widgets/player_surface.dart';
 
 bool _isSceneFullscreenPath(String path, {String? sceneId}) {
   final segments = Uri.parse(path).pathSegments;

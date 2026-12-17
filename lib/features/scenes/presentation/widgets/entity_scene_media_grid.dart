@@ -17,7 +17,7 @@ import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';
 import '../scene_sort.dart';
 import '../providers/entity_media_filter_scope.dart';
-import '../providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import 'scene_card.dart';
 import 'scene_filter_panel.dart';
 import 'scene_saved_filter_dialog.dart';

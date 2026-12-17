@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/playback_media.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stash_player.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/playback_media.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/stash_player.dart';
 
 /// Requires libmpv: `flutter test --dart-define=RUN_NATIVE_PLAYER=true`.
 const _native = bool.fromEnvironment('RUN_NATIVE_PLAYER');

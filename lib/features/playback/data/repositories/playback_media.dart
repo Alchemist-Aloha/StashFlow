@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../../domain/entities/scene.dart';
+import '../../../scenes/domain/entities/scene.dart';
 import 'stash_player.dart';
 
 /// Web media must use URL/browser authentication, never custom HTTP headers.

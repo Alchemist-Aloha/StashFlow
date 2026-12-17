@@ -8,7 +8,7 @@ import '../../../studios/presentation/providers/studio_details_provider.dart';
 import '../../../tags/presentation/providers/tag_details_provider.dart';
 import '../../../groups/presentation/providers/group_details_provider.dart';
 import '../providers/entity_media_filter_scope.dart';
-import '../providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../widgets/entity_scene_media_grid.dart';
 
 class EntityMediaGridPage extends ConsumerWidget {

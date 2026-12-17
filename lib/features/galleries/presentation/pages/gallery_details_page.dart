@@ -13,7 +13,7 @@ import '../../../../core/utils/l10n_extensions.dart';
 import '../../../images/presentation/pages/images_page.dart';
 import '../../../images/presentation/providers/image_browser_context.dart';
 import '../../../images/presentation/providers/image_list_provider.dart';
-import '../../../scenes/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
 import '../../domain/entities/gallery.dart';
 import '../providers/gallery_details_provider.dart';

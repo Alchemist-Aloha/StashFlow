@@ -22,7 +22,7 @@ import '../../../core/tv/tv_focus_widgets.dart';
 import '../../../core/tv/tv_key_handler.dart';
 import '../../../core/tv/tv_quick_menu.dart';
 import '../../../core/data/graphql/graphql_client.dart';
-import '../../scenes/presentation/providers/video_player_provider.dart';
+import '../../playback/presentation/providers/video_player_provider.dart';
 import '../../scenes/presentation/providers/scene_list_provider.dart';
 import '../../scenes/presentation/widgets/tiktok_scenes_view.dart';
 import '../../setup/presentation/providers/navigation_tabs_provider.dart';

@@ -966,6 +966,9 @@ widgets must never compete for ownership.
 
 Responsibilities:
 
+- `lib/features/playback/` owns the media engine, queue, playback settings,
+  controls, PiP, and shared player surface. Scene pages and inline acquisition
+  stay in `features/scenes/`.
 - `video_player_provider.dart` owns session lifecycle and global player state.
   Closing or leaving a paused scene saves a changed resume position, including
   a seek back to zero. Checkpoints for the same scene are written in order so

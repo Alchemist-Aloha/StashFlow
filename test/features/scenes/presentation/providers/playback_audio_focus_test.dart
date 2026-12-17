@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:audio_session/audio_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_audio_focus.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_audio_focus.dart';
 
 class _AndroidFocus extends PlaybackAudioFocus {
   _AndroidFocus(Future<AudioSession> Function() load)

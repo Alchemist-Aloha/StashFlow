@@ -6,7 +6,7 @@ import 'package:media_kit/media_kit.dart';
 
 import '../../../../../core/presentation/theme/app_theme.dart';
 import '../../../../../core/utils/l10n_extensions.dart';
-import '../../providers/video_player_provider.dart';
+import '../../../../playback/presentation/providers/video_player_provider.dart';
 import 'video_debug_properties_stub.dart'
     if (dart.library.io) 'video_debug_properties_native.dart';
 
