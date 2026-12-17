@@ -34,6 +34,7 @@
 ## 🗂️ Browsing and Navigation
 
 - Scenes and Galleries now share the same default layout: two columns on phones and three at tablet and desktop widths. Your saved column counts still take precedence.
+- In landscape on Android, pages and the mini player stay clear of the navigation bar and camera cutout, so the mini player's close button is no longer hidden under the bar. Fullscreen video still fills the screen.
 - Drag the **Sort** header down to close the sheet. In Scene Details, flick the panel up or down to expand or collapse it, or drag slowly to leave it partway open.
 
 ## 📦 Updates and Nightly Builds
