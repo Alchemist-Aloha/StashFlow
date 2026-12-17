@@ -21,7 +21,7 @@ import '../widgets/tiktok_scenes_view.dart';
 import '../widgets/scene_onboarding_dialogs.dart';
 import '../../../../core/data/preferences/one_time_tips.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../setup/presentation/providers/navigation_tabs_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';

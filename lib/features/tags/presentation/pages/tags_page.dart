@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../providers/tag_list_provider.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../widgets/tag_filter_panel.dart';
 
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';

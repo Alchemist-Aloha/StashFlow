@@ -26,8 +26,7 @@ import 'section_header.dart';
 import '../../utils/pagination.dart';
 import '../../data/graphql/graphql_client.dart';
 import '../../data/preferences/search_history_provider.dart';
-import '../../../features/scenes/presentation/widgets/scene_card.dart';
-import '../../../features/setup/presentation/providers/navigation_customization_provider.dart';
+import '../providers/navigation_customization_provider.dart';
 import 'grid_utils.dart';
 import 'stats_floating_panel.dart';
 
@@ -1098,7 +1097,9 @@ class _ListPageScaffoldState<T> extends ConsumerState<ListPageScaffold<T>> {
                                     isGrid,
                                     index,
                                   ) ??
-                                  SceneCard.skeleton();
+                                  const Card(
+                                    child: AspectRatio(aspectRatio: 16 / 9),
+                                  );
 
                               if (isGrid && widget.useMasonry) {
                                 return headerScrollView(

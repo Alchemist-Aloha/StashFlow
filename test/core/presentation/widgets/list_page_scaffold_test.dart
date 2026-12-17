@@ -634,7 +634,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Test Title'), findsOneWidget);
-      expect(find.byType(SceneCard), findsWidgets);
+      expect(find.byType(Card), findsWidgets);
     });
 
     testWidgets('auto-hides on scroll down and shows on scroll up', (

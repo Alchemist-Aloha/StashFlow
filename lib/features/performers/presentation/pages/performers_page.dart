@@ -12,7 +12,7 @@ import '../../domain/entities/performer_filter.dart';
 import '../providers/performer_list_provider.dart';
 import '../widgets/performer_filter_panel.dart';
 import '../widgets/performer_card.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
 

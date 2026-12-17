@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../data/preferences/shared_preferences_provider.dart';
 
 final randomNavigationEnabledProvider =
     NotifierProvider<RandomNavigationEnabled, bool>(

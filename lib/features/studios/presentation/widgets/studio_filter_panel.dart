@@ -9,6 +9,9 @@ import '../../../../core/domain/entities/criterion.dart';
 import '../providers/studio_list_provider.dart';
 import '../../../../core/presentation/widgets/filter_bottom_sheet_scaffold.dart';
 import '../../../../core/presentation/widgets/filter_widgets.dart';
+
+import 'package:stash_app_flutter/app/presentation/widgets/entity_filter_inputs.dart';
+
 import '../../domain/entities/studio.dart';
 import '../../../tags/domain/entities/tag.dart';
 

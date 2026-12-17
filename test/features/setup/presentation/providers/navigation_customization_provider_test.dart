@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_customization_provider.dart';
+import 'package:stash_app_flutter/core/presentation/providers/navigation_customization_provider.dart';
 
 void main() {
   test('random navigation defaults on and its save can be awaited', () async {

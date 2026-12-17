@@ -16,7 +16,7 @@ import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/utils/app_log_store.dart';
 import 'playback_queue_provider.dart';
 import '../../../../core/domain/entities/filter_options.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 part 'scene_list_provider.g.dart';
 
