@@ -1845,8 +1845,23 @@ class AppLocalizationsRu extends AppLocalizations {
   String get onboarding_got_it => 'Понятно';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Это можно изменить позже в разделе Настройки › Настройки воспроизведения.';
+  String get onboarding_gallery_images_title => 'Просмотр изображений';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Кнопка изображения на панели действий внизу раздела «Галереи» показывает все изображения одним списком.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Выберите кнопку изображения на панели инструментов вверху раздела «Галереи», чтобы увидеть все изображения одним списком.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'На страницах исполнителей, студий и тегов тоже есть ряд их изображений. Выберите «Посмотреть все», чтобы увидеть остальные.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Предпочитаете изображения галереям? Включите вкладку «Изображения» в Настройки › Интерфейс › Настройка вкладок.';
 
   @override
   String get onboarding_grid_title => 'Просмотр сцен';
@@ -1876,9 +1891,6 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Проведите по названию влево или вправо, чтобы перейти к предыдущей или следующей сцене.';
-
-  @override
-  String get onboarding_details_seek_label => 'Как вы хотите перематывать?';
 
   @override
   String get onboarding_image_title => 'Выберите направление пролистывания';
@@ -2219,25 +2231,12 @@ class AppLocalizationsRu extends AppLocalizations {
       'Выравнивание для многострочных субтитров';
 
   @override
-  String get settings_playback_seek => 'Взаимодействие при перемотке';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Выберите способ перемотки во время воспроизведения';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Двойное нажатие влево/вправо для перемотки на 10с';
 
   @override
   String get settings_playback_seek_drag =>
       'Перетаскивание временной шкалы для перемотки';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Перетаскивание';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Двойное нажатие';
 
   @override
   String get settings_playback_gravity_orientation =>
@@ -3459,6 +3458,30 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get scene_tagger => 'Теги сцен';
+
+  @override
+  String get scene_tagger_current_page => 'Текущая страница';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Неупорядоченные вперемешку';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Скрыть сцены без совпадений';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'При применении создать отсутствующих исполнителей: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Статус';
+
+  @override
+  String get scene_tagger_no_match => 'Совпадений не найдено';
+
+  @override
+  String get scene_tool_scroll_for_more =>
+      'Прокрутите, чтобы увидеть все настройки';
 
   @override
   String get page_size => 'Размер страницы';

@@ -55,7 +55,6 @@ class _ShellPageState extends ConsumerState<ShellPage> {
   static const _horizontalSwipeThreshold = Duration(milliseconds: 500);
   bool? _lastAppliedMainPageGravityOrientation;
   bool _wasVideoFullscreen = false;
-  bool _enableDeferredStartupChecks = false;
   Timer? _deferredStartupTimer;
   Map<ShortcutActivator, VoidCallback> _globalKeyBindings = const {};
   final GlobalKey<TvNavigationRailState> _tvRailKey =
@@ -242,8 +241,15 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       // Defer non-critical startup checks off the first frame.
       _deferredStartupTimer = Timer(const Duration(milliseconds: 1200), () {
         if (!mounted) return;
-        setState(() {
-          _enableDeferredStartupChecks = true;
+        // Release the check after startup so Support can fetch independently.
+        late final ProviderSubscription<AsyncValue<UpdateInfo?>> check;
+        check = ref.listenManual(startupUpdateCheckProvider, (_, next) {
+          if (next.isLoading) return;
+          final info = next.value;
+          if (info != null && info.isUpdateAvailable && mounted) {
+            _showUpdateDialog(info);
+          }
+          check.close();
         });
       });
     });
@@ -268,6 +274,7 @@ class _ShellPageState extends ConsumerState<ShellPage> {
         builder: (context) => AppUpdateDialog(updateInfo: updateInfo),
       ),
     );
+    ref.read(startupUpdateCheckProvider.notifier).markShown(updateInfo);
   }
 
   Future<void> _checkServerConfiguration() async {
@@ -320,16 +327,6 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_enableDeferredStartupChecks) {
-      ref.listen(startupUpdateCheckProvider, (previous, next) {
-        next.whenData((updateInfo) {
-          if (updateInfo != null && updateInfo.isUpdateAvailable && mounted) {
-            _showUpdateDialog(updateInfo);
-          }
-        });
-      });
-    }
-
     ref.listen(playerStateProvider.select((s) => s.navigationReplacementPath), (
       previous,
       path,

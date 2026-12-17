@@ -15,6 +15,9 @@ abstract class ScrapedScene with _$ScrapedScene {
     String? details,
     @Default([]) List<String> urls,
     DateTime? date,
+
+    /// Duration reported by the scraper, in seconds.
+    int? duration,
     @Default([]) List<ScrapedTag> tags,
     @Default([]) List<ScrapedPerformer> performers,
     String? image,

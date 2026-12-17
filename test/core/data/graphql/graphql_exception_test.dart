@@ -126,4 +126,59 @@ void main() {
       },
     );
   }
+
+  group('isUnsupportedSchemaField', () {
+    Future<OperationException> rejection(String body) async {
+      final client = GraphQLClient(
+        link: HttpLink(
+          'http://localhost/graphql',
+          httpClient: MockClient((_) async => http.Response(body, 400)),
+        ),
+        cache: GraphQLCache(),
+      );
+      final result = await client.query(
+        QueryOptions(document: gql('{ __typename }')),
+      );
+      return result.exception!;
+    }
+
+    // Bodies as Vexxx and Stash before v0.31 send them, with HTTP 400.
+    test('detects an unknown selected field', () async {
+      final exception = await rejection(
+        r'{"errors":[{"message":"Cannot query field \"career_start\" on type '
+        r'\"Performer\". Did you mean \"career_length\"?"}],"data":null}',
+      );
+      expect(isUnsupportedSchemaField(exception, 'career_start'), isTrue);
+      expect(
+        isUnsupportedSchemaField(
+          normalizeGraphQLException(exception),
+          'career_start',
+        ),
+        isTrue,
+      );
+      expect(isUnsupportedSchemaField(exception, 'career_end'), isFalse);
+      expect(isUnsupportedSchemaField(exception, 'career'), isFalse);
+    });
+
+    test('detects an unknown input variable field', () async {
+      final exception = await rejection(
+        '{"errors":[{"message":"unknown field",'
+        '"path":["variable","input","career_start"]}],"data":null}',
+      );
+      expect(isUnsupportedSchemaField(exception, 'career_start'), isTrue);
+      expect(isUnsupportedSchemaField(exception, 'input'), isFalse);
+    });
+
+    test('ignores unrelated failures', () async {
+      final exception = await rejection(
+        '{"errors":[{"message":"Invalid sort field: rating"}]}',
+      );
+      expect(isUnsupportedSchemaField(exception, 'rating'), isFalse);
+      expect(isUnsupportedSchemaField(null, 'career_start'), isFalse);
+      expect(
+        isUnsupportedSchemaField(StateError('x'), 'career_start'),
+        isFalse,
+      );
+    });
+  });
 }

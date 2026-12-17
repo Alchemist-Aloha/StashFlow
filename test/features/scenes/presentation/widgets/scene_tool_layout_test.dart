@@ -57,6 +57,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(isWide, size.width >= 1000 * scale);
+        expect(find.text('Scroll for more settings'), findsNothing);
         expect(tester.widget<Icon>(find.byIcon(Icons.tune)).size, 20 * scale);
         expect(tester.widget<Icon>(find.byIcon(Icons.search)).size, 48 * scale);
         final controls = tester.getRect(find.byType(SceneToolPanelHeading));

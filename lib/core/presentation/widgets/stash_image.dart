@@ -492,6 +492,16 @@ class StashImage extends ConsumerWidget {
     }
   }
 
+  /// A visible image load can retry through the normal widget path.
+  static void _logPrefetchError(Object error, StackTrace? stackTrace) {
+    AppLogStore.instance.addError(
+      'prefetch',
+      error,
+      stackTrace ?? StackTrace.current,
+      source: 'stash_image',
+    );
+  }
+
   static Future<void> prefetch(
     BuildContext context, {
     required String? imageUrl,
@@ -533,15 +543,11 @@ class StashImage extends ConsumerWidget {
         provider = baseProvider;
       }
 
-      await precacheImage(provider, context);
+      // Without onError, precacheImage reports load and decode failures to
+      // FlutterError instead of throwing them here.
+      await precacheImage(provider, context, onError: _logPrefetchError);
     } on Exception catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'prefetch',
-        error,
-        stackTrace,
-        source: 'stash_image',
-      );
-      // A visible image load can retry through the normal widget path.
+      _logPrefetchError(error, stackTrace);
     } finally {
       if (acquiredSlot) _releasePrefetchSlot();
       _prefetching.remove(dedupeKey);

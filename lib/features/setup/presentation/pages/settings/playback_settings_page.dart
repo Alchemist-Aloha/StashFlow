@@ -28,7 +28,6 @@ class PlaybackSettingsPage extends ConsumerStatefulWidget {
 
 class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
   static const _playEndBehaviorKey = 'video_play_end_behavior';
-  static const _useDoubleTapSeekKey = 'video_use_double_tap_seek';
   static const _enableBackgroundPlaybackKey = 'video_background_playback';
   static const _videoGravityOrientationKey = 'video_gravity_orientation';
   static const _defaultSubtitleLanguageKey = 'default_subtitle_language';
@@ -40,7 +39,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
   static const _resumePlayPositionKey = 'video_resume_play_position';
 
   VideoEndBehavior _playEndBehavior = VideoEndBehavior.stop;
-  bool _useDoubleTapSeek = false;
   int _controlsAutoHideSeconds = 2;
   bool _enableBackgroundPlayback = true;
   bool _respectAudioFocus = true;
@@ -91,7 +89,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
           : VideoEndBehavior.stop;
     }
 
-    _useDoubleTapSeek = prefs.getBool(_useDoubleTapSeekKey) ?? false;
     _controlsAutoHideSeconds = PlayerSettingsStore(prefs)
         .load()
         .controlsAutoHideSeconds;
@@ -136,7 +133,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
   Future<void> _saveToggleSettings() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString(_playEndBehaviorKey, _playEndBehavior.name);
-    await prefs.setBool(_useDoubleTapSeekKey, _useDoubleTapSeek);
     await PlayerSettingsStore(prefs)
         .saveControlsAutoHideSeconds(_controlsAutoHideSeconds);
     await prefs.setBool(
@@ -163,7 +159,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
 
     final playerStateNotifier = ref.read(playerStateProvider.notifier);
     playerStateNotifier.setPlayEndBehavior(_playEndBehavior);
-    playerStateNotifier.setUseDoubleTapSeek(_useDoubleTapSeek);
     playerStateNotifier.setControlsAutoHideSeconds(_controlsAutoHideSeconds);
     playerStateNotifier.setEnableBackgroundPlayback(_enableBackgroundPlayback);
     playerStateNotifier.setRespectAudioFocus(_respectAudioFocus);
@@ -445,12 +440,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
                   ),
                   SizedBox(height: context.dimensions.spacingLarge),
                   const LocalCaptionSettingsSection(),
-                  SizedBox(height: context.dimensions.spacingLarge),
-                  SettingsSectionCard(
-                    title: context.l10n.settings_playback_seek,
-                    subtitle: context.l10n.settings_playback_seek_subtitle,
-                    child: _buildSeekInteractionSelector(),
-                  ),
                   if (!kIsWeb) ...[
                     SizedBox(height: context.dimensions.spacingLarge),
                     _buildMpvSettings(),
@@ -881,78 +870,6 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
       onChanged: (value) async {
         setState(() => _subtitleTextAlignment = value);
         await _saveToggleSettings();
-      },
-    );
-  }
-
-  Widget _buildSeekInteractionSelector() {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 450;
-        final subtitleWidget = Text(
-          _useDoubleTapSeek
-              ? context.l10n.settings_playback_seek_double_tap
-              : context.l10n.settings_playback_seek_drag,
-          style: context.textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        );
-        final trailingWidget = SegmentedButton<bool>(
-          showSelectedIcon: false,
-          style: ButtonStyle(
-            padding: WidgetStateProperty.all(
-              EdgeInsets.symmetric(
-                horizontal: context.dimensions.spacingSmall,
-                vertical: context.dimensions.spacingSmall / 2,
-              ),
-            ),
-          ),
-          segments: [
-            ButtonSegment<bool>(
-              value: false,
-              icon: Icon(
-                Icons.drag_indicator,
-                size: 24 * context.dimensions.fontSizeFactor,
-              ),
-              label: Text(context.l10n.settings_playback_seek_drag_label),
-            ),
-            ButtonSegment<bool>(
-              value: true,
-              icon: Icon(
-                Icons.touch_app_outlined,
-                size: 24 * context.dimensions.fontSizeFactor,
-              ),
-              label: Text(context.l10n.settings_playback_seek_double_tap_label),
-            ),
-          ],
-          selected: {_useDoubleTapSeek},
-          onSelectionChanged: (selection) async {
-            setState(() => _useDoubleTapSeek = selection.first);
-            await _saveToggleSettings();
-          },
-        );
-
-        if (isNarrow) {
-          return Padding(
-            padding: EdgeInsets.only(
-              top: 4 * context.dimensions.fontSizeFactor,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                subtitleWidget,
-                SizedBox(height: context.dimensions.spacingMedium),
-                SizedBox(width: double.infinity, child: trailingWidget),
-              ],
-            ),
-          );
-        }
-
-        return ListTile(
-          contentPadding: EdgeInsets.zero,
-          subtitle: subtitleWidget,
-          trailing: trailingWidget,
-        );
       },
     );
   }

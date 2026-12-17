@@ -27,9 +27,13 @@ typedef AndroidApkAsset = ({String url, String? sha256});
 @visibleForTesting
 AndroidApkAsset? resolveAndroidApkAssetForAbi(
   List<dynamic> assets,
-  String primaryAbi,
-) {
+  String primaryAbi, {
+  String? nightlyVersion,
+}) {
   final normalizedAbi = primaryAbi.toLowerCase();
+  final prefix = nightlyVersion == null
+      ? null
+      : 'stashflow-nightly-${nightlyVersion.toLowerCase()}-';
   final abiToken = switch (normalizedAbi) {
     final abi when abi.contains('arm64') => 'arm64-v8a',
     final abi when abi.contains('armeabi') || abi.contains('armv7') =>
@@ -42,6 +46,7 @@ AndroidApkAsset? resolveAndroidApkAssetForAbi(
   for (final asset in assets) {
     if (asset is! Map<String, dynamic>) continue;
     final name = (asset['name'] as String?)?.toLowerCase() ?? '';
+    if (prefix != null && !name.startsWith(prefix)) continue;
     final downloadUrl = asset['browser_download_url'] as String?;
     if (name.endsWith('.apk') &&
         name.contains(abiToken) &&
@@ -65,6 +70,56 @@ const appBuildCommit = String.fromEnvironment('STASHFLOW_COMMIT');
 String? nightlyReleaseCommit(String? body) =>
     RegExp(r'Commit:\s*([0-9a-f]{7,40})').firstMatch(body ?? '')?.group(1);
 
+/// Rolling releases briefly contain both builds while GitHub replaces assets.
+/// Use the highest published build, regardless of asset order.
+@visibleForTesting
+({String version, int build})? nightlyReleaseVersion(Object? assets) {
+  if (assets is! List) return null;
+  final pattern = RegExp(r'^StashFlow-nightly-(.+?\+(\d+))-');
+  ({String version, int build})? latest;
+  for (final asset in assets) {
+    if (asset is! Map<String, dynamic>) continue;
+    final match = pattern.firstMatch(asset['name'] as String? ?? '');
+    if (match == null) continue;
+    final build = int.tryParse(match.group(2)!);
+    if (build != null && (latest == null || build > latest.build)) {
+      latest = (version: match.group(1)!, build: build);
+    }
+  }
+  return latest;
+}
+
+/// Whether a rolling nightly is newer than the running build.
+///
+/// Build numbers increase on every push, so only a higher nightly build is
+/// newer. When either build number is unknown, a differing commit counts as
+/// newer, and builds without a commit (local/dev) treat the nightly as newer.
+@visibleForTesting
+bool isNightlyNewer({
+  required int? nightlyBuild,
+  required int? installedBuild,
+  required String? nightlyCommit,
+  required String installedCommit,
+}) {
+  if (nightlyBuild != null && installedBuild != null) {
+    return nightlyBuild > installedBuild;
+  }
+  if (nightlyCommit == null) return false;
+  return installedCommit.isEmpty ||
+      !(installedCommit.startsWith(nightlyCommit) ||
+          nightlyCommit.startsWith(installedCommit));
+}
+
+/// Pubspec build number from a platform [raw] build number, undoing the
+/// `abi * 1000 +` offset Flutter adds to `--split-per-abi` Android
+/// versionCodes (arm64 build 126 installs as 2126).
+@visibleForTesting
+String pubspecBuildNumber(String raw) {
+  final code = int.tryParse(raw);
+  // shortcut: assumes pubspec builds stay below 1000, as Flutter's split scheme does; revisit before build 1000.
+  return code == null || code < 1000 ? raw : '${code % 1000}';
+}
+
 /// Whether the built-in update check follows the rolling nightly release
 /// instead of the latest stable release.
 @riverpod
@@ -80,11 +135,12 @@ class NightlyUpdateChannel extends _$NightlyUpdateChannel {
   }
 }
 
-/// Returns the current application version.
+/// Returns the full application version, such as `1.46.0+119`.
 @riverpod
 Future<String> appVersion(Ref ref) async {
-  final packageInfo = await PackageInfo.fromPlatform();
-  return packageInfo.version;
+  final info = await PackageInfo.fromPlatform();
+  final build = pubspecBuildNumber(info.buildNumber);
+  return build.isEmpty ? info.version : '${info.version}+$build';
 }
 
 @riverpod
@@ -96,10 +152,15 @@ class AppUpdate extends _$AppUpdate {
   @override
   Future<UpdateInfo?> build() async {
     try {
+      final nightly = ref.watch(nightlyUpdateChannelProvider);
       final packageInfo = await PackageInfo.fromPlatform();
+      if (!ref.mounted) return null;
       final currentVersionStr = packageInfo.version;
       final currentVersion = Version.parse(currentVersionStr);
-      final nightly = ref.watch(nightlyUpdateChannelProvider);
+      final buildNumber = pubspecBuildNumber(packageInfo.buildNumber);
+      final fullVersion = buildNumber.isEmpty
+          ? currentVersionStr
+          : '$currentVersionStr+$buildNumber';
 
       final response = await http.get(
         Uri.parse(
@@ -108,30 +169,45 @@ class AppUpdate extends _$AppUpdate {
         ),
       );
 
+      if (!ref.mounted) return null;
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
         final latestTag = data['tag_name'] as String;
 
         if (nightly) {
           final commit = nightlyReleaseCommit(data['body'] as String?);
-          if (commit == null) return null;
-          // Builds without a commit (local/dev) always see nightly as newer.
-          final isUpdateAvailable =
-              appBuildCommit.isEmpty ||
-              !(appBuildCommit.startsWith(commit) ||
-                  commit.startsWith(appBuildCommit));
+          final nightlyVersion = nightlyReleaseVersion(data['assets']);
+          final installedBuild = int.tryParse(buildNumber);
+          if (commit == null &&
+              (nightlyVersion == null || installedBuild == null)) {
+            return null;
+          }
+          final isUpdateAvailable = isNightlyNewer(
+            nightlyBuild: nightlyVersion?.build,
+            installedBuild: installedBuild,
+            nightlyCommit: commit,
+            installedCommit: appBuildCommit,
+          );
           if (!isUpdateAvailable) {
             unawaited(
               ref.read(androidUpdateInstallerProvider).deleteDownloads(),
             );
           }
-          final apk = await _resolveAndroidApk(data);
+          final apk = await _resolveAndroidApk(
+            data,
+            nightlyVersion: nightlyVersion?.version,
+          );
           return UpdateInfo(
             isUpdateAvailable: isUpdateAvailable,
-            latestVersion: '$latestTag (${commit.substring(0, 7)})',
+            nightlyReleaseId: nightlyVersion?.version ?? commit,
+            latestVersion: [
+              latestTag,
+              ?nightlyVersion?.version,
+              if (commit != null) '(${commit.substring(0, 7)})',
+            ].join(' '),
             currentVersion: appBuildCommit.isEmpty
-                ? currentVersionStr
-                : '$currentVersionStr (${appBuildCommit.substring(0, 7)})',
+                ? fullVersion
+                : '$fullVersion (${appBuildCommit.substring(0, 7)})',
             releaseUrl: data['html_url'] as String,
             releaseNotes: data['body'] as String?,
             androidApkUrl: apk?.url,
@@ -195,8 +271,9 @@ class AppUpdate extends _$AppUpdate {
   }
 
   Future<AndroidApkAsset?> _resolveAndroidApk(
-    Map<String, dynamic> releaseData,
-  ) async {
+    Map<String, dynamic> releaseData, {
+    String? nightlyVersion,
+  }) async {
     if (kIsWeb || !Platform.isAndroid) return null;
 
     try {
@@ -208,7 +285,11 @@ class AppUpdate extends _$AppUpdate {
       final assets = releaseData['assets'];
       if (assets is! List) return null;
 
-      return resolveAndroidApkAssetForAbi(assets, primaryAbi);
+      return resolveAndroidApkAssetForAbi(
+        assets,
+        primaryAbi,
+        nightlyVersion: nightlyVersion,
+      );
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'resolveAndroidApkUrl',
@@ -222,12 +303,10 @@ class AppUpdate extends _$AppUpdate {
   }
 }
 
-/// A provider that handles the logic for the initial app update check.
-/// It ensures that the update check is performed at most once per day, unless
-/// the developer setting [forceKey] shows the dialog on every startup.
+/// Checks every launch, suppressing only releases already shown in the last day.
 @riverpod
 class StartupUpdateCheck extends _$StartupUpdateCheck {
-  static const _lastCheckKey = 'last_app_update_check_timestamp';
+  static const _noticesKey = 'app_update_notices';
 
   /// Developer setting: show the update dialog at every startup, even when
   /// the installed build is current.
@@ -236,8 +315,10 @@ class StartupUpdateCheck extends _$StartupUpdateCheck {
   @override
   FutureOr<UpdateInfo?> build() async {
     final prefs = ref.watch(sharedPreferencesProvider);
-    if (prefs.getBool(forceKey) ?? false) {
-      final updateInfo = await ref.watch(appUpdateProvider.future);
+    final force = prefs.getBool(forceKey) ?? false;
+    final updateInfo = await ref.watch(appUpdateProvider.future);
+    if (!ref.mounted) return null;
+    if (force) {
       if (updateInfo != null) {
         return updateInfo.copyWith(isUpdateAvailable: true);
       }
@@ -254,23 +335,39 @@ class StartupUpdateCheck extends _$StartupUpdateCheck {
             : 'https://github.com/Alchemist-Aloha/StashFlow/releases',
       );
     }
-    final lastCheck = prefs.getInt(_lastCheckKey) ?? 0;
-    final now = DateTime.now().millisecondsSinceEpoch;
-
-    // Only check once every 24 hours
-    if (now - lastCheck < const Duration(hours: 24).inMilliseconds) {
-      return null;
-    }
-
-    final updateInfo = await ref.watch(appUpdateProvider.future);
-    return updateInfo;
+    if (updateInfo == null || !updateInfo.isUpdateAvailable) return null;
+    final notices = _recentNotices(
+      prefs.getString(_noticesKey),
+      DateTime.now(),
+    );
+    return notices.containsKey(_releaseKey(updateInfo)) ? null : updateInfo;
   }
 
-  /// Marks the update check as performed.
-  void markChecked() {
+  static String _releaseKey(UpdateInfo info) => info.nightlyReleaseId == null
+      ? 'stable:${info.latestVersion}'
+      : 'nightly:${info.nightlyReleaseId}';
+
+  static Map<String, int> _recentNotices(String? stored, DateTime now) {
+    if (stored == null) return {};
+    final cutoff = now
+        .subtract(const Duration(hours: 24))
+        .millisecondsSinceEpoch;
+    return {
+      for (final MapEntry(:key, :value)
+          in (jsonDecode(stored) as Map<String, dynamic>).entries)
+        if (value is int &&
+            value > cutoff &&
+            value <= now.millisecondsSinceEpoch)
+          key: value,
+    };
+  }
+
+  /// Record presentation, not a check, dismissal, or installer retry.
+  void markShown(UpdateInfo info) {
     final prefs = ref.read(sharedPreferencesProvider);
-    unawaited(
-      prefs.setInt(_lastCheckKey, DateTime.now().millisecondsSinceEpoch),
-    );
+    final now = DateTime.now();
+    final notices = _recentNotices(prefs.getString(_noticesKey), now);
+    notices[_releaseKey(info)] = now.millisecondsSinceEpoch;
+    unawaited(prefs.setString(_noticesKey, jsonEncode(notices)));
   }
 }

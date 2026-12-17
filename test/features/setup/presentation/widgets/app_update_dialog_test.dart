@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/features/setup/data/android_update_installer.dart';
 import 'package:stash_app_flutter/features/setup/domain/entities/update_info.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/app_update_dialog.dart';
@@ -63,14 +62,9 @@ Future<_FakeInstaller> _pump(
   WidgetTester tester, {
   UpdateInfo info = _info,
 }) async {
-  // A recent check keeps the startup provider from querying GitHub.
-  SharedPreferences.setMockInitialValues({
-    'last_app_update_check_timestamp': DateTime.now().millisecondsSinceEpoch,
-  });
   final installer = _FakeInstaller();
   await pumpTestWidget(
     tester,
-    prefs: await SharedPreferences.getInstance(),
     overrides: [androidUpdateInstallerProvider.overrideWithValue(installer)],
     child: AppUpdateDialog(updateInfo: info),
   );

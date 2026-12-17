@@ -7,21 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Saving the first server profile arms every tip (`true`). A screen consumes
 /// its tip before showing the dialog (`false`), so dismissal, a crash, or a
 /// rebuild never shows it twice. An absent key means the install predates the
-/// tips or has no server yet, and nothing is shown. The Develop settings page
-/// re-arms all tips for testing.
+/// tips or has no server yet, and nothing is shown, unless the install armed
+/// the original tips: then a tip added in a later release is pending too, so
+/// upgrading users see it once. The Develop settings page re-arms all tips
+/// for testing.
 enum OneTimeTip {
   sceneViewMode('scene_view_mode_prompt_pending'),
   sceneGrid('tip_scene_grid_pending'),
   sceneFeed('tip_scene_feed_pending'),
   sceneDetails('tip_scene_details_pending'),
-  imageViewer('tip_image_viewer_pending');
+  imageViewer('tip_image_viewer_pending'),
+  galleryImages('tip_gallery_images_pending');
 
   const OneTimeTip(this.key);
 
   /// Preference key holding this tip's pending state.
   final String key;
 
-  bool isPending(SharedPreferences prefs) => prefs.getBool(key) == true;
+  bool isPending(SharedPreferences prefs) =>
+      prefs.getBool(key) ?? prefs.containsKey(sceneViewMode.key);
 
   /// Marks the tip shown and returns whether it was pending.
   ///

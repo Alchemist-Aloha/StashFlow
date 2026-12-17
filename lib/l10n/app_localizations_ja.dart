@@ -1797,7 +1797,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboarding_got_it => '了解';
 
   @override
-  String get onboarding_playback_settings_hint => 'この設定は後で「設定 › 再生設定」から変更できます。';
+  String get onboarding_gallery_images_title => '画像の閲覧';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'ギャラリー下部のアクションバーにある画像ボタンを使うと、すべての画像を1つのリストで表示できます。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'ギャラリー上部のツールバーにある画像ボタンを選択すると、すべての画像を1つのリストで表示できます。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '出演者・スタジオ・タグのページにも画像が一列に表示されます。「すべて表示」を選ぶと残りを見られます。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'ギャラリーより画像を見たい場合は、設定 › インターフェース › タブをカスタマイズ で画像タブを表示できます。';
 
   @override
   String get onboarding_grid_title => 'シーンの閲覧';
@@ -1824,9 +1840,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get onboarding_details_swipe_title => 'タイトルを左右にスワイプすると、前後のシーンに移動します。';
-
-  @override
-  String get onboarding_details_seek_label => 'シーク方法を選んでください';
 
   @override
   String get onboarding_image_title => 'スワイプ方向を選択';
@@ -2139,22 +2152,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '複数行字幕の配置設定';
 
   @override
-  String get settings_playback_seek => 'シーク操作';
-
-  @override
-  String get settings_playback_seek_subtitle => '再生中のスクラブ動作を選択します';
-
-  @override
   String get settings_playback_seek_double_tap => '左右をダブルタップして10秒シーク';
 
   @override
   String get settings_playback_seek_drag => 'タイムラインをドラッグしてシーク';
-
-  @override
-  String get settings_playback_seek_drag_label => 'ドラッグ';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'ダブルタップ';
 
   @override
   String get settings_playback_gravity_orientation => '重力制御の画面向き';
@@ -3337,6 +3338,29 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get scene_tagger => 'シーンタグ付け';
+
+  @override
+  String get scene_tagger_current_page => '現在のページ';
+
+  @override
+  String get scene_tagger_random_unorganized => '未整理のシーンをランダムに選択';
+
+  @override
+  String get scene_tagger_hide_unmatched => '一致しないシーンを非表示';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '適用時に未登録の出演者を作成する：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状態';
+
+  @override
+  String get scene_tagger_no_match => '一致するシーンはありません';
+
+  @override
+  String get scene_tool_scroll_for_more => 'スクロールして他の設定を表示';
 
   @override
   String get page_size => 'ページサイズ';

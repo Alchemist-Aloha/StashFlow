@@ -1785,7 +1785,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
+  String get onboarding_gallery_images_title => '浏览图片';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      '使用图库底部操作栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '选择图库顶部工具栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演员、工作室和标签页面也会显示一行其图片。选择“查看全部”查看其余图片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜欢图片而不是图库？可在 设置 › 界面 › 自定义标签页 中显示图片标签页。';
 
   @override
   String get onboarding_grid_title => '浏览场景';
@@ -1810,9 +1826,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onboarding_details_swipe_title => '在标题上左右滑动可切换到上一个或下一个场景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快进/快退？';
 
   @override
   String get onboarding_image_title => '选择滑动方向';
@@ -2113,22 +2126,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的对齐方式';
 
   @override
-  String get settings_playback_seek => '快进/快退交互';
-
-  @override
-  String get settings_playback_seek_subtitle => '选择播放时的进度条拖动方式';
-
-  @override
   String get settings_playback_seek_double_tap => '双击左/右侧快进/快退 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖动时间轴进行快进/快退';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖动';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '双击';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';
@@ -3297,6 +3298,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get scene_tagger => '场景标注';
+
+  @override
+  String get scene_tagger_current_page => '当前页';
+
+  @override
+  String get scene_tagger_random_unorganized => '随机未整理场景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隐藏未匹配的场景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '应用时创建未匹配的演员：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状态';
+
+  @override
+  String get scene_tagger_no_match => '未找到匹配项';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下滚动查看更多设置';
 
   @override
   String get page_size => '每页数量';
@@ -5947,7 +5971,23 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之后可在 设置 › 播放设置 中更改。';
+  String get onboarding_gallery_images_title => '浏览图片';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      '使用图库底部操作栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '选择图库顶部工具栏中的图片按钮，即可在一个列表中查看所有图片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演员、工作室和标签页面也会显示一行其图片。选择“查看全部”查看其余图片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜欢图片而不是图库？可在 设置 › 界面 › 自定义标签页 中显示图片标签页。';
 
   @override
   String get onboarding_grid_title => '浏览场景';
@@ -5972,9 +6012,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get onboarding_details_swipe_title => '在标题上左右滑动可切换到上一个或下一个场景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快进/快退？';
 
   @override
   String get onboarding_image_title => '选择滑动方向';
@@ -6275,22 +6312,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的对齐方式';
 
   @override
-  String get settings_playback_seek => '快进/快退交互';
-
-  @override
-  String get settings_playback_seek_subtitle => '选择播放时的进度条拖动方式';
-
-  @override
   String get settings_playback_seek_double_tap => '双击左/右侧快进/快退 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖动时间轴进行快进/快退';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖动';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '双击';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';
@@ -7459,6 +7484,29 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get scene_tagger => '场景标注';
+
+  @override
+  String get scene_tagger_current_page => '当前页';
+
+  @override
+  String get scene_tagger_random_unorganized => '随机未整理场景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隐藏未匹配的场景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '应用时创建未匹配的演员：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '状态';
+
+  @override
+  String get scene_tagger_no_match => '未找到匹配项';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下滚动查看更多设置';
 
   @override
   String get page_size => '每页数量';
@@ -10111,7 +10159,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get onboarding_got_it => '知道了';
 
   @override
-  String get onboarding_playback_settings_hint => '之後可在 設定 › 播放設定 中變更。';
+  String get onboarding_gallery_images_title => '瀏覽圖片';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      '使用圖庫底部操作列中的圖片按鈕，即可在一個列表中查看所有圖片。';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '選擇圖庫頂部工具列中的圖片按鈕，即可在一個列表中查看所有圖片。';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '演員、工作室和標籤頁面也會顯示一列其圖片。選擇「查看全部」查看其餘圖片。';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '更喜歡圖片而不是圖庫？可在 設定 › 介面 › 自訂分頁 中顯示圖片分頁。';
 
   @override
   String get onboarding_grid_title => '瀏覽場景';
@@ -10136,9 +10200,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get onboarding_details_swipe_title => '在標題上左右滑動可切換到上一個或下一個場景。';
-
-  @override
-  String get onboarding_details_seek_label => '你希望如何快轉／倒轉？';
 
   @override
   String get onboarding_image_title => '選擇滑動方向';
@@ -10441,22 +10502,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_playback_subtitle_align_subtitle => '多行字幕的對齊方式';
 
   @override
-  String get settings_playback_seek => '尋找互動';
-
-  @override
-  String get settings_playback_seek_subtitle => '選擇播放時如何進行尋找';
-
-  @override
   String get settings_playback_seek_double_tap => '雙擊左/右尋找 10 秒';
 
   @override
   String get settings_playback_seek_drag => '拖動時間軸進行尋找';
-
-  @override
-  String get settings_playback_seek_drag_label => '拖動';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '雙擊';
 
   @override
   String get settings_playback_gravity_orientation => '重力控制的方向';
@@ -11626,6 +11675,29 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get scene_tagger => '場景標註';
+
+  @override
+  String get scene_tagger_current_page => '目前頁面';
+
+  @override
+  String get scene_tagger_random_unorganized => '隨機未整理場景';
+
+  @override
+  String get scene_tagger_hide_unmatched => '隱藏未配對的場景';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '套用時建立未配對的演員：$names';
+  }
+
+  @override
+  String get scene_tagger_status => '狀態';
+
+  @override
+  String get scene_tagger_no_match => '找不到相符的項目';
+
+  @override
+  String get scene_tool_scroll_for_more => '向下捲動以查看更多設定';
 
   @override
   String get page_size => '每頁數量';

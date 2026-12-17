@@ -67,7 +67,9 @@ fragment SlimSceneData on Scene {
   }
 }
 
-fragment SceneData on Scene {
+# Detail fields every supported server provides. custom_fields is selected
+# separately: Stash before v0.31 and Vexxx have no scene custom fields.
+fragment SceneDetailCore on Scene {
   ...SlimSceneData
   details
   urls
@@ -76,7 +78,6 @@ fragment SceneData on Scene {
   created_at
   updated_at
   last_played_at
-  custom_fields
   stash_ids {
     endpoint
     stash_id
@@ -109,6 +110,11 @@ fragment SceneData on Scene {
     id
     name
   }
+}
+
+fragment SceneData on Scene {
+  ...SceneDetailCore
+  custom_fields
 }
 
 query FindScenes($filter: FindFilterType, $scene_filter: SceneFilterType) {
@@ -205,6 +211,19 @@ query FindScene($id: ID!) {
   }
 }
 
+query FindSceneLegacy($id: ID!) {
+  findScene(id: $id) {
+    ...SceneDetailCore
+  }
+}
+
+query SceneAssociations($id: ID!) {
+  findScene(id: $id) {
+    performers { id }
+    tags { id }
+  }
+}
+
 query SceneStreams($id: ID!) {
   findScene(id: $id) {
     sceneStreams {
@@ -287,6 +306,7 @@ query ScrapeSingleScene($source: ScraperSourceInput!, $input: ScrapeSingleSceneI
     director
     urls
     date
+    duration
     image
     remote_site_id
     studio {
@@ -299,6 +319,7 @@ query ScrapeSingleScene($source: ScraperSourceInput!, $input: ScrapeSingleSceneI
     }
     performers {
       name
+      disambiguation
       remote_site_id
       urls
       images
@@ -315,6 +336,7 @@ query ScrapeSceneURL($url: String!) {
     director
     urls
     date
+    duration
     image
     remote_site_id
     studio {
@@ -327,6 +349,7 @@ query ScrapeSceneURL($url: String!) {
     }
     performers {
       name
+      disambiguation
       remote_site_id
       urls
       images

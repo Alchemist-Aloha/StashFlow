@@ -48,11 +48,8 @@ Future<void> showSceneFeedTip(BuildContext context) => showDialog<void>(
   ),
 );
 
-/// Shows the one-time scene details tip with the seek method choice.
-///
-/// Resolves to `true` for double-tap seeking, `false` for dragging, or `null`
-/// when dismissed.
-Future<bool?> showSceneDetailsTip(BuildContext context) => showDialog<bool>(
+/// Shows the one-time scene details tip.
+Future<void> showSceneDetailsTip(BuildContext context) => showDialog<void>(
   context: context,
   builder: (context) {
     final l10n = context.l10n;
@@ -61,27 +58,14 @@ Future<bool?> showSceneDetailsTip(BuildContext context) => showDialog<bool>(
       hints: [
         (icon: Icons.swipe_outlined, text: l10n.onboarding_details_swipe_title),
         (
-          icon: Icons.fast_forward_outlined,
-          text: l10n.onboarding_details_seek_label,
+          icon: Icons.touch_app_outlined,
+          text: l10n.settings_playback_seek_double_tap,
+        ),
+        (
+          icon: Icons.linear_scale_rounded,
+          text: l10n.settings_playback_seek_drag,
         ),
       ],
-      choices: [
-        TipChoice(
-          key: const Key('scene-seek-double-tap'),
-          label: l10n.settings_playback_seek_double_tap_label,
-          description: l10n.settings_playback_seek_double_tap,
-          visual: const TipChoiceIcon(Icons.touch_app_outlined),
-          onTap: () => Navigator.of(context).pop(true),
-        ),
-        TipChoice(
-          key: const Key('scene-seek-drag'),
-          label: l10n.settings_playback_seek_drag_label,
-          description: l10n.settings_playback_seek_drag,
-          visual: const TipChoiceIcon(Icons.linear_scale_rounded),
-          onTap: () => Navigator.of(context).pop(false),
-        ),
-      ],
-      footnote: l10n.onboarding_playback_settings_hint,
     );
   },
 );

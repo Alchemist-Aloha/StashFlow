@@ -1797,8 +1797,23 @@ class AppLocalizationsKo extends AppLocalizations {
   String get onboarding_got_it => '확인';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      '나중에 설정 › 재생 설정에서 변경할 수 있습니다.';
+  String get onboarding_gallery_images_title => '이미지 둘러보기';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      '갤러리 하단 작업 표시줄의 이미지 버튼을 사용하면 모든 이미지를 하나의 목록으로 볼 수 있습니다.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      '갤러리 상단 도구 모음의 이미지 버튼을 선택하면 모든 이미지를 하나의 목록으로 볼 수 있습니다.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      '배우, 스튜디오, 태그 페이지에도 이미지가 한 줄로 표시됩니다. 나머지는 \'전체 보기\'를 선택하세요.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '갤러리보다 이미지가 좋다면 설정 › 인터페이스 › 탭 사용자 정의에서 이미지 탭을 표시하세요.';
 
   @override
   String get onboarding_grid_title => '장면 둘러보기';
@@ -1826,9 +1841,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       '제목을 좌우로 스와이프하면 이전 또는 다음 장면으로 이동합니다.';
-
-  @override
-  String get onboarding_details_seek_label => '탐색 방식을 선택하세요';
 
   @override
   String get onboarding_image_title => '스와이프 방향 선택';
@@ -2140,22 +2152,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settings_playback_subtitle_align_subtitle => '다중 행 자막 정렬';
 
   @override
-  String get settings_playback_seek => '탐색 상호작용';
-
-  @override
-  String get settings_playback_seek_subtitle => '재생 중 스크러빙 작동 방식 선택';
-
-  @override
   String get settings_playback_seek_double_tap => '왼쪽/오른쪽 두 번 탭하여 10초 탐색';
 
   @override
   String get settings_playback_seek_drag => '타임라인을 드래그하여 탐색';
-
-  @override
-  String get settings_playback_seek_drag_label => '드래그';
-
-  @override
-  String get settings_playback_seek_double_tap_label => '두 번 탭';
 
   @override
   String get settings_playback_gravity_orientation => '중력 제어 화면 방향';
@@ -3335,6 +3335,29 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get scene_tagger => '장면 태깅';
+
+  @override
+  String get scene_tagger_current_page => '현재 페이지';
+
+  @override
+  String get scene_tagger_random_unorganized => '미정리 장면 무작위 선택';
+
+  @override
+  String get scene_tagger_hide_unmatched => '일치 항목이 없는 장면 숨기기';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return '적용할 때 일치하는 항목이 없는 출연자 생성: $names';
+  }
+
+  @override
+  String get scene_tagger_status => '상태';
+
+  @override
+  String get scene_tagger_no_match => '일치하는 항목이 없습니다';
+
+  @override
+  String get scene_tool_scroll_for_more => '스크롤하여 더 많은 설정 보기';
 
   @override
   String get page_size => '페이지 크기';

@@ -1837,8 +1837,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboarding_got_it => 'Got it';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'You can change this later in Settings › Playback Settings.';
+  String get onboarding_gallery_images_title => 'Browsing images';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Use the image button in the action bar at the bottom of Galleries to see every image in one list.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Select the image button in the toolbar at the top of Galleries to see every image in one list.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Performer, studio, and tag pages show a row of their images too. Choose View all to see the rest.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Prefer images to galleries? Show the Images tab in Settings › Interface › Customize Tabs.';
 
   @override
   String get onboarding_grid_title => 'Browsing scenes';
@@ -1868,9 +1883,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Swipe the title left or right to go to the previous or next scene.';
-
-  @override
-  String get onboarding_details_seek_label => 'How would you like to seek?';
 
   @override
   String get onboarding_image_title => 'Choose a swipe direction';
@@ -2202,24 +2214,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Alignment for multiline subtitles';
 
   @override
-  String get settings_playback_seek => 'Seek interaction';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Choose how scrubbing works during playback';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Double-tap left/right to seek 10s';
 
   @override
   String get settings_playback_seek_drag => 'Drag the timeline to seek';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Drag';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Double-tap';
 
   @override
   String get settings_playback_gravity_orientation =>
@@ -3418,6 +3417,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get scene_tagger => 'Scene Tagger';
+
+  @override
+  String get scene_tagger_current_page => 'Current page';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Random unorganized';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Hide unmatched scenes';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Create unmatched performers when applying: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Status';
+
+  @override
+  String get scene_tagger_no_match => 'No match found';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Scroll for more settings';
 
   @override
   String get page_size => 'Page size';

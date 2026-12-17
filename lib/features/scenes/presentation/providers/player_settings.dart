@@ -9,7 +9,6 @@ import '../../data/repositories/player_mpv_properties_stub.dart'
 class PlayerSettings {
   final String playEndBehaviorName;
   final bool showVideoDebugInfo;
-  final bool useDoubleTapSeek;
   final int controlsAutoHideSeconds;
   final bool enableBackgroundPlayback;
   final bool respectAudioFocus;
@@ -32,7 +31,6 @@ class PlayerSettings {
   const PlayerSettings({
     this.playEndBehaviorName = 'stop',
     this.showVideoDebugInfo = false,
-    this.useDoubleTapSeek = false,
     this.controlsAutoHideSeconds = 2,
     this.enableBackgroundPlayback = true,
     this.respectAudioFocus = true,
@@ -53,7 +51,6 @@ class PlayerSettingsStore {
   static const autoplayNextKey = 'autoplay_next';
   static const playEndBehaviorKey = 'video_play_end_behavior';
   static const showVideoDebugInfoKey = 'show_video_debug_info';
-  static const useDoubleTapSeekKey = 'video_use_double_tap_seek';
   static const controlsAutoHideSecondsKey = 'video_controls_auto_hide_seconds';
   static const minControlsAutoHideSeconds = 1;
   static const maxControlsAutoHideSeconds = 10;
@@ -346,7 +343,6 @@ class PlayerSettingsStore {
     return PlayerSettings(
       playEndBehaviorName: playEndBehaviorName,
       showVideoDebugInfo: prefs.getBool(showVideoDebugInfoKey) ?? false,
-      useDoubleTapSeek: prefs.getBool(useDoubleTapSeekKey) ?? false,
       controlsAutoHideSeconds:
           controlsAutoHideValue is int &&
               isValidControlsAutoHideSeconds(controlsAutoHideValue)
@@ -426,9 +422,6 @@ class PlayerSettingsStore {
 
   Future<void> saveShowVideoDebugInfo(bool value) =>
       prefs.setBool(showVideoDebugInfoKey, value);
-
-  Future<void> saveUseDoubleTapSeek(bool value) =>
-      prefs.setBool(useDoubleTapSeekKey, value);
 
   Future<void> saveControlsAutoHideSeconds(int value) {
     if (!isValidControlsAutoHideSeconds(value)) {

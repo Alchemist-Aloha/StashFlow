@@ -18,6 +18,10 @@ import '../providers/gallery_list_provider.dart';
 import '../../domain/entities/gallery.dart';
 
 import '../widgets/gallery_card.dart';
+import '../widgets/gallery_images_tip.dart';
+import '../../../../core/data/preferences/one_time_tips.dart';
+import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/presentation/widgets/grid_utils.dart';
 
 import '../widgets/gallery_filter_panel.dart';
@@ -45,6 +49,8 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
   /// Remembers the last random gallery ID to avoid consecutive duplicates.
   String? _lastRandomGalleryId;
 
+  bool _imagesTipScheduled = false;
+
   @override
   void initState() {
     super.initState();
@@ -56,6 +62,40 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
         _sortDescending = sortConfig.descending;
       });
       _applyServerSort();
+    });
+  }
+
+  /// Whether this page is on screen: the top route of the active tab.
+  bool get _isShowing =>
+      TickerMode.valuesOf(context).enabled &&
+      (ModalRoute.isCurrentOf(context) ?? true);
+
+  /// Points first-time users at the all-images button. Waits until this page
+  /// is on screen, so the tip never covers a pushed page or another tab.
+  void _maybeShowImagesTip() {
+    if (_imagesTipScheduled ||
+        !_isShowing ||
+        !OneTimeTip.galleryImages.isPending(
+          ref.read(sharedPreferencesProvider),
+        )) {
+      return;
+    }
+    _imagesTipScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted || !_isShowing) return;
+        if (!OneTimeTip.galleryImages.consume(
+          ref.read(sharedPreferencesProvider),
+        )) {
+          return;
+        }
+        await showGalleryImagesTip(
+          context,
+          androidTv: ref.read(androidTvModeProvider),
+        );
+      } finally {
+        _imagesTipScheduled = false;
+      }
     });
   }
 
@@ -208,6 +248,8 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
     final imagesTabVisible = ref
         .watch(navigationTabsProvider)
         .any((tab) => tab.type == NavigationTabType.images && tab.visible);
+    // The tip points at the button below, which the Images tab replaces.
+    if (!imagesTabVisible) _maybeShowImagesTip();
     final gridColumns = ref.watch(
       gridColumnSettingProvider(GridColumnSetting.gallery),
     );
@@ -316,7 +358,7 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
           GalleryCard.skeleton(useMasonry: true),
       gridDelegate: GridUtils.createDelegate(
         context,
-        crossAxisCount: gridColumns ?? 2,
+        crossAxisCount: gridColumns ?? GridUtils.mediaListColumns(context),
       ),
       useMasonry: true,
       padding: GridUtils.defaultPadding(context),

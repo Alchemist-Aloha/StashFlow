@@ -34,16 +34,22 @@ fragment PerformerData on Performer {
   }
 }
 
-fragment PerformerDetailData on Performer {
+# Detail fields every supported server provides. Career dates are selected
+# separately: Stash before v0.31 and Vexxx expose only career_length.
+fragment PerformerDetailCore on Performer {
   ...PerformerData
-  career_start
-  career_end
   o_counter
   custom_fields
   stash_ids {
     endpoint
     stash_id
   }
+}
+
+fragment PerformerDetailData on Performer {
+  ...PerformerDetailCore
+  career_start
+  career_end
 }
 
 query FindPerformers($filter: FindFilterType, $performer_filter: PerformerFilterType) {
@@ -61,6 +67,13 @@ query FindPerformer($id: ID!) {
   }
 }
 
+query FindPerformerLegacy($id: ID!) {
+  findPerformer(id: $id) {
+    ...PerformerDetailCore
+    career_length
+  }
+}
+
 mutation UpdatePerformerFavorite($id: ID!, $favorite: Boolean!) {
   performerUpdate(input: { id: $id, favorite: $favorite }) {
     id
@@ -74,70 +87,73 @@ mutation PerformerUpdate($input: PerformerUpdateInput!) {
   }
 }
 
+query PerformerIdentity($criteria: PerformerFilterType!) {
+  findPerformers(filter: { per_page: 2 }, performer_filter: $criteria) {
+    performers { id }
+  }
+}
+
 mutation CreatePerformer($input: PerformerCreateInput!) {
   performerCreate(input: $input) {
     id
   }
 }
 
+fragment ScrapedPerformerCore on ScrapedPerformer {
+  name
+  disambiguation
+  gender
+  birthdate
+  ethnicity
+  country
+  eye_color
+  height
+  measurements
+  fake_tits
+  penis_length
+  circumcised
+  tattoos
+  piercings
+  aliases
+  image
+  details
+  death_date
+  hair_color
+  weight
+  remote_site_id
+  urls
+  images
+  stored_id
+}
+
+fragment ScrapedPerformerData on ScrapedPerformer {
+  ...ScrapedPerformerCore
+  career_start
+  career_end
+}
+
 query ScrapeSinglePerformer($source: ScraperSourceInput!, $input: ScrapeSinglePerformerInput!) {
   scrapeSinglePerformer(source: $source, input: $input) {
-    name
-    disambiguation
-    gender
-    birthdate
-    ethnicity
-    country
-    eye_color
-    height
-    measurements
-    fake_tits
-    penis_length
-    circumcised
-    career_start
-    career_end
-    tattoos
-    piercings
-    aliases
-    image
-    details
-    death_date
-    hair_color
-    weight
-    remote_site_id
-    urls
-    images
-    stored_id
+    ...ScrapedPerformerData
   }
 }
 
 query ScrapePerformerURL($url: String!) {
   scrapePerformerURL(url: $url) {
-    name
-    disambiguation
-    gender
-    birthdate
-    ethnicity
-    country
-    eye_color
-    height
-    measurements
-    fake_tits
-    penis_length
-    circumcised
-    career_start
-    career_end
-    tattoos
-    piercings
-    aliases
-    image
-    details
-    death_date
-    hair_color
-    weight
-    remote_site_id
-    urls
-    images
-    stored_id
+    ...ScrapedPerformerData
+  }
+}
+
+query ScrapeSinglePerformerLegacy($source: ScraperSourceInput!, $input: ScrapeSinglePerformerInput!) {
+  scrapeSinglePerformer(source: $source, input: $input) {
+    ...ScrapedPerformerCore
+    career_length
+  }
+}
+
+query ScrapePerformerURLLegacy($url: String!) {
+  scrapePerformerURL(url: $url) {
+    ...ScrapedPerformerCore
+    career_length
   }
 }

@@ -166,7 +166,6 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
       subtitleFontSize,
       subtitleTextAlignment,
       subtitlePositionBottomRatio,
-      useDoubleTapSeek,
     ) = ref.watch(
       playerStateProvider.select(
         (s) => (
@@ -178,7 +177,6 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
           s.subtitleFontSize,
           s.subtitleTextAlignment,
           s.subtitlePositionBottomRatio,
-          s.useDoubleTapSeek,
         ),
       ),
     );
@@ -282,7 +280,6 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   color: Colors.transparent,
                   child: NativeVideoControls(
                     controller: widget.controller,
-                    useDoubleTapSeek: useDoubleTapSeek,
                     onFullScreenToggle: widget.onFullScreenToggle,
                     onInlineBack: widget.onInlineBack,
                     onRandomScene: widget.onRandomScene,

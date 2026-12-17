@@ -96,12 +96,20 @@ Future<void> tapWhenReady(WidgetTester tester, Finder finder) async {
   await pumpUntil(tester, finder);
   try {
     // Layout can move the target after one scroll, so scroll on every frame.
+    // The target can leave the tree meanwhile (a play/pause toggle swaps its
+    // tooltip while buffering), so keep waiting rather than throw.
     await pumpUntilCondition(tester, () {
       if (finder.hitTestable().evaluate().isNotEmpty) return true;
-      unawaited(Scrollable.ensureVisible(tester.element(finder.first)));
+      final matches = finder.evaluate();
+      if (matches.isNotEmpty) {
+        unawaited(Scrollable.ensureVisible(matches.first));
+      }
       return false;
     }, '${finder.hitTestable()}');
   } on TestFailure catch (e) {
+    if (finder.evaluate().isEmpty) {
+      throw TestFailure('${e.message}\nThe target is no longer on screen.');
+    }
     final box = tester.renderObject<RenderBox>(finder.first);
     final center = box.localToGlobal(box.size.center(Offset.zero));
     final hit = HitTestResult();

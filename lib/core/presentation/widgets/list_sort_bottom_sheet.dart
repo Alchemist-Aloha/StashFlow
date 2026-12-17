@@ -107,6 +107,22 @@ class _ListSortBottomSheetState<T> extends State<ListSortBottomSheet<T>> {
                     !commonOptions.contains(option) && option != _tempOption,
               )
               .toList();
+    final header = BottomSheetPanelHeader(
+      title: widget.title,
+      onReset: () {
+        setState(() {
+          _tempOption = widget.resetOption;
+          _tempDescending = widget.resetDescending;
+        });
+      },
+    );
+    // A pinned header lets a downward drag dismiss the sheet, since the
+    // options scroll view claims drags; very short sheets scroll it instead so
+    // the options keep room between it and the actions.
+    bool pinHeader(BoxConstraints constraints) =>
+        constraints.maxHeight * libraryPanelHeightFactor >=
+        MediaQuery.textScalerOf(context)
+            .scale(context.dimensions.buttonHeight * 9);
     return TvModalFocusTrap(
       onQuickApply: _apply,
       child: SafeArea(
@@ -124,6 +140,7 @@ class _ListSortBottomSheetState<T> extends State<ListSortBottomSheet<T>> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (pinHeader(constraints)) header,
                   Flexible(
                     child: Scrollbar(
                       controller: _optionsScrollController,
@@ -135,15 +152,7 @@ class _ListSortBottomSheetState<T> extends State<ListSortBottomSheet<T>> {
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            BottomSheetPanelHeader(
-                              title: widget.title,
-                              onReset: () {
-                                setState(() {
-                                  _tempOption = widget.resetOption;
-                                  _tempDescending = widget.resetDescending;
-                                });
-                              },
-                            ),
+                            if (!pinHeader(constraints)) header,
                             Padding(
                               padding: EdgeInsets.symmetric(
                                 horizontal: context.dimensions.spacingLarge,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/list_sort_bottom_sheet.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/gallery_sort.dart';
@@ -131,6 +132,31 @@ void main() {
       expect(find.byType(ChoiceChip), findsNWidgets(8));
     });
   }
+
+  testWidgets('sort sheet closes when its header is dragged down', (
+    tester,
+  ) async {
+    await pumpTestWidget(
+      tester,
+      child: EntitySceneMediaGrid(
+        title: 'Entity scenes',
+        entityId: 'entity-1',
+        filterKind: EntityMediaFilterKind.values.first,
+        mediaAsync: const AsyncData([]),
+        gridColumns: 2,
+        queueId: 'entity-queue',
+        onRefresh: () async {},
+        onFetchNextPage: () async {},
+      ),
+    );
+    await openSort(tester);
+    await tester.drag(
+      find.byType(BottomSheetPanelHeader),
+      const Offset(0, 500),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ListSortBottomSheet<SceneSortField>), findsNothing);
+  });
 
   for (final kind in <EntityGalleryFilterKind?>[
     null,

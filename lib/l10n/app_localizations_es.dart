@@ -1865,8 +1865,23 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onboarding_got_it => 'Entendido';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Puedes cambiarlo más tarde en Ajustes › Ajustes de reproducción.';
+  String get onboarding_gallery_images_title => 'Explorar imágenes';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Usa el botón de imagen de la barra de acciones en la parte inferior de Galerías para ver todas las imágenes en una sola lista.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Selecciona el botón de imagen de la barra de herramientas en la parte superior de Galerías para ver todas las imágenes en una sola lista.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Las páginas de intérpretes, estudios y etiquetas también muestran una fila con sus imágenes. Elige «Ver todo» para ver el resto.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      '¿Prefieres imágenes en lugar de galerías? Muestra la pestaña Imágenes en Ajustes › Interfaz › Personalizar pestañas.';
 
   @override
   String get onboarding_grid_title => 'Explorar escenas';
@@ -1896,10 +1911,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Desliza el título a la izquierda o a la derecha para ir a la escena anterior o siguiente.';
-
-  @override
-  String get onboarding_details_seek_label =>
-      '¿Cómo quieres buscar en el vídeo?';
 
   @override
   String get onboarding_image_title => 'Elige la dirección de deslizamiento';
@@ -2245,25 +2256,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Alineación para subtítulos de varias líneas';
 
   @override
-  String get settings_playback_seek => 'Interacción de búsqueda';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Elige cómo funciona el desplazamiento durante la reproducción';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Doble toque izquierda/derecha para buscar 10s';
 
   @override
   String get settings_playback_seek_drag =>
       'Arrastra la línea de tiempo para buscar';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Arrastrar';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Doble toque';
 
   @override
   String get settings_playback_gravity_orientation =>
@@ -3493,6 +3491,29 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get scene_tagger => 'Etiquetador de escenas';
+
+  @override
+  String get scene_tagger_current_page => 'Página actual';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Sin organizar al azar';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Ocultar escenas sin coincidencias';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Crear intérpretes sin coincidencias al aplicar: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Estado';
+
+  @override
+  String get scene_tagger_no_match => 'No se encontraron coincidencias';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Desplázate para ver más ajustes';
 
   @override
   String get page_size => 'Tamaño de página';

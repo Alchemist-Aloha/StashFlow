@@ -9,7 +9,7 @@ No Stash server? See the [Stash project](https://github.com/stashapp/stash) firs
 
 Before launching StashFlow you need:
 
-- A running **Stash server** (keep it up to date for the newest filter and sort features).
+- A running **Stash server**, version **v0.30.0 or later**. Use **v0.32.0 or later** for every feature: v0.31.x lacks the scene Production date filter, and v0.30.x lack filters added in later versions and use the older performer career length field. See **Stash server compatibility** in the [README](https://github.com/Alchemist-Aloha/StashFlow#readme) for details.
 - The server's **base URL** (e.g. `http://192.168.1.100:9999`).
 - Credentials for one of the supported **authentication methods**:
   - **API Key** — generate one in Stash → Settings → Security → API Keys.

@@ -168,7 +168,6 @@ class _TestPlayerState extends PlayerState {
     state = GlobalPlayerState(
       playEndBehavior: state.playEndBehavior,
       showVideoDebugInfo: state.showVideoDebugInfo,
-      useDoubleTapSeek: state.useDoubleTapSeek,
       enableBackgroundPlayback: state.enableBackgroundPlayback,
       videoGravityOrientation: state.videoGravityOrientation,
       defaultSubtitleLanguage: state.defaultSubtitleLanguage,

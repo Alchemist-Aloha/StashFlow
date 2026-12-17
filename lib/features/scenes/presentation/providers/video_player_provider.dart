@@ -133,9 +133,6 @@ class GlobalPlayerState {
   /// User preference: whether to show technical overlays on the video.
   final bool showVideoDebugInfo;
 
-  /// User preference: whether to allow double-tap to seek 10s.
-  final bool useDoubleTapSeek;
-
   /// Seconds that visible controls remain on screen during playback.
   final int controlsAutoHideSeconds;
 
@@ -201,7 +198,6 @@ class GlobalPlayerState {
     this.prewarmLatencyMs,
     this.playEndBehavior = VideoEndBehavior.stop,
     this.showVideoDebugInfo = false,
-    this.useDoubleTapSeek = false,
     this.controlsAutoHideSeconds = 2,
     this.enableBackgroundPlayback = true,
     this.respectAudioFocus = true,
@@ -248,7 +244,6 @@ class GlobalPlayerState {
     int? prewarmLatencyMs,
     VideoEndBehavior? playEndBehavior,
     bool? showVideoDebugInfo,
-    bool? useDoubleTapSeek,
     int? controlsAutoHideSeconds,
     bool? enableBackgroundPlayback,
     bool? respectAudioFocus,
@@ -300,7 +295,6 @@ class GlobalPlayerState {
           : (prewarmLatencyMs ?? this.prewarmLatencyMs),
       playEndBehavior: playEndBehavior ?? this.playEndBehavior,
       showVideoDebugInfo: showVideoDebugInfo ?? this.showVideoDebugInfo,
-      useDoubleTapSeek: useDoubleTapSeek ?? this.useDoubleTapSeek,
       controlsAutoHideSeconds:
           controlsAutoHideSeconds ?? this.controlsAutoHideSeconds,
       enableBackgroundPlayback:
@@ -583,7 +577,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     return GlobalPlayerState(
       playEndBehavior: playEndBehavior,
       showVideoDebugInfo: loadedSettings.showVideoDebugInfo,
-      useDoubleTapSeek: loadedSettings.useDoubleTapSeek,
       controlsAutoHideSeconds: loadedSettings.controlsAutoHideSeconds,
       enableBackgroundPlayback: loadedSettings.enableBackgroundPlayback,
       respectAudioFocus: loadedSettings.respectAudioFocus,
@@ -871,11 +864,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   void setShowVideoDebugInfo(bool value) {
     state = state.copyWith(showVideoDebugInfo: value);
     unawaited(_settingsStore.saveShowVideoDebugInfo(value));
-  }
-
-  void setUseDoubleTapSeek(bool value) {
-    state = state.copyWith(useDoubleTapSeek: value);
-    unawaited(_settingsStore.saveUseDoubleTapSeek(value));
   }
 
   void setControlsAutoHideSeconds(int value) {
@@ -1531,7 +1519,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         prewarmLatencyMs: prewarmLatencyMs,
         playEndBehavior: state.playEndBehavior,
         showVideoDebugInfo: state.showVideoDebugInfo,
-        useDoubleTapSeek: state.useDoubleTapSeek,
         controlsAutoHideSeconds: state.controlsAutoHideSeconds,
         enableBackgroundPlayback: state.enableBackgroundPlayback,
         respectAudioFocus: state.respectAudioFocus,
@@ -2138,7 +2125,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     state = GlobalPlayerState(
       playEndBehavior: state.playEndBehavior,
       showVideoDebugInfo: state.showVideoDebugInfo,
-      useDoubleTapSeek: state.useDoubleTapSeek,
       controlsAutoHideSeconds: state.controlsAutoHideSeconds,
       enableBackgroundPlayback: state.enableBackgroundPlayback,
       respectAudioFocus: state.respectAudioFocus,

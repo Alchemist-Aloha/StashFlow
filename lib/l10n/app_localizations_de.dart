@@ -1855,8 +1855,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String get onboarding_got_it => 'Verstanden';
 
   @override
-  String get onboarding_playback_settings_hint =>
-      'Du kannst dies später unter Einstellungen › Wiedergabe-Einstellungen ändern.';
+  String get onboarding_gallery_images_title => 'Bilder durchsuchen';
+
+  @override
+  String get onboarding_gallery_images_button =>
+      'Mit der Bild-Schaltfläche in der Aktionsleiste unten in Galerien siehst du alle Bilder in einer Liste.';
+
+  @override
+  String get onboarding_gallery_images_button_tv =>
+      'Wähle die Bild-Schaltfläche in der Symbolleiste oben in Galerien, um alle Bilder in einer Liste zu sehen.';
+
+  @override
+  String get onboarding_gallery_images_details =>
+      'Darsteller-, Studio- und Tag-Seiten zeigen ebenfalls eine Reihe ihrer Bilder. Wähle „Alle anzeigen“, um den Rest zu sehen.';
+
+  @override
+  String get onboarding_gallery_images_tabs =>
+      'Lieber Bilder statt Galerien? Blende den Tab „Bilder“ unter Einstellungen › Benutzeroberfläche › Tabs anpassen ein.';
 
   @override
   String get onboarding_grid_title => 'Szenen durchsuchen';
@@ -1886,9 +1901,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get onboarding_details_swipe_title =>
       'Wische über den Titel nach links oder rechts, um zur vorherigen oder nächsten Szene zu wechseln.';
-
-  @override
-  String get onboarding_details_seek_label => 'Wie möchtest du spulen?';
 
   @override
   String get onboarding_image_title => 'Wischrichtung wählen';
@@ -2227,25 +2239,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Ausrichtung für mehrzeilige Untertitel';
 
   @override
-  String get settings_playback_seek => 'Seek-Interaktion';
-
-  @override
-  String get settings_playback_seek_subtitle =>
-      'Wählen Sie, wie das Vorspulen während der Wiedergabe funktioniert';
-
-  @override
   String get settings_playback_seek_double_tap =>
       'Doppeltippen links/rechts zum Springen (10s)';
 
   @override
   String get settings_playback_seek_drag =>
       'Ziehen Sie auf der Zeitachse zum Suchen';
-
-  @override
-  String get settings_playback_seek_drag_label => 'Ziehen';
-
-  @override
-  String get settings_playback_seek_double_tap_label => 'Doppeltippen';
 
   @override
   String get settings_playback_gravity_orientation =>
@@ -3466,6 +3465,29 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get scene_tagger => 'Szenen-Tags';
+
+  @override
+  String get scene_tagger_current_page => 'Aktuelle Seite';
+
+  @override
+  String get scene_tagger_random_unorganized => 'Zufällige unsortierte Szenen';
+
+  @override
+  String get scene_tagger_hide_unmatched => 'Szenen ohne Treffer ausblenden';
+
+  @override
+  String scene_tagger_create_performers(String names) {
+    return 'Nicht zugeordnete Darsteller beim Übernehmen anlegen: $names';
+  }
+
+  @override
+  String get scene_tagger_status => 'Status';
+
+  @override
+  String get scene_tagger_no_match => 'Kein Treffer gefunden';
+
+  @override
+  String get scene_tool_scroll_for_more => 'Für weitere Einstellungen scrollen';
 
   @override
   String get page_size => 'Seitengröße';

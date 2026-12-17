@@ -40,6 +40,20 @@ StashFlow uses feature-oriented layers under `lib/features/`:
   consumers.
 
 Repositories validate GraphQL results consistently and expose domain objects.
+Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
+`career_end` (only `career_length`) and scene `custom_fields`. When the server
+rejects one of these with `isUnsupportedSchemaField`, the performer and scene
+repositories replay the request with a `…Legacy` document and keep using it
+for that profile's client. Legacy `career_length` is parsed into career start
+and end the way Stash's own migration does, and performer edits write it back
+as `career_length`; scene details on those servers have no custom fields.
+The bundled schema matches Stash v0.32.0, the version with full support. The
+minimum supported server is Stash v0.30.0: v0.31.x lacks only the scene
+`production_date` filter, and v0.30.x and Vexxx also lack later filter inputs
+(v0.30.x additionally lacks the library task options and the
+`stash_ids_endpoint` criterion Scene Tagger uses when creating performers).
+v0.29.x and earlier fail studio detail queries. The README's server
+compatibility table must change whenever these limits do.
 Providers own loading, pagination, refresh, and UI state. Widgets must not make
 raw GraphQL calls or persist preferences directly when a provider/service owns
 that concern.
@@ -74,6 +88,30 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   widths, and manual icon sizes follow the UI scale; the side-column breakpoint
   reserves the corresponding scaled width. Pagination labels wrap within the
   space between buttons rather than overflowing on narrow screens.
+  The compact configuration panel keeps its header fixed, shows a scrollbar
+  when it overflows, and hints at more settings before the user scrolls.
+- Scene Tagger remembers mode, scraper, page size, sorting, filters, Hide
+  unmatched scenes and configuration expansion per server profile. Reopening
+  clears the search and starts on page one or an idle random scan. If the
+  saved scraper is unavailable, the first available scraper is selected.
+- Scene Tagger's Random unorganized mode uses one random order per run,
+  disables page size, sort and direction, and leaves Current page preferences intact.
+  Hide unmatched scenes is on by default. Turning it off reveals checked
+  scenes in scan order without restarting the scan or restoring skipped or
+  applied scenes.
+  Review pairs local (`-`) and scraped (`+`) values under each metadata field.
+  Files and Path are read-only context, shown without diff markers or tint.
+  Path precedes Title. Duration compares the first local file with the selected
+  scrape in clock time, omitting unavailable values.
+  Phone portraits stack previews; landscape and wide cards pair them horizontally.
+  Long descriptions expand from four lines. Skip and successful Apply advance
+  scroll and keyboard focus to the next visible scene when available.
+  Apply keeps existing performer and tag links and adds matches without
+  duplicates. Unmatched tags are skipped. Creating named unmatched performers
+  is opt-in for the selected result only. Switching matches clears that choice.
+  Creation uses the original scraper's Stash ID when available. A failed save
+  leaves the scene in review; performers already created remain in Stash and
+  are looked up again on retry.
 - Primary list-page app-bar titles keep the larger list title size. Performer,
   studio, tag, and gallery details omit the app-bar heading while keeping
   navigation and toolbar actions; their entity identity remains in the content.
@@ -392,22 +430,34 @@ List invariants:
   with Retry, which requests the failed page again.
 - Empty and error states provide an appropriate recovery action.
 - Scene, gallery, and marker pages always use grids; there is no list layout
-  mode. Column preferences persist. Entity media pages (performer, studio,
+  mode. The main Scenes and Galleries lists default to two columns below
+  600 logical pixels wide and three at tablet and desktop widths. Saved
+  column counts override these defaults. Entity media pages (performer, studio,
   tag, group) share the Scenes column preference, and entity gallery pages
   share the Galleries column preference.
 - First-run dialogs (`OneTimeTip`) appear at most once per install. Saving the
   first server profile arms them all; installs that predate them never see
-  them, and Develop settings can re-arm them. Each screen consumes its tip
+  them. A tip added in a later release is pending on installs that already
+  armed the original tips, so upgrading users see it once. Develop settings
+  can re-arm them. Each screen consumes its tip
   before opening the dialog, so dismissal or a rebuild never repeats it.
   - Scenes (route current, scenes loaded and non-empty, player not
     fullscreen): from the grid, first a Grid/Feed choice with layout sketches;
     then the tip for the active layout. Grid: long press a card for details.
     Feed: long press to fast-forward, tap the title to hide controls, open the
     up chevron for more actions.
-  - Scene details (scene loaded): swipe the title to change scenes, plus a
-    double-tap/drag seek choice saved to the playback setting.
+  - Scene details (scene loaded): swipe the title to change scenes,
+    double-tap to seek, and drag to seek.
   - Fullscreen images (first open): vertical/horizontal swipe choice saved to
     the Interface setting.
+  - Galleries (route on screen, all-images button shown because the Images
+    tab is hidden): the image button opens every image in one list; it is
+    named in the bottom action pill on phones, tablets, and desktop, and in
+    the top toolbar on Android TV, where list actions live. The tip also notes
+    the entity details image rows and that Settings › Interface › Customize
+    Tabs can show the Images tab instead. While the Images tab is visible the
+    tip stays pending. Its "Got it" button takes focus for remotes and
+    keyboards.
   - Choice dialogs close on a choice and keep the current value when
     dismissed; each notes where the setting can be changed later.
 - In grids with a column setting, Ctrl+mouse wheel adjusts that category's
@@ -436,7 +486,9 @@ Sort/filter sheets must:
 - size sort sheets to their visible content, growing and shrinking as advanced
   options expand and collapse, up to 88% of the modal route's available height
   rather than the full `MediaQuery` screen height; overflow scrolls inside the
-  panel while actions and the outside dismiss area remain reachable;
+  panel while actions and the outside dismiss area remain reachable; the header
+  stays pinned above the options, so dragging it down dismisses the sheet,
+  except in sheets shorter than nine button heights, where it scrolls with them;
 - give filter and saved preset panels that same expanded height, leaving their
   actions visible while the contents scroll;
 - show the active-filter count accurately;
@@ -609,7 +661,10 @@ Layout contract:
   where the related-content column keeps its own scrolling. Vertical swipes on
   the inline video or the panel handle move the panel. Dragging the content
   scrolls it first; only a drag that continues past either end of the content
-  moves the panel, and flings never do. The normal content and the scene
+  moves the panel, and scroll flings never do. Releasing any drag that moved
+  the panel faster than 700 logical pixels per second springs it to its highest
+  or lowest position in the release direction; a slower release leaves it where
+  the finger lifted. The normal content and the scene
   information panel share the handle. The scene title (at most two lines) and
   the information panel's header stay pinned above their scrolling content,
   and vertical swipes on them move the panel like the handle.
@@ -665,6 +720,8 @@ predictable exit gesture/action. Scene-info and tagger previews share
 `PreviewVideoControlsTheme` for mobile and desktop control insets in normal
 and fullscreen modes. These insets follow the global UI scale; sharing the
 layout does not share or transfer player ownership.
+On Android, the inline tagger preview starts with controls visible. A single
+tap anywhere on the video toggles the controls and a separate seek bar.
 
 Scene Details lists the groups a scene belongs to, after Performers, each with
 the scene's number in that group (`#N`). Scene info's Details card adds studio
@@ -858,6 +915,18 @@ gallery filters. These views must not overwrite the user's top-level Gallery or
 Image filter state. The entity image-filter-method preference controls the
 server strategy and refreshes only the affected scoped view.
 
+Performer, studio, and tag details show an Images section (`ImageStrip`, after
+Galleries) previewing the first 24 images of that entity's scoped All Images
+browser: the same entity restriction and image-filter method, in path-ascending
+order. View all opens `/entity-images/<kind>/<id>`; tapping an image opens it in
+that browser's fullscreen viewer (`…/image/<imageId>`), so swiping continues
+through all of the entity's images. The preview stays within the browser's
+first page, so a tapped image is always loaded. Its cards are landscape, with
+the scene and gallery strips' card width, fixed 16:9 cover-cropped frame, small
+spacing, and left inset; they carry no text, so the row is the frame plus the
+strips' vertical padding. Pull-to-refresh reloads it; an empty preview
+omits the section like the media and gallery sections.
+
 Scene–gallery links are many-to-many. Scene Details shows a Galleries strip
 (`GalleryStrip`, after Performers) and Gallery Details' expanded header shows a
 Scenes strip (`SceneStrip`, own playback queue) for the first 24 linked items,
@@ -911,7 +980,19 @@ Responsibilities:
   buffering, and casting placeholders.
   Hidden native controls ignore position ticks unless scrubbing; their time
   pills and progress bar refresh on the next tick after they show.
-- One-finger vertical drags adjust brightness (left half) and volume (right
+- Native player surface gestures depend on the pointer kind, not the
+  platform, so desktop and web touchscreens behave like Android and iOS.
+  Touch: tap toggles controls, double-tap on the left/right half seeks ∓10s,
+  and further taps within 700 ms keep adding 10s steps from the streak's start
+  position; one-finger horizontal drags seek. Mouse: click toggles controls,
+  double-click toggles fullscreen, and any primary-button drag seeks. Taps are
+  resolved from raw pointer events, not tap recognizers, so double-tap and drag
+  seeking never compete in the gesture arena; both are always enabled.
+  On Android and iOS, inline and fullscreen, touches that start in the top
+  32 logical pixels are ignored so pulling down the system status bar never
+  seeks, toggles controls, or changes brightness; controls drawn there still
+  respond.
+- One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
   uses the drag to move its scene panel.
 - `GlobalFullscreenOverlay` owns overlay visibility and platform fullscreen
@@ -1539,7 +1620,10 @@ cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
 GraphQL HTTP requests have a 15-second deadline covering session recovery and
-response transfer. Expired requests are cancelled; a visible failure offers
+response transfer. Applying scraped scene data allows 60 seconds for cover
+uploads and server processing. While saving, Scene Tagger locks that scene's
+selection, Skip and Apply actions. A failed save keeps the match for manual retry.
+Expired requests are cancelled; a visible failure offers
 Retry instead of starting another automatic attempt. Library and detail loads
 show an inline error, while failed pagination and mutations use snackbars.
 Connection checks show their result inline. Error text is localized, with a
@@ -1635,8 +1719,8 @@ handle bridge. Linux native compilation requires GTK3, X11, and XInput headers
 
 Stable release artifact filenames retain the full `pubspec.yaml` version,
 including the build number, plus platform and architecture where applicable.
-Rolling nightly artifact filenames use a fixed channel label without a version
-or commit SHA, for example `StashFlow-nightly-linux-x64.AppImage`.
+Rolling nightly artifact filenames add the channel label before the full
+version, for example `StashFlow-nightly-1.46.0+120-linux-x64.AppImage`.
 Successful rolling publications overwrite matching assets and then remove
 obsolete assets not present in the new build.
 The release title/body retains commit information. Concurrent runs for the same
@@ -1707,14 +1791,25 @@ contain the target architecture; embedded universal libraries are allowed.
   opens and the install continues automatically on return once granted.
   Failures offer retry and the release page. Downloaded APKs are deleted once
   the installed version is current.
+- Support settings show the full installed version with its build number,
+  for example `StashFlow 1.46.0+119`. Opening Support checks the selected
+  channel again, independently of startup notices. Changing channels also
+  refreshes the update card.
 - Update channel: Support settings choose Stable (default, `releases/latest`,
   semver comparison) or Nightly (the rolling `nightly` release). Release builds
-  embed their commit via `--dart-define=STASHFLOW_COMMIT`; a nightly is newer
-  when the `Commit:` SHA in its release body differs from the build's commit,
-  and builds without one always treat the nightly as newer. The startup check
-  runs at most once per 24 hours unless the Developer setting "Always show
-  update dialog at startup" is on, which shows the dialog on every launch even
-  when current.
+  embed their commit via `--dart-define=STASHFLOW_COMMIT`. A nightly is newer
+  when the build number in its asset filenames is higher than the installed
+  build number (Android split-per-abi versionCodes drop their `abi * 1000`
+  offset first); an equal build number is not an update. When either build
+  number is unreadable, it is newer when the `Commit:` SHA in its release body
+  differs from the build's commit, and builds without a commit always treat it
+  as newer. During a rolling release, use the highest published build and
+  offer only APKs for that build.
+- Check for updates on every startup. Show the automatic dialog at most once
+  per release in 24 hours, keyed by stable tag or full nightly version
+  (including build number, falling back to commit for unversioned assets).
+  A newer release can prompt immediately. The Developer setting "Always show
+  update dialog at startup" bypasses this limit even when current.
 - Audio service, PiP, and notification behavior must continue to work after
   build or lifecycle changes.
 

@@ -3261,11 +3261,35 @@ abstract class AppLocalizations {
   /// **'Got it'**
   String get onboarding_got_it;
 
-  /// No description provided for @onboarding_playback_settings_hint.
+  /// No description provided for @onboarding_gallery_images_title.
   ///
   /// In en, this message translates to:
-  /// **'You can change this later in Settings › Playback Settings.'**
-  String get onboarding_playback_settings_hint;
+  /// **'Browsing images'**
+  String get onboarding_gallery_images_title;
+
+  /// No description provided for @onboarding_gallery_images_button.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the image button in the action bar at the bottom of Galleries to see every image in one list.'**
+  String get onboarding_gallery_images_button;
+
+  /// No description provided for @onboarding_gallery_images_button_tv.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the image button in the toolbar at the top of Galleries to see every image in one list.'**
+  String get onboarding_gallery_images_button_tv;
+
+  /// No description provided for @onboarding_gallery_images_details.
+  ///
+  /// In en, this message translates to:
+  /// **'Performer, studio, and tag pages show a row of their images too. Choose View all to see the rest.'**
+  String get onboarding_gallery_images_details;
+
+  /// No description provided for @onboarding_gallery_images_tabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer images to galleries? Show the Images tab in Settings › Interface › Customize Tabs.'**
+  String get onboarding_gallery_images_tabs;
 
   /// No description provided for @onboarding_grid_title.
   ///
@@ -3314,12 +3338,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Swipe the title left or right to go to the previous or next scene.'**
   String get onboarding_details_swipe_title;
-
-  /// No description provided for @onboarding_details_seek_label.
-  ///
-  /// In en, this message translates to:
-  /// **'How would you like to seek?'**
-  String get onboarding_details_seek_label;
 
   /// No description provided for @onboarding_image_title.
   ///
@@ -3891,18 +3909,6 @@ abstract class AppLocalizations {
   /// **'Alignment for multiline subtitles'**
   String get settings_playback_subtitle_align_subtitle;
 
-  /// No description provided for @settings_playback_seek.
-  ///
-  /// In en, this message translates to:
-  /// **'Seek interaction'**
-  String get settings_playback_seek;
-
-  /// No description provided for @settings_playback_seek_subtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose how scrubbing works during playback'**
-  String get settings_playback_seek_subtitle;
-
   /// No description provided for @settings_playback_seek_double_tap.
   ///
   /// In en, this message translates to:
@@ -3914,18 +3920,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag the timeline to seek'**
   String get settings_playback_seek_drag;
-
-  /// No description provided for @settings_playback_seek_drag_label.
-  ///
-  /// In en, this message translates to:
-  /// **'Drag'**
-  String get settings_playback_seek_drag_label;
-
-  /// No description provided for @settings_playback_seek_double_tap_label.
-  ///
-  /// In en, this message translates to:
-  /// **'Double-tap'**
-  String get settings_playback_seek_double_tap_label;
 
   /// No description provided for @settings_playback_gravity_orientation.
   ///
@@ -6104,6 +6098,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scene Tagger'**
   String get scene_tagger;
+
+  /// No description provided for @scene_tagger_current_page.
+  ///
+  /// In en, this message translates to:
+  /// **'Current page'**
+  String get scene_tagger_current_page;
+
+  /// No description provided for @scene_tagger_random_unorganized.
+  ///
+  /// In en, this message translates to:
+  /// **'Random unorganized'**
+  String get scene_tagger_random_unorganized;
+
+  /// No description provided for @scene_tagger_hide_unmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide unmatched scenes'**
+  String get scene_tagger_hide_unmatched;
+
+  /// No description provided for @scene_tagger_create_performers.
+  ///
+  /// In en, this message translates to:
+  /// **'Create unmatched performers when applying: {names}'**
+  String scene_tagger_create_performers(String names);
+
+  /// No description provided for @scene_tagger_status.
+  ///
+  /// In en, this message translates to:
+  /// **'Status'**
+  String get scene_tagger_status;
+
+  /// No description provided for @scene_tagger_no_match.
+  ///
+  /// In en, this message translates to:
+  /// **'No match found'**
+  String get scene_tagger_no_match;
+
+  /// No description provided for @scene_tool_scroll_for_more.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll for more settings'**
+  String get scene_tool_scroll_for_more;
 
   /// No description provided for @page_size.
   ///

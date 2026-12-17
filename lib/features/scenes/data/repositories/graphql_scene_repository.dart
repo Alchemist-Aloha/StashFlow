@@ -4,6 +4,7 @@ import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 
 import '../../../../core/data/graphql/criterion_mapping.dart';
+import '../../../../core/data/graphql/graphql_deadline_client.dart';
 import '../../../../core/data/graphql/schema.graphql.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 
@@ -341,19 +342,52 @@ class GraphQLSceneRepository {
     return false;
   }
 
+  /// Set once this server rejects scene `custom_fields` (Stash before v0.31,
+  /// Vexxx); later detail loads use the compatible document directly.
+  bool _legacySceneDetails = false;
+
   Future<Scene> getSceneById(String id, {bool refresh = false}) async {
-    final result = await _client.query$FindScene(
-      Options$Query$FindScene(
+    if (!_legacySceneDetails) {
+      final result = await _client.query$FindScene(
+        Options$Query$FindScene(
+          fetchPolicy: FetchPolicy.networkOnly,
+          variables: Variables$Query$FindScene(id: id),
+        ),
+      );
+      if (!isUnsupportedSchemaField(result.exception, 'custom_fields')) {
+        validateGraphQLResult(result);
+        final s = result.parsedData?.findScene;
+        if (s == null) throw Exception('Scene not found');
+        return _mapSceneDetail(
+          s,
+          result.data?['findScene'] as Map<String, dynamic>?,
+          customFields: s.custom_fields,
+        );
+      }
+      _legacySceneDetails = true;
+    }
+
+    final result = await _client.query$FindSceneLegacy(
+      Options$Query$FindSceneLegacy(
         fetchPolicy: FetchPolicy.networkOnly,
-        variables: Variables$Query$FindScene(id: id),
+        variables: Variables$Query$FindSceneLegacy(id: id),
       ),
     );
-
     validateGraphQLResult(result);
     final s = result.parsedData?.findScene;
     if (s == null) throw Exception('Scene not found');
-    final rawScene = result.data?['findScene'] as Map<String, dynamic>?;
+    return _mapSceneDetail(
+      s,
+      result.data?['findScene'] as Map<String, dynamic>?,
+      customFields: const {},
+    );
+  }
 
+  Scene _mapSceneDetail(
+    Fragment$SceneDetailCore s,
+    Map<String, dynamic>? rawScene, {
+    required Map<String, dynamic> customFields,
+  }) {
     return Scene(
       id: s.id,
       title: s.title ?? '',
@@ -447,7 +481,7 @@ class GraphQLSceneRepository {
       createdAt: s.created_at,
       updatedAt: s.updated_at,
       lastPlayedAt: s.last_played_at,
-      customFields: s.custom_fields,
+      customFields: customFields,
       stashIds: s.stash_ids
           .map(
             (id) => SceneStashId(endpoint: id.endpoint, stashId: id.stash_id),
@@ -745,6 +779,8 @@ class GraphQLSceneRepository {
     validateGraphQLResult(result);
   }
 
+  /// With [mergeValues], add performer and tag links to the server's current
+  /// set, not the potentially stale snapshot from the start of a tagging run.
   Future<void> saveScrapedScene({
     required String sceneId,
     required ScrapedScene scraped,
@@ -759,9 +795,50 @@ class GraphQLSceneRepository {
     final resolvedStudioId =
         studioId ?? scraped.studioId ?? scraped.studio?.storedId;
     if (resolvedStudioId != null) inputJson['studio_id'] = resolvedStudioId;
-    if (performerIds != null) inputJson['performer_ids'] = performerIds;
-    if (tagIds != null) inputJson['tag_ids'] = tagIds;
-    await _updateScene(Input$SceneUpdateInput.fromJson(inputJson));
+    if (mergeValues) {
+      if ((performerIds?.isNotEmpty ?? false) ||
+          (tagIds?.isNotEmpty ?? false)) {
+        final result = await _client.query$SceneAssociations(
+          Options$Query$SceneAssociations(
+            fetchPolicy: FetchPolicy.noCache,
+            variables: Variables$Query$SceneAssociations(id: sceneId),
+          ),
+        );
+        validateGraphQLResult(result);
+        final current = result.parsedData?.findScene;
+        if (current == null) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.server);
+        }
+
+        void merge(
+          String field,
+          Iterable<String> existing,
+          List<String>? additions,
+        ) {
+          if (additions == null || additions.isEmpty) return;
+          final ids = existing.toSet();
+          final before = ids.length;
+          ids.addAll(additions);
+          if (ids.length > before) {
+            inputJson[field] = ids.toList(growable: false);
+          }
+        }
+
+        merge(
+          'performer_ids',
+          current.performers.map((p) => p.id),
+          performerIds,
+        );
+        merge('tag_ids', current.tags.map((t) => t.id), tagIds);
+      }
+    } else {
+      if (performerIds != null) inputJson['performer_ids'] = performerIds;
+      if (tagIds != null) inputJson['tag_ids'] = tagIds;
+    }
+    await _updateScene(
+      Input$SceneUpdateInput.fromJson(inputJson),
+      context: scrapedSaveContext,
+    );
   }
 
   /// Saves the editor's values, including explicit clears, without changing
@@ -790,9 +867,13 @@ class GraphQLSceneRepository {
     }),
   );
 
-  Future<void> _updateScene(Input$SceneUpdateInput input) async {
+  Future<void> _updateScene(
+    Input$SceneUpdateInput input, {
+    Context? context,
+  }) async {
     final result = await _client.mutate$SceneUpdate(
       Options$Mutation$SceneUpdate(
+        context: context,
         variables: Variables$Mutation$SceneUpdate(input: input),
       ),
     );

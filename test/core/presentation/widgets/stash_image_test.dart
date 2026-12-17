@@ -17,6 +17,18 @@ void main() {
     expect(source, isNot(contains('_prefetched')));
   });
 
+  test('prefetch logs decode failures instead of reporting them', () {
+    final source = File('lib/core/presentation/widgets/stash_image.dart')
+        .readAsStringSync();
+
+    // precacheImage reports failures to FlutterError unless given onError,
+    // which fails integration tests on an undecodable screenshot.
+    expect(
+      source,
+      contains('precacheImage(provider, context, onError: _logPrefetchError)'),
+    );
+  });
+
   test('prefetch uses a bounded FIFO queue', () {
     final source = File('lib/core/presentation/widgets/stash_image.dart')
         .readAsStringSync();

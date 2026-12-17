@@ -1,6 +1,16 @@
 import 'dart:async';
 
+import 'package:graphql/client.dart' show Context, HttpLinkHeaders;
 import 'package:http/http.dart' as http;
+
+// HttpLink carries per-operation context into the transport via headers.
+// Consume this marker locally, before authentication or network I/O.
+const _scrapedSave = 'x-stashflow-scraped-save';
+
+/// Allows time for embedded cover uploads and Stash's scene-update hooks.
+final scrapedSaveContext = Context.fromList(const [
+  HttpLinkHeaders(headers: {_scrapedSave: '1'}),
+]);
 
 /// Applies one deadline to the request and response body, including session
 /// recovery. The abort signal follows the request through any auth replay.
@@ -14,9 +24,12 @@ class GraphqlDeadlineClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final original = request as http.Request;
     final abort = Completer<void>();
-    final timer = Timer(_deadline, abort.complete);
+    final deadline = original.headers.remove(_scrapedSave) == '1'
+        ? const Duration(minutes: 1)
+        : _deadline;
+    final timer = Timer(deadline, abort.complete);
     TimeoutException timedOut() =>
-        TimeoutException('GraphQL request timed out', _deadline);
+        TimeoutException('GraphQL request timed out', deadline);
     final outgoing =
         http.AbortableRequest(
             original.method,

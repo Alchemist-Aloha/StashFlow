@@ -140,15 +140,7 @@ class _CompactConfiguration extends StatelessWidget {
             firstChild: const SizedBox(width: double.infinity),
             secondChild: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: maxBodyHeight),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  dims.spacingSmall,
-                  0,
-                  dims.spacingSmall,
-                  dims.spacingSmall,
-                ),
-                child: child,
-              ),
+              child: _ConfigurationScrollView(child: child),
             ),
             crossFadeState: expanded
                 ? CrossFadeState.showSecond
@@ -158,6 +150,137 @@ class _CompactConfiguration extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Keeps the header fixed and signals overflow independently of the results.
+class _ConfigurationScrollView extends StatefulWidget {
+  const _ConfigurationScrollView({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_ConfigurationScrollView> createState() =>
+      _ConfigurationScrollViewState();
+}
+
+class _ConfigurationScrollViewState extends State<_ConfigurationScrollView> {
+  final _controller = ScrollController();
+  bool _showHint = false;
+
+  void _updateHint(ScrollMetrics metrics) {
+    final show = metrics.extentBefore == 0 && metrics.extentAfter > 0;
+    if (show != _showHint) setState(() => _showHint = show);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final dims = context.dimensions;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Divider(height: 1),
+        Flexible(
+          child: Stack(
+            children: [
+              NotificationListener<ScrollMetricsNotification>(
+                onNotification: (notification) {
+                  if (notification.depth == 0) {
+                    _updateHint(notification.metrics);
+                  }
+                  return false;
+                },
+                child: NotificationListener<ScrollNotification>(
+                  onNotification: (notification) {
+                    if (notification.depth == 0) {
+                      _updateHint(notification.metrics);
+                    }
+                    return false;
+                  },
+                  child: Scrollbar(
+                    controller: _controller,
+                    thumbVisibility: true,
+                    trackVisibility: true,
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: false),
+                      child: SingleChildScrollView(
+                        primary: false,
+                        controller: _controller,
+                        padding: EdgeInsets.only(
+                          left: dims.spacingSmall,
+                          right: dims.spacingSmall,
+                          bottom: dims.spacingSmall,
+                        ),
+                        child: widget.child,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (_showHint)
+                Positioned(
+                  left: dims.spacingSmall,
+                  right: dims.spacingSmall,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.surfaceContainerLow.withValues(alpha: 0),
+                            colors.surfaceContainerLow,
+                            colors.surfaceContainerLow,
+                          ],
+                          stops: const [0, 0.45, 1],
+                        ),
+                      ),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          dims.spacingMedium,
+                          dims.spacingLarge,
+                          dims.spacingMedium,
+                          dims.spacingSmall,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.keyboard_double_arrow_down_rounded,
+                              color: colors.primary,
+                              size: 18 * dims.fontSizeFactor,
+                            ),
+                            SizedBox(width: dims.spacingSmall / 2),
+                            Flexible(
+                              child: Text(
+                                context.l10n.scene_tool_scroll_for_more,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.primary,
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

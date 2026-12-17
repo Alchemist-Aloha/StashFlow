@@ -90,7 +90,7 @@ jobs:
           test -n "$version" || { echo 'Missing pubspec version' >&2; exit 1; }
           artifact_version="$version"
           if [ -n "$ARCHIVE_SUFFIX" ]; then
-            artifact_version="${ARCHIVE_SUFFIX#-}"
+            artifact_version="${ARCHIVE_SUFFIX#-}-$version"
           fi
           echo "STASHFLOW_ARTIFACT_VERSION=$artifact_version" >> "$GITHUB_ENV"
 

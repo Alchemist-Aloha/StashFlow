@@ -12,11 +12,28 @@ import '../../providers/update_provider.dart';
 import '../../widgets/app_update_dialog.dart';
 import '../../../../../core/utils/app_log_store.dart';
 
-class SupportSettingsPage extends ConsumerWidget {
+class SupportSettingsPage extends ConsumerStatefulWidget {
   const SupportSettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SupportSettingsPage> createState() =>
+      _SupportSettingsPageState();
+}
+
+class _SupportSettingsPageState extends ConsumerState<SupportSettingsPage> {
+  @override
+  void initState() {
+    super.initState();
+    // Reuse an in-flight check, but never a previous visit's result.
+    if (!ref.read(appUpdateProvider).isLoading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.invalidate(appUpdateProvider);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return SettingsPageShell(
       title: l10n.settings_support_title,
@@ -29,6 +46,7 @@ class SupportSettingsPage extends ConsumerWidget {
             ref
                 .watch(appUpdateProvider)
                 .when(
+                  skipLoadingOnRefresh: false,
                   data: (updateInfo) {
                     if (updateInfo != null && updateInfo.isUpdateAvailable) {
                       final inApp = canInstallUpdateInApp(updateInfo);
