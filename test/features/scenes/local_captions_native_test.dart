@@ -7,9 +7,9 @@ import 'package:marian_native/marian_native.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_audio_decoder.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_worker.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/local_caption_model.dart';
+import 'package:offline_video_captions/caption_options.dart';
+import 'package:offline_video_captions/caption_worker.dart';
+import 'package:offline_video_captions/local_caption_model.dart';
 
 const _native = bool.fromEnvironment('RUN_LOCAL_CAPTION_NATIVE');
 const _models = String.fromEnvironment(

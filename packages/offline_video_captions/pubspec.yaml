@@ -1,0 +1,11 @@
+name: offline_video_captions
+description: Playback-aware offline caption scheduling, recognition, translation and model management.
+version: 0.1.0
+environment:
+  sdk: ^3.14.0
+dependencies:
+  crypto: ^3.0.8
+  dio: ^5.10.0
+  marian_native: ^1.0.0
+  path: ^1.9.1
+  sherpa_onnx: ^2.0.1

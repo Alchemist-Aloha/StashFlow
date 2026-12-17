@@ -8,12 +8,15 @@ import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../setup/presentation/providers/server_profiles_provider.dart';
 import '../../data/local_captions/caption_audio_decoder.dart';
-import '../../data/local_captions/caption_session.dart';
-import '../../data/local_captions/caption_worker.dart';
-import '../../data/local_captions/local_caption_model.dart';
+
+import 'package:offline_video_captions/caption_session.dart';
+import 'package:offline_video_captions/caption_worker.dart';
+import 'package:offline_video_captions/local_caption_model.dart';
+
 import 'local_caption_settings.dart';
 import 'video_player_provider.dart';
-export '../../data/local_captions/caption_session.dart'
+
+export 'package:offline_video_captions/caption_session.dart'
     show CaptionFrame, CaptionStatus;
 
 enum LocalCaptionMode { off, transcribe, translate }

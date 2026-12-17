@@ -5,8 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../features/scenes/data/repositories/stream_resolver.dart';
 import '../../../features/scenes/presentation/providers/player_controls_layout.dart';
 import '../../../features/scenes/presentation/providers/player_settings.dart';
-import '../../../features/scenes/data/local_captions/local_caption_model.dart';
-import '../../../features/scenes/data/local_captions/caption_options.dart';
+
+import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:offline_video_captions/caption_options.dart';
+
 import '../../utils/app_log_store.dart';
 
 final class AppConfigSettingException implements Exception {

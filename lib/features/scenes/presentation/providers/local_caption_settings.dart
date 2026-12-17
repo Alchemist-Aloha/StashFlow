@@ -9,10 +9,11 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../data/local_captions/caption_options.dart';
-import '../../data/local_captions/caption_model_catalog.dart';
-import '../../data/local_captions/local_caption_model.dart';
-import '../../data/local_captions/caption_model_store.dart';
+
+import 'package:offline_video_captions/caption_options.dart';
+import 'package:offline_video_captions/caption_model_catalog.dart';
+import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:offline_video_captions/caption_model_store.dart';
 
 const captionModelPreference = 'local_caption_model';
 const captionTranslationPreference = 'local_caption_translation_model';

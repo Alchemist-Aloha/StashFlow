@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/local_caption_model.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
+import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:offline_video_captions/caption_options.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stash_app_flutter/core/data/app_config/app_config_settings_registry.dart';
 

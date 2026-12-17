@@ -5,11 +5,11 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_cue.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_model_store.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_session.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/local_caption_model.dart';
+import 'package:offline_video_captions/caption_cue.dart';
+import 'package:offline_video_captions/caption_model_store.dart';
+import 'package:offline_video_captions/caption_options.dart';
+import 'package:offline_video_captions/caption_session.dart';
+import 'package:offline_video_captions/local_caption_model.dart';
 
 class _Adapter implements HttpClientAdapter {
   _Adapter(this.bytes);

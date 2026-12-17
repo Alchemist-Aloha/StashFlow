@@ -958,7 +958,7 @@ packages:
     source: hosted
     version: "1.3.0"
   marian_native:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: marian_native
       sha256: "075fee4272f36af2ba900c47a97f0daa3514a91090faa9e34c9491633e79e1f6"
@@ -1103,6 +1103,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.3.0"
+  offline_video_captions:
+    dependency: "direct main"
+    description:
+      path: "packages/offline_video_captions"
+      relative: true
+    source: path
+    version: "0.1.0"
   package_config:
     dependency: transitive
     description:
@@ -1472,7 +1479,7 @@ packages:
     source: hosted
     version: "3.0.0"
   sherpa_onnx:
-    dependency: "direct main"
+    dependency: "direct dev"
     description:
       name: sherpa_onnx
       sha256: c3e72726a08d381f97c5249608919e9b5c022d9296a0f8463c6d2c61d53d3a6c

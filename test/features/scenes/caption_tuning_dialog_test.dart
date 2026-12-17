@@ -5,7 +5,7 @@ import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/caption_model_picker.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
+import 'package:offline_video_captions/caption_options.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/local_caption_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/local_captions_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/video_controls/caption_tuning_dialog.dart';
