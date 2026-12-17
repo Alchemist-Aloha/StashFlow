@@ -9,11 +9,21 @@ import 'app_log_store.dart';
 
 final vttServiceProvider = Provider<VttService>((ref) {
   final apiKey = ref.watch(serverApiKeyProvider);
-  return VttService(apiKey: apiKey);
+  return VttService(
+    apiKey: apiKey,
+    server: Uri.parse(ref.watch(serverUrlProvider)),
+  );
 });
 
 class VttService {
-  VttService({this.apiKey, this._client});
+  VttService({required this._server, this.apiKey, this._client});
+  final Uri _server;
+  bool _trusted(Uri uri) =>
+      _server.host.isNotEmpty &&
+      uri.host == _server.host &&
+      uri.scheme == _server.scheme &&
+      uri.port == _server.port &&
+      (uri.scheme == 'https' || uri.scheme == 'http');
 
   final String? apiKey;
   final http.Client? _client;
@@ -24,6 +34,8 @@ class VttService {
     String vttUrl,
     Map<String, String>? headers,
   ) async {
+    final uri = Uri.tryParse(vttUrl);
+    if (uri == null || !_trusted(uri)) return null;
     var effectiveUrl = vttUrl;
     if (apiKey != null && apiKey!.isNotEmpty) {
       effectiveUrl = appendApiKey(vttUrl, apiKey!);
@@ -93,14 +105,15 @@ class VttService {
 
   List<SpriteInfo> _parseVtt(String body, String url) => [
     for (final cue in parseSprites(body, baseUri: Uri.parse(url)))
-      SpriteInfo(
-        url: appendApiKey(cue.uri.toString(), apiKey ?? ''),
-        start: cue.start,
-        end: cue.end,
-        x: cue.x,
-        y: cue.y,
-        w: cue.w,
-        h: cue.h,
-      ),
+      if (_trusted(cue.uri))
+        SpriteInfo(
+          url: appendApiKey(cue.uri.toString(), apiKey ?? ''),
+          start: cue.start,
+          end: cue.end,
+          x: cue.x,
+          y: cue.y,
+          w: cue.w,
+          h: cue.h,
+        ),
   ];
 }

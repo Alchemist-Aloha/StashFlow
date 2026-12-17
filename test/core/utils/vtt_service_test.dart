@@ -7,6 +7,40 @@ import 'package:stash_app_flutter/core/utils/vtt_service.dart';
 import 'package:stash_app_flutter/core/utils/app_log_store.dart';
 
 void main() {
+  test(
+    'rejects foreign VTT and sprite origins before sending credentials',
+    () async {
+      final server = Uri.parse('https://stash.test/graphql');
+      final service = VttService(
+        server: server,
+        apiKey: 'key',
+        client: MockClient((request) async {
+          expect(request.url.host, server.host);
+          return http.Response(
+            [
+              for (final file in [
+                '//foreign.test/a',
+                'http://stash.test/b',
+                'https://stash.test:444/c',
+                'relative.jpg',
+              ])
+                '00:00 --> 00:01\n$file#xywh=0,0,10,10\n',
+            ].join('\n'),
+            200,
+          );
+        }),
+      );
+      expect(
+        await service.fetchSpriteInfo('https://foreign.test/t.vtt', {}),
+        isNull,
+      );
+      final sprites = await service.fetchSpriteInfo(
+        'https://stash.test/t.vtt',
+        {},
+      );
+      expect(sprites!.single.url, 'https://stash.test/relative.jpg?apikey=key');
+    },
+  );
   test('VTT logs omit authenticated URLs and exception payloads', () async {
     final logger = AppLogStore.instance
       ..clear()
@@ -17,6 +51,7 @@ void main() {
         ..clear();
     });
     final service = VttService(
+      server: Uri.parse('https://stash.test'),
       apiKey: 'secret-test-key',
       client: MockClient((request) async {
         expect(request.url.queryParameters['apikey'], 'secret-test-key');
@@ -40,7 +75,10 @@ void main() {
       requestCount++;
       return responseCompleter.future;
     });
-    final service = VttService(client: client);
+    final service = VttService(
+      server: Uri.parse('https://example.com'),
+      client: client,
+    );
 
     final first = service.fetchSpriteInfo(
       'https://example.com/scene_thumbs.vtt',
@@ -75,7 +113,10 @@ void main() {
       requestCount++;
       return http.Response('temporary failure', 500);
     });
-    final service = VttService(client: client);
+    final service = VttService(
+      server: Uri.parse('https://example.com'),
+      client: client,
+    );
 
     final first = await service.fetchSpriteInfo(
       'https://example.com/scene_thumbs.vtt',

@@ -579,6 +579,8 @@ serialization differences.
 - Prefetch only the visible region plus a small forward buffer.
 - Deduplicate concurrent requests for the same URL and decode size.
 - Scene VTT sprites load only after a hover/scrub-capable interaction begins.
+  Only load VTT tracks and sprite URLs on the active server origin to keep
+  credentials out of third-party requests.
 - A scene card without a usable VTT must not intercept horizontal pan gestures.
 - Randomized strip ordering must remain stable across unrelated rebuilds.
 
