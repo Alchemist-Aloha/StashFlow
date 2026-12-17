@@ -17,6 +17,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  webvtt_sprites:
+    path: packages/webvtt_sprites
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2

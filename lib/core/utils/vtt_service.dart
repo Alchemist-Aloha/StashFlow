@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:webvtt_sprites/webvtt_sprites.dart';
 
 import '../../features/scenes/domain/entities/sprite_info.dart';
 import '../data/graphql/url_resolver.dart';
@@ -13,11 +14,6 @@ final vttServiceProvider = Provider<VttService>((ref) {
 
 class VttService {
   VttService({this.apiKey, this._client});
-
-  static final _spriteRegExp = RegExp(
-    r'^([^#]*)#xywh=(\d+),(\d+),(\d+),(\d+)$',
-    caseSensitive: false,
-  );
 
   final String? apiKey;
   final http.Client? _client;
@@ -95,79 +91,16 @@ class VttService {
     }
   }
 
-  List<SpriteInfo> _parseVtt(String vttBody, String vttUrl) {
-    final List<SpriteInfo> sprites = [];
-    final lines = vttBody.split('\n');
-
-    // Robust VTT parser for Stash sprite format
-    for (int i = 0; i < lines.length; i++) {
-      final line = lines[i].trim();
-      if (line.contains('-->')) {
-        final times = line.split('-->');
-        if (times.length == 2) {
-          final start = _parseTimestamp(times[0].trim());
-          final end = _parseTimestamp(times[1].trim());
-
-          // Look for the next non-empty line
-          String? spriteLine;
-          for (int j = i + 1; j < lines.length; j++) {
-            final nextLine = lines[j].trim();
-            if (nextLine.isNotEmpty) {
-              spriteLine = nextLine;
-              i = j; // Skip parsed lines in the outer loop
-              break;
-            }
-          }
-
-          if (spriteLine != null) {
-            final match = _spriteRegExp.firstMatch(spriteLine);
-            if (match != null) {
-              final spriteFile = match.group(1) ?? '';
-              final x = double.parse(match.group(2)!);
-              final y = double.parse(match.group(3)!);
-              final w = double.parse(match.group(4)!);
-              final h = double.parse(match.group(5)!);
-
-              // Resolve relative sprite URL
-              final vttUri = Uri.parse(vttUrl);
-              var spriteUrl = vttUri.resolve(spriteFile).toString();
-
-              if (apiKey != null && apiKey!.isNotEmpty) {
-                spriteUrl = appendApiKey(spriteUrl, apiKey!);
-              }
-
-              sprites.add(
-                SpriteInfo(
-                  url: spriteUrl,
-                  start: start,
-                  end: end,
-                  x: x,
-                  y: y,
-                  w: w,
-                  h: h,
-                ),
-              );
-            }
-          }
-        }
-      }
-    }
-
-    return sprites;
-  }
-
-  double _parseTimestamp(String timestamp) {
-    final parts = timestamp.split(':');
-    if (parts.length == 3) {
-      final hours = double.parse(parts[0]);
-      final minutes = double.parse(parts[1]);
-      final seconds = double.parse(parts[2]);
-      return hours * 3600 + minutes * 60 + seconds;
-    } else if (parts.length == 2) {
-      final minutes = double.parse(parts[0]);
-      final seconds = double.parse(parts[1]);
-      return minutes * 60 + seconds;
-    }
-    return 0.0;
-  }
+  List<SpriteInfo> _parseVtt(String body, String url) => [
+    for (final cue in parseSprites(body, baseUri: Uri.parse(url)))
+      SpriteInfo(
+        url: appendApiKey(cue.uri.toString(), apiKey ?? ''),
+        start: cue.start,
+        end: cue.end,
+        x: cue.x,
+        y: cue.y,
+        w: cue.w,
+        h: cue.h,
+      ),
+  ];
 }

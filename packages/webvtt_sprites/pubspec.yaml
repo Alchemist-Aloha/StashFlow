@@ -1,0 +1,5 @@
+name: webvtt_sprites
+description: Parse WebVTT thumbnail tracks into timed image regions.
+version: 0.1.0
+environment:
+  sdk: ^3.10.0
