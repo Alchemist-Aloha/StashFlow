@@ -34,7 +34,7 @@ import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
 import 'core/presentation/widgets/app_lock_gate.dart';
-import 'core/presentation/widgets/side_system_bar_inset.dart';
+import 'features/navigation/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
 import 'core/data/graphql/graphql_exception.dart';

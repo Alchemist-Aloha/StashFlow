@@ -21,9 +21,9 @@ import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/marquee_text.dart';
 import '../../../../core/presentation/widgets/pagination_feedback.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
-import '../../../scenes/presentation/widgets/video_controls/video_playback_controls.dart'
+import '../../../playback/presentation/widgets/video_controls/video_playback_controls.dart'
     show playerEdgeGradient, playerOverlayButtonStyle;
-import '../../../scenes/presentation/widgets/video_controls/video_progress_bar.dart'
+import '../../../playback/presentation/widgets/video_controls/video_progress_bar.dart'
     show PlayerCounterPill, playerProgressSliderTheme;
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/tv/tv_directional_slider.dart';

@@ -1,21 +1,21 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_session/audio_session.dart';
 import 'package:dart_cast/dart_cast.dart' as dc;
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show UncontrolledProviderScope;
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../../scenes/domain/entities/scene.dart';
 import '../../../scenes/domain/entities/scene_title_utils.dart';
+import 'global_player_state.dart';
+import 'notification_artwork_controller.dart';
+import 'player_pip_controller.dart';
 import 'playback_queue_provider.dart';
 import 'queue_playback_coordinator.dart';
 import '../../../scenes/presentation/providers/scene_details_provider.dart';
@@ -31,7 +31,7 @@ import 'playback_session_controller.dart';
 import 'playback_audio_focus.dart';
 import 'player_view_mode.dart';
 import 'player_settings.dart';
-import '../../../scenes/presentation/widgets/local_caption_overlay.dart';
+import '../widgets/local_caption_overlay.dart';
 import '../widgets/desktop_pip_window_stub.dart'
     if (dart.library.io) '../widgets/desktop_pip_window.dart';
 import '../../../../core/utils/pip_mode.dart';
@@ -48,16 +48,15 @@ import '../../../../core/presentation/providers/keybinds_provider.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
-part 'video_player_provider.g.dart';
-part 'player_pip_controller.dart';
-part 'notification_artwork_controller.dart';
+export 'global_player_state.dart';
 
-enum VideoEndBehavior { stop, loop, next }
+part 'video_player_provider.g.dart';
 
 /// Builds the authenticated external subtitle URL for a scene caption.
 String? resolveSceneSubtitleUrl({
   required ScenePaths paths,
   required String languageCode,
+  required Uri server,
   String? captionType,
   String apiKey = '',
 }) {
@@ -66,269 +65,20 @@ String? resolveSceneSubtitleUrl({
   final captionPath = paths.caption?.trim() ?? '';
   final vttPath = paths.vtt?.trim() ?? '';
   if (captionPath.isEmpty) {
-    return vttPath.isEmpty ? null : appendApiKey(vttPath, apiKey);
+    return vttPath.isEmpty
+        ? null
+        : appendApiKey(vttPath, apiKey, server: server);
   }
 
   final uri = Uri.parse(captionPath);
   final query = Map<String, String>.from(uri.queryParameters);
   if (languageCode.isNotEmpty) query['lang'] = languageCode;
   if (captionType?.isNotEmpty ?? false) query['type'] = captionType!;
-  return appendApiKey(uri.replace(queryParameters: query).toString(), apiKey);
-}
-
-/// Represents the global state of the video player.
-///
-/// This state is shared across the entire application, allowing the mini-player,
-/// full-screen player, and scene detail views to stay in sync.
-class GlobalPlayerState {
-  /// The scene that is currently loaded or playing.
-  final Scene? activeScene;
-
-  /// The underlying Player.
-  final Player? player;
-
-  /// The underlying VideoController.
-  final VideoController? videoController;
-
-  /// Whether the video is currently playing.
-  final bool isPlaying;
-
-  /// Whether the player is currently in full-screen mode.
-  final bool isFullScreen;
-
-  /// Whether the player is currently in Picture-in-Picture mode.
-  final bool isInPipMode;
-
-  /// MIME type of the current stream.
-  final String? streamMimeType;
-
-  /// Display label for the current stream (e.g., "Direct", "Transcoded").
-  final String? streamLabel;
-
-  /// Source identifier for the current stream.
-  final String? streamSource;
-
-  /// Whether the player is currently buffering.
-  final bool isBuffering;
-
-  /// The width of the video track.
-  final int? videoWidth;
-
-  /// The height of the video track.
-  final int? videoHeight;
-
-  /// Latency in milliseconds from initialization start to first frame.
-  final int? startupLatencyMs;
-
-  /// Whether a network prewarm was attempted for this scene.
-  final bool? prewarmAttempted;
-
-  /// Whether the prewarm attempt was successful.
-  final bool? prewarmSucceeded;
-
-  /// Latency of the prewarm attempt in milliseconds.
-  final int? prewarmLatencyMs;
-
-  /// User preference: how to behave when current playback ends.
-  final VideoEndBehavior playEndBehavior;
-
-  /// User preference: whether to show technical overlays on the video.
-  final bool showVideoDebugInfo;
-
-  /// Seconds that visible controls remain on screen during playback.
-  final int controlsAutoHideSeconds;
-
-  /// User preference: whether to keep audio playing when the app is backgrounded.
-  final bool enableBackgroundPlayback;
-
-  /// Android preference: pause local playback when another app takes focus.
-  final bool respectAudioFocus;
-
-  /// Currently selected subtitle language code. null if disabled.
-  final String? selectedSubtitleLanguage;
-
-  /// Currently selected subtitle type (e.g., 'vtt', 'srt').
-  final String? selectedSubtitleType;
-
-  /// User preference: default subtitle language code. 'none' if disabled.
-  final String defaultSubtitleLanguage;
-
-  /// User preference: subtitle font size.
-  final double subtitleFontSize;
-
-  /// User preference: subtitle vertical position (0.0 to 1.0 from bottom).
-  final double subtitlePositionBottomRatio;
-
-  /// User preference: subtitle text alignment ('left', 'center', 'right').
-  final String subtitleTextAlignment;
-
-  /// User preference: whether to allow gravity-controlled orientation rotation in fullscreen.
-  final bool videoGravityOrientation;
-
-  /// User preference: whether the miniplayer thumbnail should show the live video surface.
-  final bool useActualSceneVideoInMiniPlayer;
-
-  /// User preference: whether to start feed playback from a random position.
-  final bool feedStartRandom;
-
-  /// User preference: whether to resume playback from the last saved position.
-  final bool resumePlayPosition;
-
-  /// Current UI context where the video is being viewed.
-  final PlayerViewMode viewMode;
-  final FullscreenPhase fullscreenPhase;
-
-  /// Replacement route requested by a player-driven scene transition.
-  final String? navigationReplacementPath;
-
-  GlobalPlayerState({
-    this.activeScene,
-    this.player,
-    this.videoController,
-    this.isPlaying = false,
-    this.isFullScreen = false,
-    this.isInPipMode = false,
-    this.streamMimeType,
-    this.streamLabel,
-    this.streamSource,
-    this.isBuffering = false,
-    this.videoWidth,
-    this.videoHeight,
-    this.startupLatencyMs,
-    this.prewarmAttempted,
-    this.prewarmSucceeded,
-    this.prewarmLatencyMs,
-    this.playEndBehavior = VideoEndBehavior.stop,
-    this.showVideoDebugInfo = false,
-    this.controlsAutoHideSeconds = 2,
-    this.enableBackgroundPlayback = true,
-    this.respectAudioFocus = true,
-    this.videoGravityOrientation = true,
-    this.useActualSceneVideoInMiniPlayer = true,
-    this.feedStartRandom = false,
-    this.resumePlayPosition = true,
-    this.selectedSubtitleLanguage,
-    this.selectedSubtitleType,
-    this.defaultSubtitleLanguage = 'none',
-    this.subtitleFontSize = 18.0,
-    this.subtitlePositionBottomRatio = 0.15,
-    this.subtitleTextAlignment = 'center',
-    this.viewMode = PlayerViewMode.inline,
-    this.fullscreenPhase = FullscreenPhase.inline,
-    this.navigationReplacementPath,
-  });
-
-  /// The feed owns completion only while its promoted session is shown there.
-  /// Inline, fullscreen, and PiP completion belongs to the global player.
-  bool get completionHandledByFeed =>
-      streamSource == 'tiktok-promotion' &&
-      viewMode == PlayerViewMode.tiktok &&
-      !isInPipMode;
-
-  /// Creates a copy of the state with updated fields.
-  /// Use [clearActive] to explicitly reset the active scene and controller.
-  GlobalPlayerState copyWith({
-    Scene? activeScene,
-    Player? player,
-    VideoController? videoController,
-    bool? isPlaying,
-    bool? isFullScreen,
-    bool? isInPipMode,
-    String? streamMimeType,
-    String? streamLabel,
-    String? streamSource,
-    bool? isBuffering,
-    int? videoWidth,
-    int? videoHeight,
-    int? startupLatencyMs,
-    bool? prewarmAttempted,
-    bool? prewarmSucceeded,
-    int? prewarmLatencyMs,
-    VideoEndBehavior? playEndBehavior,
-    bool? showVideoDebugInfo,
-    int? controlsAutoHideSeconds,
-    bool? enableBackgroundPlayback,
-    bool? respectAudioFocus,
-    bool? videoGravityOrientation,
-    bool? useActualSceneVideoInMiniPlayer,
-    bool? feedStartRandom,
-    bool? resumePlayPosition,
-    String? selectedSubtitleLanguage,
-    String? selectedSubtitleType,
-    String? defaultSubtitleLanguage,
-    double? subtitleFontSize,
-    double? subtitlePositionBottomRatio,
-    String? subtitleTextAlignment,
-    PlayerViewMode? viewMode,
-    FullscreenPhase? fullscreenPhase,
-    String? navigationReplacementPath,
-    bool clearActive = false,
-    bool clearSubtitle = false,
-    bool clearNavigationReplacement = false,
-  }) {
-    return GlobalPlayerState(
-      activeScene: clearActive ? null : (activeScene ?? this.activeScene),
-      player: clearActive ? null : (player ?? this.player),
-      videoController: clearActive
-          ? null
-          : (videoController ?? this.videoController),
-      isPlaying: isPlaying ?? this.isPlaying,
-      isFullScreen: isFullScreen ?? this.isFullScreen,
-      isInPipMode: isInPipMode ?? this.isInPipMode,
-      streamMimeType: clearActive
-          ? null
-          : (streamMimeType ?? this.streamMimeType),
-      streamLabel: clearActive ? null : (streamLabel ?? this.streamLabel),
-      streamSource: clearActive ? null : (streamSource ?? this.streamSource),
-      isBuffering: isBuffering ?? this.isBuffering,
-      videoWidth: clearActive ? null : (videoWidth ?? this.videoWidth),
-      videoHeight: clearActive ? null : (videoHeight ?? this.videoHeight),
-      startupLatencyMs: clearActive
-          ? null
-          : (startupLatencyMs ?? this.startupLatencyMs),
-      prewarmAttempted: clearActive
-          ? null
-          : (prewarmAttempted ?? this.prewarmAttempted),
-      prewarmSucceeded: clearActive
-          ? null
-          : (prewarmSucceeded ?? this.prewarmSucceeded),
-      prewarmLatencyMs: clearActive
-          ? null
-          : (prewarmLatencyMs ?? this.prewarmLatencyMs),
-      playEndBehavior: playEndBehavior ?? this.playEndBehavior,
-      showVideoDebugInfo: showVideoDebugInfo ?? this.showVideoDebugInfo,
-      controlsAutoHideSeconds:
-          controlsAutoHideSeconds ?? this.controlsAutoHideSeconds,
-      enableBackgroundPlayback:
-          enableBackgroundPlayback ?? this.enableBackgroundPlayback,
-      respectAudioFocus: respectAudioFocus ?? this.respectAudioFocus,
-      videoGravityOrientation:
-          videoGravityOrientation ?? this.videoGravityOrientation,
-      useActualSceneVideoInMiniPlayer:
-          useActualSceneVideoInMiniPlayer ??
-          this.useActualSceneVideoInMiniPlayer,
-      feedStartRandom: feedStartRandom ?? this.feedStartRandom,
-      resumePlayPosition: resumePlayPosition ?? this.resumePlayPosition,
-      selectedSubtitleLanguage: clearSubtitle
-          ? null
-          : (selectedSubtitleLanguage ?? this.selectedSubtitleLanguage),
-      selectedSubtitleType: clearSubtitle
-          ? null
-          : (selectedSubtitleType ?? this.selectedSubtitleType),
-      defaultSubtitleLanguage:
-          defaultSubtitleLanguage ?? this.defaultSubtitleLanguage,
-      subtitleFontSize: subtitleFontSize ?? this.subtitleFontSize,
-      subtitlePositionBottomRatio:
-          subtitlePositionBottomRatio ?? this.subtitlePositionBottomRatio,
-      subtitleTextAlignment:
-          subtitleTextAlignment ?? this.subtitleTextAlignment,
-      viewMode: viewMode ?? this.viewMode,
-      fullscreenPhase: fullscreenPhase ?? this.fullscreenPhase,
-      navigationReplacementPath: clearNavigationReplacement
-          ? null
-          : (navigationReplacementPath ?? this.navigationReplacementPath),
-    );
-  }
+  return appendApiKey(
+    uri.replace(queryParameters: query).toString(),
+    apiKey,
+    server: server,
+  );
 }
 
 /// A centralized notifier managing the global video player lifecycle.
@@ -366,11 +116,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Internal flag to track the last speed reported to the media handler.
   double? _lastSpeed;
 
-  late final _artwork = _NotificationArtworkController(
+  late final _artwork = NotificationArtworkController(
     ref,
     () => state.activeScene?.id,
   );
-  late final _pip = _PlayerPipController(
+  late final _pip = PlayerPipController(
     ref,
     () => state,
     (next) => state = next,
@@ -451,12 +201,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       WidgetsBinding.instance.removeObserver(this);
       _localPlayToken++;
       unawaited(_audioFocus.dispose().catchError(_logAudioFocusError));
-      PipMode.isInPipMode.removeListener(_pip._onPipModeChanged);
+      PipMode.isInPipMode.removeListener(_pip.onPipModeChanged);
       PipMode.clearWindowedHandlers();
-      final pipFullscreenExit = _pip._pipFullscreenExit;
-      if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
-        pipFullscreenExit.complete(false);
-      }
+      _pip.completeFullscreenExit(false);
       unawaited(DesktopPipWindowSession.close());
       _artwork.clear();
       _activityTracker.dispose();
@@ -469,18 +216,18 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       );
     });
 
-    PipMode.isInPipMode.addListener(_pip._onPipModeChanged);
-    _pip._autoPip =
+    PipMode.isInPipMode.addListener(_pip.onPipModeChanged);
+    _pip.autoPip =
         ref
             .read(sharedPreferencesProvider)
             .getBool(PlayerSettingsStore.autoPipKey) ??
         false;
     listenSelf((_, next) {
-      _pip._syncAutoPip(next);
+      _pip.syncAutoPip(next);
       _syncSystemMediaControls(next);
     });
     ref.listen(castServiceProvider, (previous, next) {
-      if (previous?.isCasting != next.isCasting) _pip._syncAutoPip(state);
+      if (previous?.isCasting != next.isCasting) _pip.syncAutoPip(state);
     });
     if (PipMode.isWindowed) {
       PipMode.configureWindowedHandlers(
@@ -591,16 +338,16 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   /// Whether leaving the app moves a playing scene to Android PiP.
-  bool get autoPip => _pip._autoPip;
+  bool get autoPip => _pip.autoPip;
 
   void setAutoPip(bool value) {
-    _pip._autoPip = value;
+    _pip.autoPip = value;
     unawaited(
       ref
           .read(sharedPreferencesProvider)
           .setBool(PlayerSettingsStore.autoPipKey, value),
     );
-    _pip._syncAutoPip(state);
+    _pip.syncAutoPip(state);
   }
 
   /// Re-reads the Android system media controls preference.
@@ -711,7 +458,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   /// Whether the video-only presentation is being prepared for PiP entry.
   /// Mobile fullscreen must defer orientation changes until this request ends.
-  bool get isPreparingPip => _pip._pipRequestInFlight;
+  bool get isPreparingPip => _pip.isRequestInFlight;
 
   Future<bool> requestEnterPip({double? aspectRatio}) =>
       _pip.requestEnterPip(aspectRatio: aspectRatio);
@@ -789,6 +536,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           languageCode: languageCode,
           captionType: captionType,
           apiKey: ref.read(serverApiKeyProvider),
+          server: Uri.parse(ref.read(serverUrlProvider)),
         );
         if (subtitleUrl != null) {
           await player.setSubtitleTrack(SubtitleTrack.uri(subtitleUrl));
@@ -848,7 +596,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     state = state.copyWith(
       isFullScreen: true,
       viewMode:
-          !_pip._pipRequestInFlight && state.viewMode == PlayerViewMode.tiktok
+          !_pip.isRequestInFlight && state.viewMode == PlayerViewMode.tiktok
           ? PlayerViewMode.tiktok
           : PlayerViewMode.fullscreen,
       fullscreenPhase: FullscreenPhase.entering,
@@ -882,10 +630,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       viewMode: PlayerViewMode.inline,
       fullscreenPhase: FullscreenPhase.inline,
     );
-    final pipFullscreenExit = _pip._pipFullscreenExit;
-    if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
-      pipFullscreenExit.complete(true);
-    }
+    _pip.completeFullscreenExit(true);
   }
 
   void markFullscreenExitFailed() {
@@ -894,10 +639,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       viewMode: PlayerViewMode.fullscreen,
       fullscreenPhase: FullscreenPhase.fullscreen,
     );
-    final pipFullscreenExit = _pip._pipFullscreenExit;
-    if (pipFullscreenExit != null && !pipFullscreenExit.isCompleted) {
-      pipFullscreenExit.complete(false);
-    }
+    _pip.completeFullscreenExit(false);
   }
 
   /// Synchronizes the background navigation to match the currently active scene.
@@ -1096,6 +838,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             languageCode: effectiveSubtitleLanguage,
             captionType: effectiveSubtitleType,
             apiKey: ref.read(serverApiKeyProvider),
+            server: Uri.parse(ref.read(serverUrlProvider)),
           );
     if (subtitleUrl != null) {
       AppLogStore.instance.add(
@@ -1862,7 +1605,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
     final player = state.player;
     if (player != null) {
-      _pip._updateAndroidPipAspectRatio();
+      _pip.updateAndroidPipAspectRatio();
       final activeSceneId = state.activeScene?.id;
       final isInitialized = player.state.width != null;
       if (activeSceneId != null &&

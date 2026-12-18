@@ -112,10 +112,12 @@ final webMediaUrlProvider = Provider<String Function(String url)>((ref) {
   if (!kIsWeb) return (url) => url;
   final authState = ref.watch(authProvider);
   final apiKey = ref.watch(serverApiKeyProvider);
+  final server = Uri.parse(ref.watch(serverUrlProvider));
   return (url) => applyWebMediaAuthFallback(
     url: url,
     authMode: authState.mode,
     apiKey: apiKey,
+    graphqlEndpoint: server,
     username: authState.username,
     password: authState.password,
   );

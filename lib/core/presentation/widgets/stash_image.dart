@@ -453,7 +453,7 @@ class StashImage extends ConsumerWidget {
         url: imageUrl,
         authMode: authState.mode,
         apiKey: apiKey,
-        graphqlEndpoint: Uri.tryParse(serverUrl),
+        graphqlEndpoint: Uri.parse(serverUrl),
       );
 
       return _StashWebImageProvider(effectiveUrl, headers: headers);
@@ -573,7 +573,7 @@ class StashImage extends ConsumerWidget {
         url: imageUrl!,
         authMode: authState.mode,
         apiKey: apiKey,
-        graphqlEndpoint: Uri.tryParse(serverUrl),
+        graphqlEndpoint: Uri.parse(serverUrl),
       );
 
       return Image(

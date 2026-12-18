@@ -5,10 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../galleries/presentation/gallery_location.dart';
-import '../../../../core/presentation/providers/related_entities_provider.dart';
+import '../../../related_entities/presentation/providers/related_entities_provider.dart';
 import '../../../../core/presentation/widgets/entity_links_section.dart';
 import '../../../../core/presentation/widgets/meta_row.dart';
-import '../../../../core/presentation/widgets/related_entities.dart';
+import '../../../related_entities/presentation/widgets/related_entities.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';

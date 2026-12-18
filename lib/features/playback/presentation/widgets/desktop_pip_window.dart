@@ -11,7 +11,7 @@ import 'package:multiview_desktop/multiview_desktop.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/pip_mode.dart';
-import '../../../scenes/presentation/widgets/video_controls/video_progress_bar.dart';
+import 'video_controls/video_progress_bar.dart';
 import '../../../../core/utils/app_log_store.dart';
 
 /// Shorter side of the smallest desktop PiP window the user can resize to.

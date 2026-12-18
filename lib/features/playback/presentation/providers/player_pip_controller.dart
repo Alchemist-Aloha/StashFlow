@@ -1,8 +1,21 @@
-part of 'video_player_provider.dart';
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../../core/data/services/cast_service.dart';
+import '../../../../core/utils/pip_mode.dart';
+import 'global_player_state.dart';
+import 'player_view_mode.dart';
 
 /// Owns PiP transitions; the player remains the source of presentation state.
-final class _PlayerPipController {
-  _PlayerPipController(
+///
+/// [readState]/[writeState] proxy the owning notifier's state. The owner must
+/// forward [onPipModeChanged], call [syncAutoPip] on state changes, and report
+/// fullscreen-exit outcomes through [completeFullscreenExit].
+final class PlayerPipController {
+  PlayerPipController(
     this.ref,
     this.readState,
     this.writeState,
@@ -24,18 +37,30 @@ final class _PlayerPipController {
   bool _pipRequestInFlight = false;
   Completer<bool>? _pipFullscreenExit;
   double? _lastAndroidPipRatio;
-  bool _autoPip = false;
+
+  /// Whether leaving the app moves a playing scene to Android PiP.
+  bool autoPip = false;
+
+  /// Whether a PiP entry request is being prepared.
+  bool get isRequestInFlight => _pipRequestInFlight;
+
+  /// Resolves a pending windowed-PiP fullscreen exit, if any.
+  void completeFullscreenExit(bool exited) {
+    final exit = _pipFullscreenExit;
+    if (exit != null && !exit.isCompleted) exit.complete(exited);
+  }
+
   // NaN = never sent, null = disarmed.
   double? _armedAutoPipRatio = double.nan;
   DateTime? _lastPipRequestAt;
   static const Duration _pipRequestCooldown = Duration(milliseconds: 700);
 
   /// Keeps Android's auto-PiP armed exactly while a scene plays locally.
-  void _syncAutoPip(GlobalPlayerState next) {
+  void syncAutoPip(GlobalPlayerState next) {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     final player = next.player;
     final armed =
-        _autoPip &&
+        autoPip &&
         next.enableBackgroundPlayback &&
         player != null &&
         next.activeScene != null &&
@@ -49,7 +74,7 @@ final class _PlayerPipController {
     unawaited(PipMode.setAutoPip(ratio));
   }
 
-  void _onPipModeChanged() {
+  void onPipModeChanged() {
     final nextInPip = PipMode.isInPipMode.value;
     final wasInPip = state.isInPipMode;
     if (nextInPip &&
@@ -73,7 +98,7 @@ final class _PlayerPipController {
     if (!nextInPip) {
       _lastAndroidPipRatio = null;
     } else {
-      _updateAndroidPipAspectRatio();
+      updateAndroidPipAspectRatio();
     }
 
     if (wasInPip && !nextInPip) {
@@ -189,7 +214,7 @@ final class _PlayerPipController {
     }
   }
 
-  void _updateAndroidPipAspectRatio() {
+  void updateAndroidPipAspectRatio() {
     if (PipMode.isWindowed || !PipMode.isInPipMode.value) return;
     final player = state.player;
     if (player == null) return;

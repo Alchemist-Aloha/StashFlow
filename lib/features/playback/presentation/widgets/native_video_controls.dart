@@ -15,11 +15,11 @@ import 'package:vector_math/vector_math_64.dart' show Vector3;
 import 'package:go_router/go_router.dart';
 import 'package:screen_brightness/screen_brightness.dart';
 
-import '../../../scenes/presentation/widgets/video_controls/video_progress_bar.dart';
-import '../../../scenes/presentation/widgets/video_controls/video_debug_overlay.dart';
+import 'video_controls/video_progress_bar.dart';
+import 'video_controls/video_debug_overlay.dart';
 import '../providers/player_controls_layout.dart';
-import '../../../scenes/presentation/widgets/video_controls/video_playback_controls.dart';
-import '../../../scenes/presentation/widgets/video_controls/player_gesture_feedback.dart';
+import 'video_controls/video_playback_controls.dart';
+import 'video_controls/player_gesture_feedback.dart';
 import '../../../../core/presentation/providers/desktop_capabilities_provider.dart';
 import '../../../../core/presentation/providers/desktop_settings_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
@@ -36,8 +36,8 @@ import '../providers/video_player_provider.dart';
 import '../providers/playback_queue_provider.dart';
 import '../../../../core/utils/pip_mode.dart';
 import '../../../../core/utils/system_media_volume.dart';
-import '../../../scenes/presentation/widgets/playlist_floating_panel.dart';
-import '../../../scenes/presentation/widgets/scrubbing_preview.dart';
+import 'playlist_floating_panel.dart';
+import 'scrubbing_preview.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 

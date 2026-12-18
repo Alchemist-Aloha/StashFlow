@@ -39,7 +39,7 @@ Greedy image prefetching replaced with viewport-aware logic:
 
 ### Interaction-driven VTT Loading
 
-VTT sprite sheets in [`vtt_service.dart`](../../lib/core/utils/vtt_service.dart) are now loaded on demand:
+VTT sprite sheets in [`vtt_service.dart`](../../lib/features/scenes/data/repositories/vtt_service.dart) are now loaded on demand:
 
 - Requests are deduplicated with an in-flight tracking map (`_inFlight`) to eliminate redundant network calls.
 - Cached results are reused across lookups.

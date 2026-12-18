@@ -15,7 +15,7 @@ import 'package:stash_app_flutter/features/setup/presentation/widgets/settings_p
 
 import '../../../../../helpers/test_helpers.dart' as helpers;
 
-import 'package:stash_app_flutter/features/scenes/presentation/providers/local_caption_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/local_caption_settings.dart';
 
 class _NoDownloadedModels extends LocalCaptionSettingsNotifier {
   @override

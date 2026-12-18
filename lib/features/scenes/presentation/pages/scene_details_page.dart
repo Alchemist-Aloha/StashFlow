@@ -33,7 +33,7 @@ import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
-import '../../../../core/presentation/widgets/related_entities.dart';
+import '../../../related_entities/presentation/widgets/related_entities.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';

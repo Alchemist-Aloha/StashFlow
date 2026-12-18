@@ -67,15 +67,28 @@ void main() {
   });
 
   group('appendApiKey', () {
+    final server = Uri.parse('http://example.com/graphql');
+
+    test('leaves urls outside the server origin unchanged', () {
+      for (final url in [
+        'http://evil.test/image',
+        'https://example.com/image',
+        'http://example.com:8080/image',
+        'not-a-url',
+      ]) {
+        expect(appendApiKey(url, 'key', server: server), url);
+      }
+    });
+
     test('appends apikey to url without existing parameters', () {
       final url = 'http://example.com/image';
-      final result = appendApiKey(url, 'mykey');
+      final result = appendApiKey(url, 'mykey', server: server);
       expect(result, 'http://example.com/image?apikey=mykey');
     });
 
     test('appends apikey to url with existing parameters', () {
       final url = 'http://example.com/image?foo=bar';
-      final result = appendApiKey(url, 'mykey');
+      final result = appendApiKey(url, 'mykey', server: server);
       // order might depend on implementation, but Uri.replace usually appends
       expect(result, contains('apikey=mykey'));
       expect(result, contains('foo=bar'));
@@ -83,19 +96,13 @@ void main() {
 
     test('returns original url if api key is empty', () {
       final url = 'http://example.com/image';
-      expect(appendApiKey(url, ''), url);
-      expect(appendApiKey(url, '  '), url);
-    });
-
-    test('handles invalid urls gracefully', () {
-      final url = 'not-a-url';
-      final result = appendApiKey(url, 'key');
-      expect(result, 'not-a-url?apikey=key');
+      expect(appendApiKey(url, '', server: server), url);
+      expect(appendApiKey(url, '  ', server: server), url);
     });
 
     test('overwrites existing apikey query value', () {
       final url = 'http://example.com/image?apikey=old&x=1';
-      final result = appendApiKey(url, 'new');
+      final result = appendApiKey(url, 'new', server: server);
       expect(result, contains('apikey=new'));
       expect(result, contains('x=1'));
       expect(result, isNot(contains('apikey=old')));
@@ -166,12 +173,14 @@ void main() {
       },
     );
 
-    test('does not inject userInfo for cross-origin url', () {
+    test('does not attach credentials to cross-origin urls', () {
       const url = 'https://cdn.host.tld/gallery/11/cover?t=1';
       final result = applyWebMediaAuthFallback(
         url: url,
         authMode: AuthMode.basic,
-        apiKey: '',
+        apiKey: 'key123',
+        username: 'alice',
+        password: 'secret',
         graphqlEndpoint: endpoint,
       );
       expect(result, url);

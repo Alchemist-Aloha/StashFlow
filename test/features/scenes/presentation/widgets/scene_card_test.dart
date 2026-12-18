@@ -18,7 +18,7 @@ import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart'
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
-import 'package:stash_app_flutter/core/utils/vtt_service.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/vtt_service.dart';
 
 class MockVttService implements VttService {
   MockVttService({this.hasSprites = true, this.fetchResult});

@@ -579,8 +579,10 @@ serialization differences.
 - Prefetch only the visible region plus a small forward buffer.
 - Deduplicate concurrent requests for the same URL and decode size.
 - Scene VTT sprites load only after a hover/scrub-capable interaction begins.
-  Only load VTT tracks and sprite URLs on the active server origin to keep
-  credentials out of third-party requests.
+  Credentials (API key query parameter, Basic user info, media auth headers)
+  are only attached to URLs on the active server origin (`isServerOrigin` in
+  `url_resolver.dart`); VTT tracks and sprites elsewhere are skipped and
+  logged.
 - A scene card without a usable VTT must not intercept horizontal pan gestures.
 - Randomized strip ordering must remain stable across unrelated rebuilds.
 
@@ -967,8 +969,14 @@ widgets must never compete for ownership.
 Responsibilities:
 
 - `lib/features/playback/` owns the media engine, queue, playback settings,
-  controls, PiP, and shared player surface. Scene pages and inline acquisition
-  stay in `features/scenes/`.
+  controls, offline captions, PiP, notification artwork, and shared player
+  surface. Scene pages, scene cards, sprites, and inline acquisition stay in
+  `features/scenes/`. Playback may use scenes' domain entities, repositories,
+  and list/detail providers to resolve what to play; scenes presentation embeds
+  playback widgets. No other feature may reach into playback internals.
+- `GlobalPlayerState` lives in `global_player_state.dart`; PiP transitions and
+  notification artwork are separate controllers that `PlayerState` drives
+  through their public APIs.
 - `video_player_provider.dart` owns session lifecycle and global player state.
   Closing or leaving a paused scene saves a changed resume position, including
   a seek back to zero. Checkpoints for the same scene are written in order so

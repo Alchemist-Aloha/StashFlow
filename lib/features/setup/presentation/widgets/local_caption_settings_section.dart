@@ -6,9 +6,9 @@ import '../../../../core/presentation/theme/app_theme.dart';
 
 import 'package:offline_video_captions/local_caption_model.dart';
 
-import '../../../scenes/presentation/providers/local_caption_settings.dart';
-import '../../../scenes/presentation/providers/local_captions_provider.dart';
-import '../../../scenes/presentation/widgets/local_caption_labels.dart';
+import '../../../playback/presentation/providers/local_caption_settings.dart';
+import '../../../playback/presentation/providers/local_captions_provider.dart';
+import '../../../playback/presentation/widgets/local_caption_labels.dart';
 import 'caption_model_picker.dart';
 import 'settings_page_shell.dart';
 

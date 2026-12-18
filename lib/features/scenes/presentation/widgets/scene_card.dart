@@ -21,10 +21,10 @@ import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
 import '../pages/scene_info_page.dart';
 import '../providers/scene_playback_position_provider.dart';
-import 'scrubbing_preview.dart';
+import '../../../playback/presentation/widgets/scrubbing_preview.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
-import '../../../../core/utils/vtt_service.dart';
+import '../../data/repositories/vtt_service.dart';
 import '../../../../core/utils/format_duration.dart';
 
 enum _VttAvailability { unknown, checking, available, unavailable }

@@ -20,7 +20,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/playb
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/playlist_floating_panel.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/playlist_floating_panel.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/tiktok_scenes_view.dart';
@@ -28,7 +28,7 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
 import '../../integration_navigation_test.dart' show createTestScene;
-import '../scenes/presentation/widgets/native_video_controls_test.dart'
+import '../playback/presentation/widgets/native_video_controls_test.dart'
     show FakeVideoController, FakePlayer;
 
 import 'package:media_kit/media_kit.dart' as mk;

@@ -42,7 +42,7 @@ import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_l
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/player_surface.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/video_controls/video_progress_bar.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/video_progress_bar.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/main.dart' as app;
 import 'package:wakelock_plus/wakelock_plus.dart';

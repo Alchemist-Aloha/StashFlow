@@ -29,7 +29,7 @@ Release date: 2026-04-25
 - **Grid / UI:** [lib/core/presentation/widgets/grid_card.dart](lib/core/presentation/widgets/grid_card.dart)
 - **Scene details / sheet:** [lib/features/scenes/presentation/pages/scene_info_page.dart](lib/features/scenes/presentation/pages/scene_info_page.dart)
 - **Scene card / scrubber:** [lib/features/scenes/presentation/widgets/scene_card.dart](lib/features/scenes/presentation/widgets/scene_card.dart)
-- **VTT utilities:** [lib/core/utils/vtt_service.dart](lib/core/utils/vtt_service.dart)
+- **VTT utilities:** [lib/features/scenes/data/repositories/vtt_service.dart](lib/features/scenes/data/repositories/vtt_service.dart)
 - **Providers (width/height mapping):**
   - [lib/features/performers/presentation/providers/performer_media_provider.dart](lib/features/performers/presentation/providers/performer_media_provider.dart)
   - [lib/features/performers/presentation/providers/performer_galleries_provider.dart](lib/features/performers/presentation/providers/performer_galleries_provider.dart)

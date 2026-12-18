@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences/util/legacy_to_async_migration_util.dart';
 
+import '../../utils/app_log_store.dart';
+
 SharedPreferencesWithCache? _cache;
 Future<SharedPreferencesWithCache>? _opening;
 
@@ -36,10 +38,20 @@ Future<SharedPreferencesWithCache> _open() async {
     migrationCompletedKey: marker,
   );
   // Do not leave a second plaintext copy after secure storage takes ownership.
-  for (final key in legacy.getKeys()) {
+  // Best effort: a stuck legacy store must not block startup; retried next run.
+  for (final key in legacy.getKeys().toList()) {
     if (key == 'server_api_key' || key.startsWith('secure_fallback_')) {
-      if (!await legacy.remove(key)) {
-        throw StateError('Failed to remove legacy credentials');
+      try {
+        if (!await legacy.remove(key)) {
+          throw StateError('remove returned false');
+        }
+      } on Object catch (error, stackTrace) {
+        AppLogStore.instance.addError(
+          'removeLegacyCredential',
+          error,
+          stackTrace,
+          source: 'preferences_cache',
+        );
       }
     }
   }

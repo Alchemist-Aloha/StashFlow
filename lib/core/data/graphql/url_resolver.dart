@@ -47,16 +47,28 @@ String appendBasicAuth(String url, String username, String password) {
   return uri.replace(userInfo: '$encodedUser:$encodedPass').toString();
 }
 
+/// Whether [url] is on the active Stash [server]'s origin.
+///
+/// Credentials (API keys, Basic user info, auth headers) may only be attached
+/// to such URLs, so a server-supplied link cannot leak them to a third party.
+bool isServerOrigin(Uri url, Uri server) =>
+    server.host.isNotEmpty &&
+    (url.scheme == 'https' || url.scheme == 'http') &&
+    url.scheme == server.scheme &&
+    url.host.toLowerCase() == server.host.toLowerCase() &&
+    url.port == server.port;
+
 /// Appends an API key to the given [url] as a query parameter.
 ///
 /// This is used to allow external system components (like the Android notification shade)
-/// to access media assets that normally require authentication.
-String appendApiKey(String url, String apiKey) {
+/// to access media assets that normally require authentication. URLs outside
+/// the [server] origin are returned unchanged.
+String appendApiKey(String url, String apiKey, {required Uri server}) {
   final trimmedApiKey = apiKey.trim();
   if (trimmedApiKey.isEmpty) return url;
 
   final uri = Uri.tryParse(url);
-  if (uri == null) return url;
+  if (uri == null || !isServerOrigin(uri, server)) return url;
 
   // Stash uses 'apikey' as the query parameter for authentication.
   final newParams = Map<String, dynamic>.from(uri.queryParameters);
@@ -90,17 +102,19 @@ String applyWebMediaAuthFallback({
   required String url,
   required AuthMode authMode,
   required String apiKey,
+  required Uri graphqlEndpoint,
   String? username,
   String? password,
-  Uri? graphqlEndpoint,
 }) {
   final trimmedUrl = url.trim();
   if (trimmedUrl.isEmpty) return trimmedUrl;
+  final uri = Uri.tryParse(trimmedUrl);
+  if (uri == null || !isServerOrigin(uri, graphqlEndpoint)) return trimmedUrl;
 
   // Priority: If we have an API key, it's our best fallback for the URL itself.
   final trimmedApiKey = apiKey.trim();
   if (trimmedApiKey.isNotEmpty) {
-    return appendApiKey(trimmedUrl, trimmedApiKey);
+    return appendApiKey(trimmedUrl, trimmedApiKey, server: graphqlEndpoint);
   }
 
   if (authMode == AuthMode.basic && username != null && password != null) {
