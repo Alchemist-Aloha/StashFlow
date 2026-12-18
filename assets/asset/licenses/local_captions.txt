@@ -44,7 +44,7 @@ SOFTWARE.
 
 
 Downloaded OPUS-MT/Zipformer weights retain their upstream model cards in each model directory.
-Model sources and pinned revisions: lib/features/scenes/data/local_captions/local_caption_model.dart
+Model sources and pinned revisions: packages/offline_video_captions/lib/src/models/local_caption_model.dart
 
 ===== CTranslate2 =====
 MIT License
