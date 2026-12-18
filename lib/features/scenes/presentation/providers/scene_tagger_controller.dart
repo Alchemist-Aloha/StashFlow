@@ -8,6 +8,7 @@ import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../performers/data/repositories/graphql_performer_repository.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
+import '../../data/repositories/graphql_scene_scrape_repository.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';
@@ -44,6 +45,7 @@ final class TaggerApplySkipped extends TaggerApplyOutcome {
 class SceneTaggerController extends ChangeNotifier {
   SceneTaggerController({
     required this.sceneRepository,
+    required this.scrapeRepository,
     required this.performers,
     required this.prefs,
     required String? profileId,
@@ -61,6 +63,7 @@ class SceneTaggerController extends ChangeNotifier {
   static const pageSizeOptions = [10, 25, 50, 100];
 
   final GraphQLSceneRepository sceneRepository;
+  final GraphQLSceneScrapeRepository scrapeRepository;
   final GraphQLPerformerRepository performers;
   final SharedPreferencesWithCache prefs;
   final String Function() readQuery;
@@ -334,7 +337,7 @@ class SceneTaggerController extends ChangeNotifier {
     for (final scene in _scenes) {
       if (_stopRequested) break;
       try {
-        final matches = await sceneRepository.scrapeSingleScene(
+        final matches = await scrapeRepository.scrapeSingleScene(
           stashBoxEndpoint: stashBoxEndpoint,
           sceneId: scene.id,
         );
@@ -389,7 +392,7 @@ class SceneTaggerController extends ChangeNotifier {
         for (final scene in candidates) {
           if (_stopRequested) break;
           try {
-            final matches = await sceneRepository.scrapeSingleScene(
+            final matches = await scrapeRepository.scrapeSingleScene(
               stashBoxEndpoint: stashBoxEndpoint,
               sceneId: scene.id,
             );
@@ -506,7 +509,7 @@ class SceneTaggerController extends ChangeNotifier {
         }
         if (!_disposed) onPerformersCreated();
       }
-      await sceneRepository.saveScrapedScene(
+      await scrapeRepository.saveScrapedScene(
         sceneId: scene.id,
         scraped: scraped,
         mergeValues: true,

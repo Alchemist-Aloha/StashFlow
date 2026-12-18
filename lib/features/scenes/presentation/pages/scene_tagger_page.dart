@@ -47,6 +47,7 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       .findAll(mode: 'SCENES', fromRaw: SceneSavedFilterConfig.fromRaw);
   late final SceneTaggerController _tagger = SceneTaggerController(
     sceneRepository: ref.read(sceneRepositoryProvider),
+    scrapeRepository: ref.read(sceneScrapeRepositoryProvider),
     performers: ref.read(performerRepositoryProvider),
     prefs: ref.read(sharedPreferencesProvider),
     profileId: ref.read(activeProfileProvider)?.id,

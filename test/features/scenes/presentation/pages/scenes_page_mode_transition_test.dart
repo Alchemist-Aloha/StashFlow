@@ -6,13 +6,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scene_deduplication.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraper.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scenes_page.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
@@ -93,57 +90,11 @@ class _FakeGraphQLSceneRepository extends Fake
   Future<void> deleteSceneMarker(String markerId) async {}
 
   @override
-  Future<List<Scraper>> listScrapers({required List<String> types}) async => [];
-
-  @override
-  Future<List<ScrapedScene>> scrapeSingleScene({
-    String? scraperId,
-    String? stashBoxEndpoint,
-    String? sceneId,
-    String? query,
-  }) async => [];
-
-  @override
-  Future<ScrapedScene?> scrapeSceneURL(String url) async => null;
-
-  @override
-  Future<void> generatePhash(String sceneId) async {}
-
-  @override
-  Future<void> saveScrapedScene({
-    required String sceneId,
-    required dynamic scraped,
-    bool mergeValues = false,
-    List<String>? performerIds,
-    List<String>? tagIds,
-    String? studioId,
-  }) async {}
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async => {};
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async => {};
-
-  @override
   Future<void> deleteScene(
     String id, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {}
-
-  @override
-  Future<List<SceneDuplicateGroup>> findDuplicateScenes({
-    int distance = 0,
-    double durationDiff = 1,
-  }) async => [];
-
-  @override
-  Future<int> countScenesMissingPhash() async => 0;
 }
 
 class _TestSceneTiktokLayout extends SceneTiktokLayout {

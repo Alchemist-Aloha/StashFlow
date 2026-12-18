@@ -1,3 +1,5 @@
+import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_duplicate_repository.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_scrape_repository.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,7 +58,10 @@ abstract class MockRepositoryState<T> extends Fake {
 }
 
 class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
-    implements GraphQLSceneRepository {
+    implements
+        GraphQLSceneRepository,
+        GraphQLSceneScrapeRepository,
+        GraphQLSceneDuplicateRepository {
   String? deletedSceneId;
   bool? deletedSceneDeleteFile;
   bool? deletedSceneDeleteGenerated;
@@ -281,22 +286,6 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
       for (final scene in data)
         if (scene.id == sceneId) scene.copyWith(organized: true) else scene,
     ];
-  }
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
-  }
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
   }
 
   @override

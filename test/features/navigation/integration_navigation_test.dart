@@ -23,10 +23,8 @@ import 'package:stash_app_flutter/features/performers/domain/entities/performer.
 import 'package:stash_app_flutter/features/navigation/presentation/router.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scene_deduplication.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraper.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
@@ -34,7 +32,6 @@ import 'package:stash_app_flutter/features/setup/presentation/providers/navigati
 
 import '../../helpers/test_helpers.dart';
 
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_details_page.dart';
 
 // Helper to create a Scene with all required fields for testing
@@ -178,57 +175,11 @@ class LocalMockGraphQLSceneRepository extends Fake
   Future<void> deleteSceneMarker(String markerId) async {}
 
   @override
-  Future<List<Scraper>> listScrapers({required List<String> types}) async => [];
-
-  @override
-  Future<List<ScrapedScene>> scrapeSingleScene({
-    String? scraperId,
-    String? stashBoxEndpoint,
-    String? sceneId,
-    String? query,
-  }) async => [];
-
-  @override
-  Future<ScrapedScene?> scrapeSceneURL(String url) async => null;
-
-  @override
-  Future<void> generatePhash(String sceneId) async {}
-
-  @override
-  Future<void> saveScrapedScene({
-    required String sceneId,
-    required ScrapedScene scraped,
-    bool mergeValues = false,
-    List<String>? performerIds,
-    List<String>? tagIds,
-    String? studioId,
-  }) async {}
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async => {};
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async => {};
-
-  @override
   Future<void> deleteScene(
     String id, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {}
-
-  @override
-  Future<List<SceneDuplicateGroup>> findDuplicateScenes({
-    int distance = 0,
-    double durationDiff = 1,
-  }) async => [];
-
-  @override
-  Future<int> countScenesMissingPhash() async => 0;
 }
 
 class LocalMockGraphQLGroupRepository implements GraphQLGroupRepository {

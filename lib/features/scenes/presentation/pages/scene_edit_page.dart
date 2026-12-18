@@ -195,12 +195,12 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
       List<ScrapedScene> results = [];
       if (scrapeRequest.url != null) {
         final res = await ref
-            .read(sceneRepositoryProvider)
+            .read(sceneScrapeRepositoryProvider)
             .scrapeSceneURL(scrapeRequest.url!);
         if (res != null) results = [res];
       } else {
         results = await ref
-            .read(sceneRepositoryProvider)
+            .read(sceneScrapeRepositoryProvider)
             .scrapeSingleScene(
               scraperId: scrapeRequest.scraperId,
               stashBoxEndpoint: scrapeRequest.stashBoxEndpoint,
@@ -350,7 +350,9 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
   Future<void> _generatePhash() async {
     setState(() => _isScraping = true);
     try {
-      await ref.read(sceneRepositoryProvider).generatePhash(widget.scene.id);
+      await ref
+          .read(sceneScrapeRepositoryProvider)
+          .generatePhash(widget.scene.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.scenes_phash_started)),

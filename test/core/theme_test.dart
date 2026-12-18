@@ -7,21 +7,18 @@ void main() {
   group('AppTheme', () {
     const seedColor = Colors.deepPurple;
 
-    test(
-      'buildTheme returns dark theme with AMOLED black when useTrueBlack is true',
-      () {
-        final theme = AppTheme.buildTheme(
-          Brightness.dark,
-          seedColor,
-          useTrueBlack: true,
-        );
+    test('buildTheme returns dark theme with AMOLED black when useTrueBlack is true', () {
+      final theme = AppTheme.buildTheme(
+        Brightness.dark,
+        seedColor,
+        useTrueBlack: true,
+      );
 
-        expect(theme.brightness, Brightness.dark);
-        expect(theme.scaffoldBackgroundColor, Colors.black);
-        expect(theme.colorScheme.surface, Colors.black);
-        expect(theme.colorScheme.surfaceContainer, Colors.black);
-      },
-    );
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.scaffoldBackgroundColor, Colors.black);
+      expect(theme.colorScheme.surface, Colors.black);
+      expect(theme.colorScheme.surfaceContainer, Colors.black);
+    });
 
     test(
       'buildTheme returns standard dark theme when useTrueBlack is false',

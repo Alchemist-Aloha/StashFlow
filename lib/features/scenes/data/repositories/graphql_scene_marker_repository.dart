@@ -11,9 +11,7 @@ class GraphQLSceneMarkerRepository {
 
   final GraphQLClient _client;
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('https://localhost/graphql');
+  Uri get _graphqlEndpoint => graphqlEndpointOf(_client);
   Future<List<SceneMarkerSummary>> findSceneMarkers({
     int? page,
     int? perPage,

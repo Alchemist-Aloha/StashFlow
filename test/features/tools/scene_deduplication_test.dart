@@ -227,6 +227,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           sceneRepositoryProvider.overrideWithValue(repo),
+          sceneScrapeRepositoryProvider.overrideWithValue(repo),
+          sceneDuplicateRepositoryProvider.overrideWithValue(repo),
         ],
         child: MaterialApp(
           locale: const Locale.fromSubtags(
@@ -270,6 +272,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           sceneRepositoryProvider.overrideWithValue(repo),
+          sceneScrapeRepositoryProvider.overrideWithValue(repo),
+          sceneDuplicateRepositoryProvider.overrideWithValue(repo),
         ],
         child: MaterialApp(
           localizationsDelegates: appLocalizationsDelegates,
@@ -325,6 +329,8 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             sceneRepositoryProvider.overrideWithValue(repo),
+            sceneScrapeRepositoryProvider.overrideWithValue(repo),
+            sceneDuplicateRepositoryProvider.overrideWithValue(repo),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -369,6 +375,8 @@ void main() {
           overrides: [
             sharedPreferencesProvider.overrideWithValue(prefs),
             sceneRepositoryProvider.overrideWithValue(repo),
+            sceneScrapeRepositoryProvider.overrideWithValue(repo),
+            sceneDuplicateRepositoryProvider.overrideWithValue(repo),
           ],
           child: MaterialApp(
             localizationsDelegates: appLocalizationsDelegates,
@@ -428,6 +436,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           sceneRepositoryProvider.overrideWithValue(repo),
+          sceneScrapeRepositoryProvider.overrideWithValue(repo),
+          sceneDuplicateRepositoryProvider.overrideWithValue(repo),
         ],
         child: MaterialApp.router(
           localizationsDelegates: appLocalizationsDelegates,

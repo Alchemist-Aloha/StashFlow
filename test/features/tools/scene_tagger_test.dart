@@ -423,6 +423,8 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           sceneRepositoryProvider.overrideWithValue(repo),
+          sceneScrapeRepositoryProvider.overrideWithValue(repo),
+          sceneDuplicateRepositoryProvider.overrideWithValue(repo),
           stashBoxEndpointsProvider.overrideWith(
             (ref) async => [
               StashBoxEndpoint(
@@ -1374,6 +1376,8 @@ Future<void> _pumpSceneTagger(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         sceneRepositoryProvider.overrideWithValue(repo),
+        sceneScrapeRepositoryProvider.overrideWithValue(repo),
+        sceneDuplicateRepositoryProvider.overrideWithValue(repo),
         if (performers != null)
           performerRepositoryProvider.overrideWithValue(performers),
         stashBoxEndpointsProvider.overrideWith((ref) async => stashBoxes),

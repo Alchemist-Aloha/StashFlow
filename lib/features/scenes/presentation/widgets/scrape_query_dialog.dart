@@ -11,7 +11,7 @@ final availableScrapersProvider = FutureProvider.family<List<Scraper>, String>((
   ref,
   type,
 ) {
-  return ref.read(sceneRepositoryProvider).listScrapers(types: [type]);
+  return ref.read(sceneScrapeRepositoryProvider).listScrapers(types: [type]);
 });
 
 class ScrapeRequest {

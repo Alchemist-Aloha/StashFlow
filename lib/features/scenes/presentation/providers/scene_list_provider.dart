@@ -1,3 +1,6 @@
+import '../../data/repositories/graphql_scene_duplicate_repository.dart';
+import '../../data/repositories/graphql_scene_scrape_repository.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -25,6 +28,16 @@ final sceneRepositoryProvider = Provider<GraphQLSceneRepository>((ref) {
   final client = ref.watch(graphqlClientProvider);
   return GraphQLSceneRepository(client);
 });
+
+final sceneScrapeRepositoryProvider = Provider<GraphQLSceneScrapeRepository>(
+  (ref) => GraphQLSceneScrapeRepository(ref.watch(graphqlClientProvider)),
+);
+
+final sceneDuplicateRepositoryProvider =
+    Provider<GraphQLSceneDuplicateRepository>(
+      (ref) =>
+          GraphQLSceneDuplicateRepository(ref.watch(graphqlClientProvider)),
+    );
 
 final sceneRandomSeedProvider = listRandomSeedProvider('scene');
 

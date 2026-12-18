@@ -73,7 +73,7 @@ class _SceneDeduplicationPageState
   }
 
   Future<_SceneDeduplicationData> _load() async {
-    final repository = ref.read(sceneRepositoryProvider);
+    final repository = ref.read(sceneDuplicateRepositoryProvider);
     final results = await Future.wait([
       repository.findDuplicateScenes(
         distance: _distance,

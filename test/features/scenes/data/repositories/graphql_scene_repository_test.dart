@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_scrape_repository.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
@@ -297,7 +298,7 @@ void main() {
             'sceneUpdate': {'__typename': 'Scene', 'id': '1'},
           },
         );
-        final repo = GraphQLSceneRepository(client);
+        final repo = GraphQLSceneScrapeRepository(client);
         Future<Map<String, dynamic>> save(
           List<String> performers,
           List<String> tags,
@@ -340,7 +341,7 @@ void main() {
             'sceneUpdate': {'__typename': 'Scene', 'id': 'scene-1'},
           },
         );
-        final repository = GraphQLSceneRepository(client);
+        final repository = GraphQLSceneScrapeRepository(client);
 
         await repository.saveScrapedScene(
           sceneId: 'scene-1',
