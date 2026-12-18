@@ -2,17 +2,12 @@ import '../../../../core/data/preferences/one_time_tips.dart';
 import '../widgets/image_swipe_direction_dialog.dart';
 
 import 'dart:async';
-import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
@@ -33,19 +28,17 @@ import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/desktop_fullscreen.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../galleries/presentation/providers/gallery_details_provider.dart';
-import '../../../galleries/presentation/providers/gallery_list_provider.dart';
 import '../../domain/entities/image.dart' as entity;
 import '../providers/image_list_provider.dart';
 import '../providers/image_browser_context.dart';
 import '../widgets/image_details_bottom_sheet.dart';
 import '../widgets/image_clip_player.dart';
+import '../widgets/image_gallery_saver.dart';
+import '../widgets/image_neighbour_cache.dart';
+import '../widgets/image_rating_dialog.dart';
+import '../widgets/slideshow_settings_dialog.dart';
 import '../widgets/zoomable_image.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
-import '../../../../core/utils/gal_error_message.dart';
-
-enum _SlideshowDirection { forward, backward }
-
-enum _RatingTarget { image, gallery }
 
 class ImageFullscreenPage extends ConsumerStatefulWidget {
   final String imageId;
@@ -58,7 +51,6 @@ class ImageFullscreenPage extends ConsumerStatefulWidget {
 }
 
 class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
-  static const _ratingTargetGalleryKey = 'image_rating_target_gallery';
   static const _imageFullscreenVerticalSwipeKey =
       'image_fullscreen_vertical_swipe';
   static const _manualNavigationTransition = Duration(milliseconds: 180);
@@ -68,13 +60,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   String? _zoomedImageId;
   // Bumped by a failed image's retry so its provider and widget reload.
   final Map<String, int> _imageRetries = {};
-  // Listeners pin the previous and next images decoded, beyond the image
-  // cache's byte budget, so paging either way shows them without a decode.
-  final Map<String, (ImageStream, ImageStreamListener)> _decodedNeighbours = {};
-
-  /// RGBA bytes the pinned neighbours may hold together (about two 8 MP
-  /// images); unknown dimensions count as zero.
-  static const _neighbourDecodeBudgetBytes = 64 * 1024 * 1024;
+  final _neighbours = ImageNeighbourCache();
   Timer? _slideshowTimer;
   final _keyboardFocusNode = FocusNode(debugLabel: 'image_keyboard_shortcuts');
   FocusNode? _tvHeaderFocusNode;
@@ -93,10 +79,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
   // Desktop opens windowed; the header button owns window fullscreen.
   bool _desktopFullscreen = false;
   bool _isSlideshowPlaying = false;
-  Duration _slideshowInterval = const Duration(seconds: 3);
-  Duration _slideshowTransition = const Duration(milliseconds: 380);
-  bool _slideshowLoop = true;
-  _SlideshowDirection _slideshowDirection = _SlideshowDirection.forward;
+  SlideshowSettings _slideshow = defaultSlideshowSettings;
   Offset? _pointerDownPosition;
   DateTime? _pointerDownTime;
   bool _ignoreNextOverlayToggle = false;
@@ -171,7 +154,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     _tvHeaderFocusNode?.dispose();
     _tvFooterFocusNode?.dispose();
     _pageController.dispose();
-    _releaseDecodedNeighbours((_) => true);
+    _neighbours.dispose();
     _exitFullScreen();
     super.dispose();
   }
@@ -215,7 +198,8 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
             TvQuickAction(
               icon: Icons.star_rounded,
               label: context.l10n.common_rate,
-              onSelected: () => unawaited(_showRatingDialog(image)),
+              onSelected: () =>
+                  unawaited(showImageRatingDialog(context, ref, image)),
             ),
             TvQuickAction(
               icon: Icons.water_drop_outlined,
@@ -414,7 +398,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
         .read(imageFullscreenCurrentIdProvider.notifier)
         .setCurrent(items[index].id);
     setState(() => _currentIndex = index);
-    _warmAdjacentFiles(items, index, headers);
+    _neighbours.update(context, ref, items, index, headers);
 
     if (!_standalone && index >= items.length - 5) {
       unawaited(
@@ -443,15 +427,15 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
       return;
     }
 
-    final delta = _slideshowDirection == _SlideshowDirection.forward ? 1 : -1;
+    final delta = _slideshow.direction == SlideshowDirection.forward ? 1 : -1;
     var targetIndex = _currentIndex + delta;
 
     if (targetIndex < 0 || targetIndex >= itemCount) {
-      if (!_slideshowLoop) {
+      if (!_slideshow.loop) {
         _stopSlideshow();
         return;
       }
-      targetIndex = _slideshowDirection == _SlideshowDirection.forward
+      targetIndex = _slideshow.direction == SlideshowDirection.forward
           ? 0
           : itemCount - 1;
     }
@@ -459,7 +443,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     unawaited(
       _pageController.animateToPage(
         targetIndex,
-        duration: _slideshowTransition,
+        duration: _slideshow.transition,
         curve: Curves.easeInOutCubic,
       ),
     );
@@ -470,7 +454,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
 
     _slideshowTimer?.cancel();
     setState(() => _isSlideshowPlaying = true);
-    _slideshowTimer = Timer.periodic(_slideshowInterval, (_) {
+    _slideshowTimer = Timer.periodic(_slideshow.interval, (_) {
       _advanceSlideshow(itemCount);
     });
   }
@@ -526,152 +510,6 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     _pageController.jumpToPage(lastIndex);
   }
 
-  Future<void> _saveImageToGallery(entity.Image? image) async {
-    if (image == null) return;
-
-    final imageUrl = image.paths.image ?? image.paths.preview;
-    if (imageUrl == null || imageUrl.isEmpty) return;
-
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.saving_image),
-        duration: const Duration(seconds: 1),
-      ),
-    );
-
-    try {
-      if (kIsWeb) return;
-      final headers = ref.read(mediaHeadersProvider);
-
-      final bool isLinux = Platform.isLinux;
-      final Directory baseDir = isLinux
-          ? (await getDownloadsDirectory() ?? await getTemporaryDirectory())
-          : await getTemporaryDirectory();
-
-      debugPrint('Saving image from URL: $imageUrl');
-      final response = await Dio().get<List<int>>(
-        imageUrl,
-        options: Options(headers: headers, responseType: ResponseType.bytes),
-      );
-
-      final bytes = response.data;
-      if (bytes == null || bytes.isEmpty) {
-        throw Exception('Failed to download image bytes: empty response');
-      }
-      final contentType = response.headers.value('content-type');
-      debugPrint(
-        'Downloaded ${bytes.length} bytes, Content-Type: $contentType',
-      );
-
-      // Determine extension from Content-Type
-      String extension = image.isClip
-          ? image.files.first.path.split('.').last.toLowerCase()
-          : (image.isGif ? 'gif' : 'jpg');
-      if (!RegExp(r'^[a-z0-9]{1,10}$').hasMatch(extension)) {
-        extension = image.isClip ? 'mp4' : 'jpg';
-      }
-      if (contentType != null) {
-        if (contentType.contains('video/mp4')) {
-          extension = 'mp4';
-        } else if (contentType.contains('video/webm')) {
-          extension = 'webm';
-        } else if (contentType.contains('webp')) {
-          extension = 'webp';
-        } else if (contentType.contains('png')) {
-          extension = 'png';
-        } else if (contentType.contains('gif')) {
-          extension = 'gif';
-        } else if (contentType.contains('jpeg') ||
-            contentType.contains('jpg')) {
-          extension = 'jpg';
-        }
-      }
-
-      final name = 'stash_${image.id}.$extension';
-      final savePath = '${baseDir.path}/$name';
-      final file = File(savePath);
-      await file.writeAsBytes(bytes);
-
-      if (isLinux) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.common_saved_to(savePath)),
-              action: SnackBarAction(
-                label: context.l10n.common_show,
-                onPressed: () => launchUrl(Uri.file(baseDir.path)),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      // Check photo-library permission on platforms supported by Gal.
-      bool hasPermission = await Gal.hasPermission(toAlbum: true);
-      debugPrint('Gal.hasPermission(toAlbum: true): $hasPermission');
-      if (!hasPermission) {
-        hasPermission = await Gal.requestPermission(toAlbum: true);
-        debugPrint('Gal.requestPermission(toAlbum: true): $hasPermission');
-      }
-
-      if (!hasPermission) {
-        throw Exception('Gallery access denied');
-      }
-
-      try {
-        debugPrint('Saving to gallery via putImage: $savePath');
-        if (image.isClip) {
-          await Gal.putVideo(savePath, album: 'StashFlow');
-        } else {
-          await Gal.putImage(savePath, album: 'StashFlow');
-        }
-      } finally {
-        if (await file.exists()) {
-          await file.delete();
-          debugPrint('Cleaned up temporary file: $savePath');
-        }
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(context.l10n.saved_to_album)));
-      }
-    } on GalException catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'saveImageToGallery',
-        e,
-        stackTrace,
-        source: 'image_fullscreen_page',
-      );
-      final message = galErrorMessage(e.type);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.gallery_error(message))),
-        );
-      }
-    } on Exception catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'saveImageToGallery',
-        e,
-        stackTrace,
-        source: 'image_fullscreen_page',
-      );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.failed_to_save(context.requestErrorMessage(e)),
-            ),
-          ),
-        );
-      }
-    }
-  }
-
   Future<void> _toggleSlideshow(int itemCount) async {
     if (_isSlideshowPlaying) {
       _stopSlideshow();
@@ -686,303 +524,10 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
       return;
     }
 
-    double intervalSeconds = _slideshowInterval.inMilliseconds / 1000;
-    double transitionMs = _slideshowTransition.inMilliseconds.toDouble();
-    bool loop = _slideshowLoop;
-    _SlideshowDirection direction = _slideshowDirection;
-
-    final shouldStart = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: Text(context.l10n.images_slideshow_start_title),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      context.l10n.images_slideshow_interval(intervalSeconds),
-                    ),
-                    TvDirectionalSlider(
-                      child: Slider(
-                        value: intervalSeconds,
-                        min: 1,
-                        max: 15,
-                        divisions: 28,
-                        label: context.l10n.images_slideshow_interval(
-                          intervalSeconds,
-                        ),
-                        onChanged: (v) {
-                          setDialogState(() => intervalSeconds = v);
-                        },
-                      ),
-                    ),
-                    SizedBox(height: context.dimensions.spacingSmall),
-                    Text(
-                      context.l10n.images_slideshow_transition_ms(
-                        transitionMs.round(),
-                      ),
-                    ),
-                    TvDirectionalSlider(
-                      child: Slider(
-                        value: transitionMs,
-                        min: 120,
-                        max: 1400,
-                        divisions: 32,
-                        label: context.l10n.images_slideshow_transition_ms(
-                          transitionMs.round(),
-                        ),
-                        onChanged: (v) {
-                          setDialogState(() => transitionMs = v);
-                        },
-                      ),
-                    ),
-                    SizedBox(height: context.dimensions.spacingSmall),
-                    SegmentedButton<_SlideshowDirection>(
-                      segments: [
-                        ButtonSegment<_SlideshowDirection>(
-                          value: _SlideshowDirection.forward,
-                          label: Text(context.l10n.common_forward),
-                          icon: Icon(Icons.arrow_downward_rounded),
-                        ),
-                        ButtonSegment<_SlideshowDirection>(
-                          value: _SlideshowDirection.backward,
-                          label: Text(context.l10n.common_backward),
-                          icon: Icon(Icons.arrow_upward_rounded),
-                        ),
-                      ],
-                      selected: <_SlideshowDirection>{direction},
-                      onSelectionChanged: (selection) {
-                        setDialogState(() => direction = selection.first);
-                      },
-                    ),
-                    SizedBox(height: context.dimensions.spacingSmall),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(context.l10n.images_slideshow_loop_title),
-                      value: loop,
-                      onChanged: (v) {
-                        setDialogState(() => loop = v);
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(false),
-                  child: Text(context.l10n.common_cancel),
-                ),
-                FilledButton.icon(
-                  onPressed: () => Navigator.of(dialogContext).pop(true),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(context.l10n.common_start),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    if (shouldStart != true || !mounted) return;
-
-    setState(() {
-      _slideshowInterval = Duration(
-        milliseconds: (intervalSeconds * 1000).round(),
-      );
-      _slideshowTransition = Duration(milliseconds: transitionMs.round());
-      _slideshowLoop = loop;
-      _slideshowDirection = direction;
-    });
+    final settings = await showSlideshowSettingsDialog(context, _slideshow);
+    if (settings == null || !mounted) return;
+    setState(() => _slideshow = settings);
     _startSlideshow(itemCount);
-  }
-
-  Future<void> _showRatingDialog(entity.Image image) async {
-    // Rating dialog supports both image-level and gallery-level rating updates.
-    // The last chosen target is persisted so repeated rating workflows are fast.
-    final prefs = ref.read(sharedPreferencesProvider);
-    final galleryId = ref.read(imageFilterStateProvider).galleryId;
-    final canRateGallery = galleryId != null;
-
-    var target =
-        (prefs.getBool(_ratingTargetGalleryKey) ?? false) && canRateGallery
-        ? _RatingTarget.gallery
-        : _RatingTarget.image;
-    var rating = image.rating100 ?? 0;
-
-    if (target == _RatingTarget.gallery && galleryId != null) {
-      try {
-        final gallery = await ref
-            .read(galleryRepositoryProvider)
-            .getGalleryById(galleryId, refresh: true);
-        rating = gallery.rating100 ?? 0;
-      } on Exception catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'showRatingDialog',
-          error,
-          stackTrace,
-          source: 'image_fullscreen_page',
-        );
-        rating = 0;
-      }
-    }
-
-    if (!mounted) return;
-
-    final result = await showDialog<(_RatingTarget, int)>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              scrollable: true,
-              title: Text(context.l10n.common_rate),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SegmentedButton<_RatingTarget>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment<_RatingTarget>(
-                        value: _RatingTarget.image,
-                        icon: Icon(Icons.image_outlined),
-                        label: Text(context.l10n.common_image),
-                      ),
-                      ButtonSegment<_RatingTarget>(
-                        value: _RatingTarget.gallery,
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: Text(context.l10n.common_gallery),
-                        enabled: canRateGallery,
-                      ),
-                    ],
-                    selected: <_RatingTarget>{target},
-                    onSelectionChanged: (selection) async {
-                      final nextTarget = selection.first;
-                      var nextRating = image.rating100 ?? 0;
-
-                      if (nextTarget == _RatingTarget.gallery &&
-                          galleryId != null) {
-                        try {
-                          final gallery = await ref
-                              .read(galleryRepositoryProvider)
-                              .getGalleryById(galleryId, refresh: true);
-                          nextRating = gallery.rating100 ?? 0;
-                        } on Exception catch (error, stackTrace) {
-                          AppLogStore.instance.addError(
-                            'showRatingDialog',
-                            error,
-                            stackTrace,
-                            source: 'image_fullscreen_page',
-                          );
-                          nextRating = 0;
-                        }
-                      }
-
-                      if (!dialogContext.mounted) return;
-                      setDialogState(() {
-                        target = nextTarget;
-                        rating = nextRating;
-                      });
-                    },
-                  ),
-                  if (!canRateGallery) ...[
-                    SizedBox(height: context.dimensions.spacingSmall),
-                    Text(
-                      context.l10n.images_gallery_rating_unavailable,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                  SizedBox(height: context.dimensions.spacingMedium),
-                  RatingPicker(
-                    rating100: rating,
-                    onChanged: (value) {
-                      setDialogState(() => rating = value);
-                    },
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: Text(context.l10n.common_cancel),
-                ),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop((target, rating));
-                  },
-                  child: Text(context.l10n.common_apply),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    if (result == null || !mounted) return;
-
-    final selectedTarget = result.$1;
-    final selectedRating = result.$2;
-    await prefs.setBool(
-      _ratingTargetGalleryKey,
-      selectedTarget == _RatingTarget.gallery,
-    );
-
-    try {
-      if (selectedTarget == _RatingTarget.image) {
-        await ref
-            .read(imageChangedProvider.notifier)
-            .updateRating(image, selectedRating);
-      } else {
-        if (galleryId == null) {
-          throw Exception('No gallery context available.');
-        }
-        final repository = ref.read(galleryRepositoryProvider);
-        await repository.updateGalleryRating(galleryId, selectedRating);
-        final updatedGallery = await repository.getGalleryById(
-          galleryId,
-          refresh: true,
-        );
-        if (!mounted) return;
-        ref
-            .read(galleryListProvider.notifier)
-            .updateGalleryInList(updatedGallery);
-        ref.invalidate(galleryDetailsProvider(galleryId));
-      }
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            selectedTarget == _RatingTarget.image
-                ? context.l10n.image_rating_updated
-                : context.l10n.gallery_rating_updated,
-          ),
-        ),
-      );
-    } on Exception catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'showRatingDialog',
-        e,
-        stackTrace,
-        source: 'image_fullscreen_page',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.details_failed_update_rating(
-              context.requestErrorMessage(e),
-            ),
-          ),
-        ),
-      );
-    }
   }
 
   Future<void> _incrementOCount(entity.Image image) async {
@@ -1008,71 +553,6 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
     } finally {
       if (mounted) setState(() => _pendingOCounts.remove(image.id));
     }
-  }
-
-  void _warmAdjacentFiles(
-    List<entity.Image> items,
-    int index,
-    Map<String, String> headers,
-  ) {
-    _keepNeighboursDecoded(items, index, headers);
-    if (kIsWeb) return;
-
-    // Warm raw files on disk; only the direct neighbours are decoded.
-    for (final i in [index + 1, index + 2, index - 1]) {
-      if (i < 0 || i >= items.length || items[i].isClip) continue;
-      final url = items[i].paths.image ?? items[i].paths.preview;
-      if (url == null || url.isEmpty) continue;
-      StashImage.cacheManager
-          .getFileStream(url, headers: headers)
-          .drain<void>()
-          .ignore();
-    }
-  }
-
-  void _keepNeighboursDecoded(
-    List<entity.Image> items,
-    int index,
-    Map<String, String> headers,
-  ) {
-    // Next before previous, so forward paging wins when the budget is tight.
-    // Neighbours that do not fit stay warm on disk and decode on arrival.
-    var budget = _neighbourDecodeBudgetBytes;
-    final wanted = <String>{};
-    for (final i in [index + 1, index - 1]) {
-      if (i < 0 || i >= items.length || items[i].isClip) continue;
-      final url = items[i].paths.image ?? items[i].paths.preview;
-      if (url == null || url.isEmpty) continue;
-      final file = items[i].files.firstOrNull;
-      final bytes = file == null ? 0 : file.width * file.height * 4;
-      if (bytes > budget) continue;
-      budget -= bytes;
-      wanted.add(url);
-    }
-    // Pin new neighbours before releasing old ones: the page just left is
-    // still mounted, so its decoded image is reused as the new previous.
-    final configuration = createLocalImageConfiguration(context);
-    for (final url in wanted) {
-      if (_decodedNeighbours.containsKey(url)) continue;
-      final stream = StashImage.provider(
-        ref,
-        url,
-        headers: headers,
-      ).resolve(configuration);
-      // The visible page reports load errors; this listener only pins.
-      final listener = ImageStreamListener((_, _) {}, onError: (_, _) {});
-      stream.addListener(listener);
-      _decodedNeighbours[url] = (stream, listener);
-    }
-    _releaseDecodedNeighbours((url) => !wanted.contains(url));
-  }
-
-  void _releaseDecodedNeighbours(bool Function(String url) test) {
-    _decodedNeighbours.removeWhere((url, entry) {
-      if (!test(url)) return false;
-      entry.$1.removeListener(entry.$2);
-      return true;
-    });
   }
 
   Future<void> _retryImage(
@@ -1218,7 +698,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
                   style: buttonStyle,
                   onPressed: currentImage == null
                       ? null
-                      : () => _showRatingDialog(currentImage),
+                      : () => showImageRatingDialog(context, ref, currentImage),
                 ),
                 IconButton(
                   key: const Key('image_o_count_button'),
@@ -1358,7 +838,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
             icon: const Icon(Icons.download_rounded),
             onPressed: currentImage == null
                 ? null
-                : () => _saveImageToGallery(currentImage),
+                : () => saveImageToGallery(context, ref, currentImage),
             tooltip: context.l10n.common_download,
           ),
         IconButton(
@@ -1560,7 +1040,7 @@ class _ImageFullscreenPageState extends ConsumerState<ImageFullscreenPage> {
             ref
                 .read(imageFullscreenCurrentIdProvider.notifier)
                 .setCurrent(items[_currentIndex].id);
-            _warmAdjacentFiles(items, _currentIndex, headers);
+            _neighbours.update(context, ref, items, _currentIndex, headers);
           });
         }
 

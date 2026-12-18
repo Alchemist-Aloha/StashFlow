@@ -695,13 +695,18 @@ void main() {
     );
 
     test('warms adjacent files and decodes only direct neighbours', () {
-      final source = File(
+      final page = File(
         'lib/features/images/presentation/pages/image_fullscreen_page.dart',
+      ).readAsStringSync();
+      final source = File(
+        'lib/features/images/presentation/widgets/image_neighbour_cache.dart',
       ).readAsStringSync();
 
       expect(
-        source,
-        contains('_warmAdjacentFiles(items, _currentIndex, headers);'),
+        page,
+        contains(
+          '_neighbours.update(context, ref, items, _currentIndex, headers);',
+        ),
       );
       expect(source, contains('StashImage.cacheManager'));
       expect(source, contains('.drain<void>()'));
