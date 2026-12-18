@@ -7,6 +7,8 @@
 /// password login shares one origin, as when Stash serves the web build:
 ///
 /// ```bash
+/// # Start the seeded server with STASH_EXTERNAL_HOST=http://localhost:8099
+/// # so its absolute media URLs go through the same proxy as GraphQL.
 /// chromedriver --port=4444 &
 /// cp test_driver/web_dev_config.yaml web_dev_config.yaml
 /// set -a; source ../stash-test-server/stash-test-server.env; set +a
@@ -177,7 +179,7 @@ Future<List<(String, String)>> _extraImageIds(WidgetTester tester) async {
         query ExtraImages {
           findImages(
             image_filter: { path: { value: "e2e-", modifier: INCLUDES } }
-          ) { images { id files { path } } }
+          ) { images { id files { path } paths { image } } }
         }
       '''),
       fetchPolicy: FetchPolicy.networkOnly,
@@ -186,14 +188,22 @@ Future<List<(String, String)>> _extraImageIds(WidgetTester tester) async {
   expect(result.exception, isNull);
   final found = result.data!['findImages'] as Map<String, dynamic>;
   final images = (found['images'] as List).cast<Map<String, dynamic>>();
-  String idOf(String name) =>
-      images.firstWhere(
-            (image) => (image['files'] as List)
-                .cast<Map<String, dynamic>>()
-                .any((file) => (file['path'] as String).endsWith(name)),
-            orElse: () => fail('$name was not seeded'),
-          )['id']
-          as String;
+  String idOf(String name) {
+    final image = images.firstWhere(
+      (image) => (image['files'] as List).cast<Map<String, dynamic>>().any(
+        (file) => (file['path'] as String).endsWith(name),
+      ),
+      orElse: () => fail('$name was not seeded'),
+    );
+    final paths = image['paths'] as Map<String, dynamic>;
+    expect(
+      Uri.parse(stashUrl).resolve(paths['image'] as String).origin,
+      Uri.parse(stashUrl).origin,
+      reason: '$name must use the browser origin; check STASH_EXTERNAL_HOST',
+    );
+    return image['id'] as String;
+  }
+
   return [for (final name in _extraImages) (name, idOf(name))];
 }
 

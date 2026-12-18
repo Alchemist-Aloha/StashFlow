@@ -2043,7 +2043,10 @@ interaction where browser security permits it.
   and JPEG XL images that `scripts/e2e_seed_extra_images.sh` adds to the
   seeded server, then logs in with a password and queries through the session
   cookie. The dev server proxies Stash (`test_driver/web_dev_config.yaml`) so
-  the app and server share an origin. CI builds it as WebAssembly and passes
+  the app and server share an origin. Set `STASH_EXTERNAL_HOST` to the
+  browser origin (`http://localhost:8099`) when starting the web fixture:
+  the proxy rewrites Host, and media credentials must never be forwarded to
+  the private upstream origin. CI builds it as WebAssembly and passes
   `E2E_EXPECT_WASM`, so a JavaScript fallback fails. CI allows autoplay because synthetic
   taps are not user gestures. GUI e2e tests share
   `integration_test/e2e_helpers.dart`.

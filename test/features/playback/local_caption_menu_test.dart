@@ -12,6 +12,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/video
 import 'package:stash_app_flutter/features/playback/presentation/widgets/local_caption_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/subtitle_presentation.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/scene_subtitle_menu.dart';
+import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 import '../../helpers/test_helpers.dart';
@@ -111,10 +112,8 @@ class _AvailableModels extends LocalCaptionSettingsNotifier {
 }
 
 class _ObservedCaptions extends LocalCaptionsNotifier {
-  @override
-  LocalCaptions build() {
-    super.build();
-    return const LocalCaptions(mode: LocalCaptionMode.transcribe);
+  void transcribe() {
+    state = const LocalCaptions(mode: LocalCaptionMode.transcribe);
   }
 
   void showTranslation() {
@@ -205,6 +204,39 @@ void main() {
     }
   }
 
+  testWidgets('rolling cookies keep captions but new credentials stop them', (
+    tester,
+  ) async {
+    final captions = _ObservedCaptions();
+    var headers = {'Cookie': 'session=first'};
+    await pumpTestWidget(
+      tester,
+      overrides: [
+        playerStateProvider.overrideWith(() => _Playback(_Player(), _Scene())),
+        localCaptionSettingsProvider.overrideWith(_AvailableModels.new),
+        localCaptionsProvider.overrideWith(() => captions),
+        mediaHeadersProvider.overrideWith((ref) => headers),
+      ],
+      child: Consumer(
+        builder: (context, ref, _) =>
+            Text(ref.watch(localCaptionsProvider).mode.name),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.text('off')),
+      listen: false,
+    );
+    captions.transcribe();
+    headers = {'Cookie': 'session=renewed'};
+    container.invalidate(mediaHeadersProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('transcribe'), findsOneWidget);
+    headers = {'ApiKey': 'new-key'};
+    container.invalidate(mediaHeadersProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('off'), findsOneWidget);
+  });
+
   testWidgets('installing a translation model does not stop transcription', (
     tester,
   ) async {
@@ -222,6 +254,8 @@ void main() {
             Text(ref.watch(localCaptionsProvider).mode.name),
       ),
     );
+    captions.transcribe();
+    await tester.pumpAndSettle();
     expect(find.text('transcribe'), findsOneWidget);
     models.translationAvailable(true);
     await tester.pumpAndSettle();

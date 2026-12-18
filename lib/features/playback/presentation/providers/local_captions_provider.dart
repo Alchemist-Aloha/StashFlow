@@ -51,6 +51,21 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
 
   @override
   LocalCaptions build() {
+    if (!localCaptionsSupported) return const LocalCaptions();
+
+    // A paused overlay can resume subscriptions during widget build. Let
+    // Riverpod dispose and rebuild the session instead of writing state from
+    // a credential listener. Rolling cookies retain the same session.
+    ref.watch(activeProfileProvider);
+    ref.watch(
+      mediaHeadersProvider.select(
+        (headers) => (
+          headers.containsKey('Cookie'),
+          headers['Authorization'],
+          headers['ApiKey'],
+        ),
+      ),
+    );
     ref.onDispose(() => unawaited(_release()));
     ref.listen(
       playerStateProvider.select((s) => (s.player, s.activeScene?.id)),
@@ -81,17 +96,6 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     ref.listen(castServiceProvider.select((s) => s.isCasting), (_, casting) {
       if (casting) unawaited(stop());
     });
-    ref.listen(activeProfileProvider, (_, _) => unawaited(stop()));
-    ref.listen(
-      mediaHeadersProvider.select(
-        (headers) => (
-          headers.containsKey('Cookie'),
-          headers['Authorization'],
-          headers['ApiKey'],
-        ),
-      ),
-      (_, _) => unawaited(stop()),
-    );
     return const LocalCaptions();
   }
 
