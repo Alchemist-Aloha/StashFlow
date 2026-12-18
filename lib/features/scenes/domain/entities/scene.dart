@@ -1,10 +1,12 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../playback/domain/playback_item.dart';
+
 part 'scene.freezed.dart';
 part 'scene.g.dart';
 
 @freezed
-abstract class Scene with _$Scene {
+abstract class Scene with _$Scene implements PlaybackItem {
   const factory Scene({
     required String id,
     required String title,
@@ -49,6 +51,14 @@ abstract class Scene with _$Scene {
   }) = _Scene;
 
   factory Scene.fromJson(Map<String, dynamic> json) => _$SceneFromJson(json);
+}
+
+/// The primary file length for players whose stream cannot report a duration.
+Duration? sceneFileDuration(Scene scene) {
+  final seconds = scene.files.firstOrNull?.duration;
+  return seconds == null || seconds <= 0
+      ? null
+      : Duration(milliseconds: (seconds * 1000).round());
 }
 
 /// A group this scene belongs to, with its position in that group.
@@ -98,7 +108,7 @@ abstract class SceneMarker with _$SceneMarker {
 }
 
 @freezed
-abstract class VideoCaption with _$VideoCaption {
+abstract class VideoCaption with _$VideoCaption implements PlaybackSubtitle {
   const factory VideoCaption({
     @JsonKey(name: 'language_code') required String languageCode,
     @JsonKey(name: 'caption_type') required String captionType,

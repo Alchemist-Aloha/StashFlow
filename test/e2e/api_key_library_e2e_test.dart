@@ -23,8 +23,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_scrape_repository.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_duplicate_repository.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
@@ -436,7 +434,7 @@ void main() {
     });
 
     test('finds the phash duplicate pair', () async {
-      final groups = await GraphQLSceneDuplicateRepository(client)
+      final groups = await GraphQLSceneRepository(client)
           .findDuplicateScenes(distance: 8);
       expect(
         groups.map(
@@ -451,7 +449,7 @@ void main() {
     });
 
     test('lists and runs the fixture scraper', () async {
-      final scenes = GraphQLSceneScrapeRepository(client);
+      final scenes = GraphQLSceneRepository(client);
       final scrapers = await scenes.listScrapers(types: ['SCENE']);
       expect(scrapers.map((s) => s.id), contains('fixture_scraper'));
 

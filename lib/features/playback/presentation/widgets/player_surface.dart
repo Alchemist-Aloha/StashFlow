@@ -6,9 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:vector_math/vector_math_64.dart' show Vector3;
 
-import '../../../../core/data/graphql/graphql_client.dart';
-import '../../../../core/data/graphql/url_resolver.dart';
+import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
+import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/utils/pip_mode.dart';
 import '../../../scenes/domain/entities/scene.dart';
 import '../providers/video_player_provider.dart';
@@ -155,6 +155,24 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     return _showBufferingSpinner || (!isVideoReady && !isPlaying);
   }
 
+  Widget _castArtwork() {
+    const fallback = Center(
+      child: Icon(Icons.cast, size: 64, color: Colors.white24),
+    );
+    final screenshot = widget.scene.paths.screenshot;
+    if (screenshot == null || screenshot.isEmpty) return fallback;
+    return Image(
+      image: StashImage.provider(
+        ref,
+        screenshot,
+        headers: ref.read(mediaHeadersProvider),
+      ),
+      excludeFromSemantics: true,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) => fallback,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final (
@@ -207,23 +225,7 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
               child: Container(
                 color: Colors.black,
                 child: isCasting
-                    ? Image.network(
-                        excludeFromSemantics: true,
-                        appendApiKey(
-                          widget.scene.paths.screenshot ?? '',
-                          ref.read(serverApiKeyProvider),
-                          server: Uri.parse(ref.read(serverUrlProvider)),
-                        ),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Center(
-                              child: Icon(
-                                Icons.cast,
-                                size: 64,
-                                color: Colors.white24,
-                              ),
-                            ),
-                      )
+                    ? _castArtwork()
                     : isInPipMode && PipMode.isWindowed
                     ? const SizedBox.expand()
                     : TransformableVideoSurface(

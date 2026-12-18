@@ -22,8 +22,6 @@ Future<void> showImageRatingDialog(
   WidgetRef ref,
   entity.Image image,
 ) async {
-  // Rating dialog supports both image-level and gallery-level rating updates.
-  // The last chosen target is persisted so repeated rating workflows are fast.
   final prefs = ref.read(sharedPreferencesProvider);
   final galleryId = ref.read(imageFilterStateProvider).galleryId;
   final canRateGallery = galleryId != null;
@@ -34,21 +32,25 @@ Future<void> showImageRatingDialog(
       : _RatingTarget.image;
   var rating = image.rating100 ?? 0;
 
-  if (target == _RatingTarget.gallery && galleryId != null) {
+  Future<int> galleryRating(String id) async {
     try {
       final gallery = await ref
           .read(galleryRepositoryProvider)
-          .getGalleryById(galleryId, refresh: true);
-      rating = gallery.rating100 ?? 0;
+          .getGalleryById(id, refresh: true);
+      return gallery.rating100 ?? 0;
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'showRatingDialog',
         error,
         stackTrace,
-        source: 'image_rating_dialog',
+        source: 'image_fullscreen_page',
       );
-      rating = 0;
+      return 0;
     }
+  }
+
+  if (target == _RatingTarget.gallery && galleryId != null) {
+    rating = await galleryRating(galleryId);
   }
 
   if (!context.mounted) return;
@@ -97,7 +99,7 @@ Future<void> showImageRatingDialog(
                           'showRatingDialog',
                           error,
                           stackTrace,
-                          source: 'image_rating_dialog',
+                          source: 'image_fullscreen_page',
                         );
                         nextRating = 0;
                       }
@@ -153,6 +155,8 @@ Future<void> showImageRatingDialog(
     selectedTarget == _RatingTarget.gallery,
   );
 
+  if (!context.mounted) return;
+
   try {
     if (selectedTarget == _RatingTarget.image) {
       await ref
@@ -190,7 +194,7 @@ Future<void> showImageRatingDialog(
       'showRatingDialog',
       e,
       stackTrace,
-      source: 'image_rating_dialog',
+      source: 'image_fullscreen_page',
     );
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/features/scenes/data/utils/scrape_normalizer.dart';
 
 void main() {

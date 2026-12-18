@@ -2,6 +2,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../scenes/domain/entities/scene.dart';
+import '../../application/playback_lifecycle.dart';
 import 'player_view_mode.dart';
 
 enum VideoEndBehavior { stop, loop, next }
@@ -10,23 +11,26 @@ enum VideoEndBehavior { stop, loop, next }
 ///
 /// This state is shared across the entire application, allowing the mini-player,
 /// full-screen player, and scene detail views to stay in sync.
-class GlobalPlayerState {
+class GlobalPlayerState implements LocalPlaybackState {
   /// The scene that is currently loaded or playing.
   final Scene? activeScene;
 
   /// The underlying Player.
+  @override
   final Player? player;
 
   /// The underlying VideoController.
   final VideoController? videoController;
 
   /// Whether the video is currently playing.
+  @override
   final bool isPlaying;
 
   /// Whether the player is currently in full-screen mode.
   final bool isFullScreen;
 
   /// Whether the player is currently in Picture-in-Picture mode.
+  @override
   final bool isInPipMode;
 
   /// MIME type of the current stream.
@@ -69,9 +73,11 @@ class GlobalPlayerState {
   final int controlsAutoHideSeconds;
 
   /// User preference: whether to keep audio playing when the app is backgrounded.
+  @override
   final bool enableBackgroundPlayback;
 
   /// Android preference: pause local playback when another app takes focus.
+  @override
   final bool respectAudioFocus;
 
   /// Currently selected subtitle language code. null if disabled.

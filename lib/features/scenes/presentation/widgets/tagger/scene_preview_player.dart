@@ -1,23 +1,23 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
+import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
+import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
+import 'package:stash_app_flutter/core/data/graphql/url_resolver.dart';
+import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/stash_image.dart';
+import 'package:stash_app_flutter/core/utils/app_log_store.dart';
+import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/playback_media.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/preview_video_controls_theme.dart';
 
-import '../../../../../core/data/graphql/graphql_client.dart';
-import '../../../../../core/data/graphql/media_headers_provider.dart';
-import '../../../../playback/data/repositories/playback_media.dart';
-import '../../../../../core/data/graphql/url_resolver.dart';
-import '../../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../../../core/presentation/widgets/stash_image.dart';
-import '../../../domain/entities/scene.dart';
-import '../../../../playback/presentation/providers/player_settings.dart';
-import '../../../../../core/utils/app_log_store.dart';
-import '../preview_video_controls_theme.dart';
-
+/// Owns the inline player only while its scene is the active review preview.
 class ScenePreviewPlayer extends ConsumerStatefulWidget {
   const ScenePreviewPlayer({
     required this.scene,

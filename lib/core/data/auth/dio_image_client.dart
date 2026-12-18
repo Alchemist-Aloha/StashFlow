@@ -1,35 +1,20 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:dio_cookie_manager/dio_cookie_manager.dart';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import 'auth_service.dart';
+import 'media_download.dart';
 
-/// Keeps cached image downloads on the same persistent cookie jar as login.
+/// Native cache transport. Cookies come only from the active profile's media
+/// headers; this shared client must not retain sessions between profiles.
 class DioImageClient extends http.BaseClient {
-  Dio? _dio;
-  Future<void>? _initFuture;
+  final Dio _dio = mediaDio(
+    options: BaseOptions(
+      validateStatus: (status) =>
+          status != null && status >= 200 && status < 500,
+    ),
+  );
   bool _closed = false;
-
-  Future<void> _ensureInitialized() async {
-    if (_dio != null) return;
-    _initFuture ??= () async {
-      final cookieJar = await AuthService.createPersistCookieJar();
-      _dio = Dio(
-        BaseOptions(
-          followRedirects: true,
-          validateStatus: (status) =>
-              status != null && status >= 200 && status < 500,
-        ),
-      );
-      if (!kIsWeb) {
-        _dio!.interceptors.add(CookieManager(cookieJar));
-      }
-    }();
-    await _initFuture;
-  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -40,19 +25,16 @@ class DioImageClient extends http.BaseClient {
     if (request is http.Abortable) {
       unawaited(request.abortTrigger?.then((_) => cancelToken.cancel()));
     }
-    await _ensureInitialized();
-    if (_closed) {
-      _dio!.close(force: true);
-      throw http.ClientException('Image client is closed', request.url);
-    }
 
     try {
-      final response = await _dio!.requestUri<ResponseBody>(
+      final response = await _dio.requestUri<ResponseBody>(
         request.url,
         data: request.finalize(),
         cancelToken: cancelToken,
         options: Options(
           method: request.method,
+          followRedirects: request.followRedirects,
+          maxRedirects: request.maxRedirects,
           responseType: ResponseType.stream,
           headers: request.headers,
         ),
@@ -83,7 +65,7 @@ class DioImageClient extends http.BaseClient {
   @override
   void close() {
     _closed = true;
-    _dio?.close(force: true);
+    _dio.close(force: true);
     super.close();
   }
 }

@@ -9,10 +9,7 @@ import '../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
-import 'package:offline_video_captions/caption_model_store.dart';
-import 'package:offline_video_captions/local_caption_model.dart';
-import 'package:offline_video_captions/caption_model_catalog.dart';
-import 'package:offline_video_captions/caption_options.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/caption_model_picker.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/local_caption_settings.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/local_captions_provider.dart';

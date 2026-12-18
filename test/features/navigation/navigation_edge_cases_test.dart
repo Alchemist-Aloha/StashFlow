@@ -8,7 +8,7 @@ void main() {
   group('Navigation edge cases', () {
     test('ShellPage guards startup post-frame callback after dispose', () {
       final source = File(
-        'lib/features/navigation/presentation/pages/shell_page.dart',
+        'lib/features/navigation/presentation/shell_page.dart',
       ).readAsStringSync();
 
       expect(

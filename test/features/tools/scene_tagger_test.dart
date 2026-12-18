@@ -14,7 +14,7 @@ import '../../support/preferences_fixture.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_studio.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_tag.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -22,7 +22,7 @@ import 'package:stash_app_flutter/core/presentation/widgets/stash_image.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_tagger_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/stashbox_provider.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/stashbox_provider.dart';
 import 'package:stash_app_flutter/features/tools/presentation/pages/tools_page.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
@@ -423,8 +423,6 @@ void main() {
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
           sceneRepositoryProvider.overrideWithValue(repo),
-          sceneScrapeRepositoryProvider.overrideWithValue(repo),
-          sceneDuplicateRepositoryProvider.overrideWithValue(repo),
           stashBoxEndpointsProvider.overrideWith(
             (ref) async => [
               StashBoxEndpoint(
@@ -1091,6 +1089,43 @@ void main() {
     },
   );
 
+  testWidgets('a late save cannot remove a new match for the same scene', (
+    tester,
+  ) async {
+    final repo = _SlowSaveRepository()
+      ..setData([toolTaggerScene(id: 'a', title: 'Local')])
+      ..scrapedScenesBySceneId['a'] = [const ScrapedScene(title: 'First')];
+    await _pumpSceneTagger(
+      tester,
+      prefs: prefs,
+      repo: repo,
+      stashBoxes: [
+        StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start tagging'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+
+    repo.scrapedScenesBySceneId['a'] = [const ScrapedScene(title: 'Second')];
+    await tester.tap(find.text('Start tagging'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Second'), findsOneWidget);
+
+    repo.pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Second'), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(repo.savedScrapedScenes.map((save) => save.scraped.title), [
+      'First',
+      'Second',
+    ]);
+  });
+
   testWidgets('SceneTaggerPage skip removes the item from the list', (
     tester,
   ) async {
@@ -1376,8 +1411,6 @@ Future<void> _pumpSceneTagger(
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
         sceneRepositoryProvider.overrideWithValue(repo),
-        sceneScrapeRepositoryProvider.overrideWithValue(repo),
-        sceneDuplicateRepositoryProvider.overrideWithValue(repo),
         if (performers != null)
           performerRepositoryProvider.overrideWithValue(performers),
         stashBoxEndpointsProvider.overrideWith((ref) async => stashBoxes),

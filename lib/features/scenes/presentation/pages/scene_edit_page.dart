@@ -19,7 +19,7 @@ import '../widgets/scrape_query_dialog.dart';
 import '../widgets/enhanced_scrape_dialog.dart';
 
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_tag.dart';
 
 import '../../../../core/utils/app_log_store.dart';
@@ -195,12 +195,12 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
       List<ScrapedScene> results = [];
       if (scrapeRequest.url != null) {
         final res = await ref
-            .read(sceneScrapeRepositoryProvider)
+            .read(sceneRepositoryProvider)
             .scrapeSceneURL(scrapeRequest.url!);
         if (res != null) results = [res];
       } else {
         results = await ref
-            .read(sceneScrapeRepositoryProvider)
+            .read(sceneRepositoryProvider)
             .scrapeSingleScene(
               scraperId: scrapeRequest.scraperId,
               stashBoxEndpoint: scrapeRequest.stashBoxEndpoint,
@@ -350,9 +350,7 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
   Future<void> _generatePhash() async {
     setState(() => _isScraping = true);
     try {
-      await ref
-          .read(sceneScrapeRepositoryProvider)
-          .generatePhash(widget.scene.id);
+      await ref.read(sceneRepositoryProvider).generatePhash(widget.scene.id);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.scenes_phash_started)),

@@ -5,19 +5,23 @@ import 'package:audio_session/audio_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../application/audio_focus_controller.dart';
+
 final playbackAudioFocusProvider = Provider.autoDispose<PlaybackAudioFocus>(
   (ref) => PlaybackAudioFocus(),
 );
 
 /// Android focus bridge for the single audible local session, never preloads.
 /// Focus operations are serialized so a late grant cannot outlive a release.
-class PlaybackAudioFocus {
+class PlaybackAudioFocus implements AudioFocusSession {
   PlaybackAudioFocus({Future<AudioSession> Function()? loadSession})
     : _loadSession = loadSession ?? (() => AudioSession.instance);
 
   final Future<AudioSession> Function() _loadSession;
+  @override
   bool get supported => !kIsWeb && Platform.isAndroid;
 
+  @override
   void Function(AudioInterruptionEvent)? onInterruption;
   Future<AudioSession>? _session;
   StreamSubscription<AudioInterruptionEvent>? _subscription;
@@ -42,6 +46,7 @@ class PlaybackAudioFocus {
     return session;
   }
 
+  @override
   Future<bool> setActive(bool active) {
     if (!supported) return Future.value(true);
     final result = _operation.then((_) async {
@@ -59,6 +64,7 @@ class PlaybackAudioFocus {
     return result;
   }
 
+  @override
   Future<void> dispose() async {
     onInterruption = null;
     try {

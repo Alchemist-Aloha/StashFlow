@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 
-import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 
 import '../../../playback/presentation/providers/local_caption_settings.dart';
 import '../../../playback/presentation/providers/local_captions_provider.dart';

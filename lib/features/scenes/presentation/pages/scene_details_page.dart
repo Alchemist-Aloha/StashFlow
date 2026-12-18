@@ -26,6 +26,8 @@ import 'package:go_router/go_router.dart';
 import '../../../galleries/domain/entities/gallery.dart';
 import '../../../galleries/presentation/gallery_location.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/presentation/providers/desktop_capabilities_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -33,7 +35,7 @@ import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
-import '../../../../app/presentation/widgets/related_entities.dart';
+import '../../../related_entities/presentation/widgets/related_entities.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
@@ -210,7 +212,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           mimeType: choice.mimeType,
           streamLabel: choice.label,
           streamSource: 'tv-manual-fullscreen',
-          httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+          httpHeaders: ref.read(mediaHeadersProvider),
         );
         if (mounted) notifier.requestEnterFullscreen();
       } on Object catch (e, stackTrace) {
@@ -1314,7 +1316,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           mimeType: choice.mimeType,
           streamLabel: choice.label,
           streamSource: 'manual-start',
-          httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+          httpHeaders: ref.read(mediaHeadersProvider),
           initialPosition: position,
         );
       }

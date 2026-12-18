@@ -4,6 +4,7 @@ import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 
 import '../../../../core/data/graphql/criterion_mapping.dart';
+import '../../../../core/data/graphql/graphql_deadline_client.dart';
 import '../../../../core/data/graphql/schema.graphql.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 
@@ -11,8 +12,12 @@ import 'package:stash_app_flutter/core/domain/entities/criterion.dart'
     as domain;
 
 import '../../domain/entities/scene.dart';
+import '../../domain/entities/scene_deduplication.dart';
 import '../../domain/entities/scene_filter.dart';
+import '../../domain/models/scraper.dart';
 import '../graphql/scenes.graphql.dart';
+
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 
 import '../utils/scrape_normalizer.dart';
 
@@ -21,7 +26,9 @@ class GraphQLSceneRepository {
   final _activityWrites = <String, Future<void>>{};
   GraphQLSceneRepository(this._client);
 
-  Uri get _graphqlEndpoint => graphqlEndpointOf(_client);
+  Uri get _graphqlEndpoint => _client.link is HttpLink
+      ? (_client.link as HttpLink).uri
+      : Uri.parse('https://localhost/graphql');
 
   Future<List<Scene>> findScenes({
     int? page,
@@ -695,6 +702,145 @@ class GraphQLSceneRepository {
     );
   }
 
+  Future<List<Scraper>> listScrapers({required List<String> types}) async {
+    final result = await _client.query$ListScrapers(
+      Options$Query$ListScrapers(
+        variables: Variables$Query$ListScrapers(
+          types: types.map(fromJson$Enum$ScrapeContentType).toList(),
+        ),
+      ),
+    );
+
+    validateGraphQLResult(result);
+
+    final List<Query$ListScrapers$listScrapers> raw =
+        result.parsedData?.listScrapers ?? [];
+
+    return raw.map((e) => Scraper.fromJson(e.toJson())).toList();
+  }
+
+  Future<List<ScrapedScene>> scrapeSingleScene({
+    String? scraperId,
+    String? stashBoxEndpoint,
+    String? sceneId,
+    String? query,
+  }) async {
+    final result = await _client.query$ScrapeSingleScene(
+      Options$Query$ScrapeSingleScene(
+        fetchPolicy: FetchPolicy.noCache,
+        variables: Variables$Query$ScrapeSingleScene(
+          source: Input$ScraperSourceInput(
+            scraper_id: scraperId,
+            stash_box_endpoint: stashBoxEndpoint,
+          ),
+          input: Input$ScrapeSingleSceneInput(scene_id: sceneId, query: query),
+        ),
+      ),
+    );
+
+    validateGraphQLResult(result);
+
+    final List<Query$ScrapeSingleScene$scrapeSingleScene> raw =
+        result.parsedData?.scrapeSingleScene ?? [];
+
+    return raw
+        .map((e) => ScrapedScene.fromJson(e.toJson()))
+        .map(_stripScrapedImages)
+        .toList();
+  }
+
+  Future<ScrapedScene?> scrapeSceneURL(String url) async {
+    final result = await _client.query$ScrapeSceneURL(
+      Options$Query$ScrapeSceneURL(
+        fetchPolicy: FetchPolicy.noCache,
+        variables: Variables$Query$ScrapeSceneURL(url: url),
+      ),
+    );
+
+    validateGraphQLResult(result);
+
+    final raw = result.parsedData?.scrapeSceneURL;
+    if (raw == null) return null;
+    return _stripScrapedImages(ScrapedScene.fromJson(raw.toJson()));
+  }
+
+  Future<void> generatePhash(String sceneId) async {
+    final result = await _client.mutate$MetadataGenerate(
+      Options$Mutation$MetadataGenerate(
+        variables: Variables$Mutation$MetadataGenerate(
+          input: Input$GenerateMetadataInput(
+            phashes: true,
+            sceneIDs: [sceneId],
+          ),
+        ),
+      ),
+    );
+
+    validateGraphQLResult(result);
+  }
+
+  /// With [mergeValues], add performer and tag links to the server's current
+  /// set, not the potentially stale snapshot from the start of a tagging run.
+  Future<void> saveScrapedScene({
+    required String sceneId,
+    required ScrapedScene scraped,
+    bool mergeValues = false,
+    List<String>? performerIds,
+    List<String>? tagIds,
+    String? studioId,
+  }) async {
+    final inputJson = buildSceneUpdateInputFromScraped(scraped)
+      ..['id'] = sceneId
+      ..['organized'] = true;
+    final resolvedStudioId =
+        studioId ?? scraped.studioId ?? scraped.studio?.storedId;
+    if (resolvedStudioId != null) inputJson['studio_id'] = resolvedStudioId;
+    if (mergeValues) {
+      if ((performerIds?.isNotEmpty ?? false) ||
+          (tagIds?.isNotEmpty ?? false)) {
+        final result = await _client.query$SceneAssociations(
+          Options$Query$SceneAssociations(
+            fetchPolicy: FetchPolicy.noCache,
+            variables: Variables$Query$SceneAssociations(id: sceneId),
+          ),
+        );
+        validateGraphQLResult(result);
+        final current = result.parsedData?.findScene;
+        if (current == null) {
+          throw const GraphQLConnectionFailure(GraphQLFailureKind.server);
+        }
+
+        void merge(
+          String field,
+          Iterable<String> existing,
+          List<String>? additions,
+        ) {
+          if (additions == null || additions.isEmpty) return;
+          final ids = existing.toSet();
+          final before = ids.length;
+          ids.addAll(additions);
+          if (ids.length > before) {
+            inputJson[field] = ids.toList(growable: false);
+          }
+        }
+
+        merge(
+          'performer_ids',
+          current.performers.map((p) => p.id),
+          performerIds,
+        );
+        merge('tag_ids', current.tags.map((t) => t.id), tagIds);
+      }
+    } else {
+      if (performerIds != null) inputJson['performer_ids'] = performerIds;
+      if (tagIds != null) inputJson['tag_ids'] = tagIds;
+    }
+    await _updateScene(
+      Input$SceneUpdateInput.fromJson(inputJson),
+      context: scrapedSaveContext,
+    );
+  }
+
   /// Saves the editor's values, including explicit clears, without changing
   /// organized status. Missing fields in scraper results have different semantics.
   Future<void> saveSceneEdits({
@@ -707,8 +853,7 @@ class GraphQLSceneRepository {
     required List<String> performerIds,
     required String? studioId,
     String? coverImage,
-  }) => runSceneUpdate(
-    _client,
+  }) => _updateScene(
     Input$SceneUpdateInput.fromJson({
       'id': sceneId,
       'title': title.trim(),
@@ -721,6 +866,32 @@ class GraphQLSceneRepository {
       'cover_image': ?normalizedSceneCoverImage(coverImage),
     }),
   );
+
+  Future<void> _updateScene(
+    Input$SceneUpdateInput input, {
+    Context? context,
+  }) async {
+    final result = await _client.mutate$SceneUpdate(
+      Options$Mutation$SceneUpdate(
+        context: context,
+        variables: Variables$Mutation$SceneUpdate(input: input),
+      ),
+    );
+
+    validateGraphQLResult(result);
+  }
+
+  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
+    List<String> performers,
+  ) async {
+    return {};
+  }
+
+  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
+    List<String> tags,
+  ) async {
+    return {};
+  }
 
   Future<void> updateSceneRating(String id, int rating100) async {
     final result = await _client.mutate$SceneUpdate(
@@ -802,20 +973,112 @@ class GraphQLSceneRepository {
     );
     validateGraphQLResult(result);
   }
-}
 
-/// Runs a scene update mutation; shared by the scene and scrape repositories.
-Future<void> runSceneUpdate(
-  GraphQLClient client,
-  Input$SceneUpdateInput input, {
-  Context? context,
-}) async {
-  final result = await client.mutate$SceneUpdate(
-    Options$Mutation$SceneUpdate(
-      context: context,
-      variables: Variables$Mutation$SceneUpdate(input: input),
-    ),
-  );
+  Future<List<SceneDuplicateGroup>> findDuplicateScenes({
+    int distance = 0,
+    double durationDiff = 1,
+  }) async {
+    final result = await _client.query$FindDuplicateScenes(
+      Options$Query$FindDuplicateScenes(
+        fetchPolicy: FetchPolicy.noCache,
+        variables: Variables$Query$FindDuplicateScenes(
+          distance: distance,
+          duration_diff: durationDiff,
+        ),
+      ),
+    );
+    validateGraphQLResult(result);
 
-  validateGraphQLResult(result);
+    final groups = result.parsedData?.findDuplicateScenes ?? [];
+    return sortDuplicateGroupsBySize(
+      groups
+          .map(
+            (group) => SceneDuplicateGroup(
+              scenes: group.map(_mapDuplicateScene).toList(growable: false),
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  Future<int> countScenesMissingPhash() async {
+    final result = await _client.query$CountScenesMissingPhash(
+      Options$Query$CountScenesMissingPhash(fetchPolicy: FetchPolicy.noCache),
+    );
+    validateGraphQLResult(result);
+    return result.parsedData?.findScenes.count ?? 0;
+  }
+
+  SceneDuplicateScene _mapDuplicateScene(
+    Query$FindDuplicateScenes$findDuplicateScenes scene,
+  ) {
+    final files = scene.files.map(_mapDuplicateFile).toList(growable: false);
+    return SceneDuplicateScene(
+      id: scene.id,
+      title: (scene.title ?? '').trim().isNotEmpty
+          ? scene.title!.trim()
+          : _fileNameFromPath(files.firstOrNull?.path ?? ''),
+      path: files.firstOrNull?.path,
+      spritePath: resolveGraphqlMediaUrl(
+        rawUrl: scene.paths.sprite,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      organized: scene.organized,
+      oCounter: scene.o_counter ?? 0,
+      tagCount: scene.tags.length,
+      performerCount: scene.performers.length,
+      groupCount: scene.groups.length,
+      markerCount: scene.scene_markers.length,
+      galleryCount: scene.galleries.length,
+      fileCount: files.length,
+      files: files,
+    );
+  }
+
+  SceneDuplicateFile _mapDuplicateFile(
+    Query$FindDuplicateScenes$findDuplicateScenes$files file,
+  ) {
+    return SceneDuplicateFile(
+      id: file.id,
+      path: file.path,
+      size: file.size,
+      width: file.width,
+      height: file.height,
+      bitRate: file.bit_rate,
+      duration: file.duration,
+      videoCodec: file.video_codec,
+      modTime: DateTime.tryParse(file.mod_time),
+    );
+  }
+
+  /// Strip only embedded image payloads from scraped entities to avoid
+  /// caching large binary payloads in the Hive GraphQL cache.
+  /// The scene cover is preserved because scrape queries use noCache and the
+  /// tagger needs that image for the current review result.
+  ScrapedScene _stripScrapedImages(ScrapedScene scene) {
+    return scene.copyWith(
+      image: scene.image,
+      studio: scene.studio?.copyWith(
+        image: isScrapedImageEmbeddedData(scene.studio?.image)
+            ? null
+            : scene.studio?.image,
+      ),
+      performers: scene.performers
+          .map(
+            (p) => p.copyWith(
+              image: isScrapedImageEmbeddedData(p.image) ? null : p.image,
+              images: p.images
+                  .where((image) => !isScrapedImageEmbeddedData(image))
+                  .toList(growable: false),
+            ),
+          )
+          .toList(),
+    );
+  }
+
+  String _fileNameFromPath(String path) {
+    if (path.isEmpty) return '';
+    final normalized = path.replaceAll('\\', '/');
+    return normalized.split('/').last;
+  }
 }

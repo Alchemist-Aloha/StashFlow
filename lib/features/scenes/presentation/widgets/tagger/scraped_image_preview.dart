@@ -2,11 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/stash_image.dart';
+import 'package:stash_app_flutter/core/utils/app_log_store.dart';
+import 'package:stash_app_flutter/features/scenes/data/utils/scrape_normalizer.dart';
 
-import '../../../../../core/presentation/widgets/stash_image.dart';
-import '../../../data/utils/scrape_normalizer.dart';
-import '../../../../../core/utils/app_log_store.dart';
-
+/// Displays a remote or embedded cover, decoding it only when the image changes.
 class ScrapedImagePreview extends StatefulWidget {
   const ScrapedImagePreview({
     super.key,

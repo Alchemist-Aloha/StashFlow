@@ -305,7 +305,11 @@ extension _SceneDetailsActions on _SceneDetailsPageState {
 
       if (kIsWeb) return;
 
-      final headers = ref.read(mediaHeadersProvider);
+      final headers = mediaHeadersForUrl(
+        videoUrl,
+        ref.read(serverUrlProvider),
+        ref.read(mediaHeadersProvider),
+      );
 
       // Determine base directory
       final bool isLinux = !kIsWeb && Platform.isLinux;
@@ -318,11 +322,10 @@ extension _SceneDetailsActions on _SceneDetailsPageState {
           'stash_${scene.id}${safeTitle.isNotEmpty ? "_$safeTitle" : ""}';
       final tempPath = '${baseDir.path}/$baseFileName.tmp';
 
-      final response = await Dio().download(
-        videoUrl,
-        tempPath,
-        options: Options(headers: headers),
-      );
+      final dio = mediaDio();
+      final response = await dio
+          .download(videoUrl, tempPath, options: Options(headers: headers))
+          .whenComplete(dio.close);
 
       final contentType = response.headers.value('content-type');
       String extension = 'mp4';

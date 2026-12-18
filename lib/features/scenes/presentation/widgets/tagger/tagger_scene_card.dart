@@ -1,21 +1,19 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/utils/format_duration.dart';
+import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_tagger_controller.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/tagger/scene_preview_player.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/tagger/scraped_image_preview.dart';
 
-import '../../../domain/entities/scraped_scene.dart';
-import '../../../domain/entities/scene.dart';
-import '../../../../../core/utils/format_duration.dart';
-import 'tagger_result.dart';
-import 'scene_preview_player.dart';
-import 'scraped_image_preview.dart';
-
+/// Compares a local scene with the selected match and offers review actions.
 class TaggerSceneCard extends StatelessWidget {
   const TaggerSceneCard({
     super.key,
     required this.scene,
     required this.result,
-    required this.selectedMatchIndex,
-    required this.expanded,
     required this.isPreviewActive,
     required this.onOpen,
     required this.openFocus,
@@ -30,8 +28,6 @@ class TaggerSceneCard extends StatelessWidget {
 
   final Scene scene;
   final TaggerResult? result;
-  final int selectedMatchIndex;
-  final bool expanded;
   final bool isPreviewActive;
   final VoidCallback onOpen;
   final FocusNode? openFocus;
@@ -49,16 +45,12 @@ class TaggerSceneCard extends StatelessWidget {
     final colors = theme.colorScheme;
     final matches = result?.matches ?? const <ScrapedScene>[];
     final hasMatches = matches.isNotEmpty;
-    final safeSelectedIndex = hasMatches
-        ? selectedMatchIndex.clamp(0, matches.length - 1)
-        : 0;
-    final scraped = hasMatches ? matches[safeSelectedIndex] : null;
+    final expanded = result?.expanded ?? false;
+    final scraped = result?.selected;
     final dims = context.dimensions;
     final l10n = context.l10n;
     final image = scraped?.image;
-    final unmatched = scraped == null
-        ? ''
-        : unmatchedPerformers(scraped).map(performerLabel).toSet().join(', ');
+    final unmatched = result?.unmatchedNames ?? '';
     final local = ScenePreviewPlayer(
       key: ValueKey('scene_preview_player_${scene.id}'),
       scene: scene,
@@ -173,7 +165,7 @@ class TaggerSceneCard extends StatelessWidget {
                   index: index,
                   total: matches.length,
                   scraped: matches[index],
-                  selected: index == safeSelectedIndex,
+                  selected: index == result!.selectedIndex,
                   onSelect: saving ? null : () => onSelectMatch(index),
                 ),
                 if (index < matches.length - 1) const SizedBox(height: 8),
@@ -315,6 +307,10 @@ class _MetadataDiff extends StatelessWidget {
 
   static String? _date(DateTime? value) =>
       value?.toIso8601String().split('T').first;
+  static String? _formatDuration(num? seconds) =>
+      seconds != null && seconds.isFinite && seconds > 0
+      ? formatClockDuration(seconds)
+      : null;
 }
 
 class _DiffLine extends StatelessWidget {
@@ -470,8 +466,3 @@ class _ExpandedScrapedMatchCard extends StatelessWidget {
     );
   }
 }
-
-String? _formatDuration(num? seconds) =>
-    seconds != null && seconds.isFinite && seconds > 0
-    ? formatClockDuration(seconds)
-    : null;

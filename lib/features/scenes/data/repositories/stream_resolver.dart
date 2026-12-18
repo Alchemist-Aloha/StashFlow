@@ -1,26 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:graphql/client.dart';
 
-import '../../../../core/data/graphql/graphql_exception.dart';
-
 import '../../../../core/data/graphql/graphql_client.dart';
+import '../../../../core/data/graphql/graphql_exception.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../playback/domain/playback_source.dart';
 import '../../domain/entities/scene.dart';
 import '../graphql/scenes.graphql.dart';
 
 /// Represents a potential video stream candidate for a scene.
-class StreamChoice {
+class StreamChoice implements PlaybackSource {
   const StreamChoice({required this.url, required this.mimeType, this.label});
 
   /// The absolute URL to the video stream.
+  @override
   final String url;
 
   /// The MIME type of the stream (e.g., 'video/mp4', 'application/vnd.apple.mpegurl').
+  @override
   final String mimeType;
 
   /// A human-readable label from the server (e.g., 'Direct', 'HLS').
+  @override
   final String? label;
 }
 
@@ -77,18 +80,6 @@ StreamChoice? pickStreamResolution(
     }
   }
   return best ?? lowest;
-}
-
-/// Classifies a Stash stream URL (`/stream`, `/stream.m3u8`, ...) by kind.
-String streamSourceKind(String url) {
-  final segment = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
-  final dot = segment.lastIndexOf('.');
-  if (dot < 0) return 'direct';
-  return switch (segment.substring(dot + 1).toLowerCase()) {
-    'm3u8' => 'hls',
-    'mpd' => 'dash',
-    final ext => ext,
-  };
 }
 
 /// Fetches every stream endpoint Stash offers for [sceneId].

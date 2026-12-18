@@ -1,26 +1,22 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_tagger_controller.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/tagger/tagger_controls.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/tagger/tagger_scene_card.dart';
 
-import '../../../../core/data/repositories/graphql_saved_filter_repository.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../../core/domain/entities/filter_options.dart';
-import '../../../performers/presentation/providers/performer_list_provider.dart';
+import '../../../../core/data/repositories/graphql_saved_filter_repository.dart';
 import '../../../../core/data/server_profiles/server_profiles_provider.dart';
-import '../providers/stashbox_provider.dart';
+import '../../../performers/presentation/providers/performer_list_provider.dart';
+import '../../../setup/presentation/providers/stashbox_provider.dart';
 import '../../domain/entities/scene.dart';
-import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';
 import '../providers/scene_list_provider.dart';
-import '../scene_sort.dart';
-import '../widgets/scene_filter_panel.dart';
 import '../widgets/scene_tool_layout.dart';
-import '../providers/scene_tagger_controller.dart';
-import '../widgets/tagger/tagger_scene_card.dart';
 
 class SceneTaggerPage extends ConsumerStatefulWidget {
   const SceneTaggerPage({super.key});
@@ -30,39 +26,24 @@ class SceneTaggerPage extends ConsumerStatefulWidget {
 }
 
 class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
-  static const _sortOptions = [
-    SceneSortField.date,
-    SceneSortField.title,
-    SceneSortField.createdAt,
-    SceneSortField.updatedAt,
-    SceneSortField.duration,
-    SceneSortField.random,
-  ];
-
   final _searchController = TextEditingController();
   final _nextSceneFocus = FocusNode(debugLabel: 'Next tagger scene');
-  String? _focusSceneId;
   late final _presetsFuture = ref
       .read(savedFilterRepositoryProvider)
       .findAll(mode: 'SCENES', fromRaw: SceneSavedFilterConfig.fromRaw);
-  late final SceneTaggerController _tagger = SceneTaggerController(
-    sceneRepository: ref.read(sceneRepositoryProvider),
-    scrapeRepository: ref.read(sceneScrapeRepositoryProvider),
-    performers: ref.read(performerRepositoryProvider),
-    prefs: ref.read(sharedPreferencesProvider),
-    profileId: ref.read(activeProfileProvider)?.id,
-    readQuery: () => _searchController.text,
-    onPerformersCreated: () => ref.invalidate(performerListProvider),
-  )..addListener(_onTaggerChanged);
-
-  void _onTaggerChanged() {
-    if (mounted) setState(() {});
-  }
+  late final SceneTaggerController _tagger;
 
   @override
   void initState() {
     super.initState();
-    _tagger; // Restores settings and starts the first load.
+    _tagger = SceneTaggerController(
+      readScenes: () => ref.read(sceneRepositoryProvider),
+      readPerformers: () => ref.read(performerRepositoryProvider),
+      onPerformersCreated: () => ref.invalidate(performerListProvider),
+      preferences: ref.read(sharedPreferencesProvider),
+      profileId: ref.read(activeProfileProvider)?.id,
+      readQuery: () => _searchController.text,
+    );
   }
 
   @override
@@ -73,114 +54,74 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
     super.dispose();
   }
 
-  void _reload({bool resetPage = true}) {
-    _focusSceneId = null;
-    _tagger.reload(resetPage: resetPage);
-  }
-
-  void _removeSceneFromResults(String sceneId, BuildContext? cardContext) {
-    final visible = _tagger.visibleScenes;
-    final index = visible.indexWhere((scene) => scene.id == sceneId);
-    final hasNext = index >= 0 && index + 1 < visible.length;
+  void _focusAfterRemoval(BuildContext? cardContext) {
+    final next = _tagger.nextSceneId;
+    if (next == null) return;
     // Anchor the vacated slot before the lazy list lays out shorter cards.
-    if (hasNext && cardContext != null) {
-      unawaited(Scrollable.ensureVisible(cardContext));
-    }
-    final next = _tagger.removeScene(sceneId);
-    _focusSceneId = next;
-    if (next != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || _focusSceneId != next) return;
-        final target = _nextSceneFocus.context;
-        if (target == null || !target.mounted) return;
-        _nextSceneFocus.requestFocus();
-        unawaited(Scrollable.ensureVisible(target));
-      });
-    }
+    if (cardContext != null) unawaited(Scrollable.ensureVisible(cardContext));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _tagger.nextSceneId != next) return;
+      final target = _nextSceneFocus.context;
+      if (target == null || !target.mounted) return;
+      _nextSceneFocus.requestFocus();
+      unawaited(Scrollable.ensureVisible(target));
+    });
   }
 
-  Future<void> _applySelectedScrapedScene(
-    Scene scene,
-    BuildContext cardContext,
-  ) async {
-    final outcome = await _tagger.applySelected(scene);
-    if (!mounted) return;
+  Future<void> _applySelected(Scene scene, BuildContext cardContext) async {
+    final outcome = await _tagger.applySelected(scene.id);
+    if (!mounted || outcome == null) return;
+    final String text;
     switch (outcome) {
       case TaggerApplySaved():
-        _removeSceneFromResults(
-          scene.id,
-          cardContext.mounted ? cardContext : null,
-        );
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.saved_item(scene.title))),
-        );
+        _focusAfterRemoval(cardContext.mounted ? cardContext : null);
+        text = context.l10n.saved_item(scene.title);
       case TaggerApplyFailed(:final error, :final pendingPerformer):
         final message = context.requestErrorMessage(error);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.failed_to_save(
-                pendingPerformer == null
-                    ? message
-                    : '$pendingPerformer: $message',
-              ),
-            ),
-          ),
+        text = context.l10n.failed_to_save(
+          pendingPerformer == null ? message : '$pendingPerformer: $message',
         );
-      case TaggerApplySkipped():
-        break;
     }
-  }
-
-  void _applyPreset(SceneSavedFilterConfig preset) {
-    _searchController.text = preset.searchQuery;
-    _focusSceneId = null;
-    _tagger.applyPreset(preset);
-  }
-
-  Future<void> _openFilterPanel() async {
-    Future<void> apply(SceneFilter filter, OrganizedFilter organized) {
-      _focusSceneId = null;
-      return _tagger.applyFilter(filter, organized);
-    }
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => SceneFilterPanel(
-        initialFilter: _tagger.filter,
-        initialOrganized: _tagger.organized,
-        onApply: apply,
-        onSaveDefault: apply,
-      ),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   @override
   Widget build(BuildContext context) {
     final stashBoxesAsync = ref.watch(stashBoxEndpointsProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.scene_tagger),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.common_refresh,
-            onPressed: _tagger.scraping
-                ? null
-                : () => _reload(resetPage: false),
-            icon: const Icon(Icons.refresh_rounded),
+    return ListenableBuilder(
+      listenable: _tagger,
+      builder: (context, _) {
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(context.l10n.scene_tagger),
+            actions: [
+              IconButton(
+                tooltip: context.l10n.common_refresh,
+                onPressed: _tagger.scraping
+                    ? null
+                    : () => _tagger.reload(resetPage: false),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+              const SizedBox(width: 8),
+            ],
           ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: SceneToolLayout(
-        controlsBuilder: (isWide) =>
-            _buildControls(stashBoxesAsync, showHeading: isWide),
-        results: _buildResultsScaffold(context),
-        configExpanded: _tagger.configExpanded,
-        onToggleConfig: _tagger.toggleConfigExpanded,
-        compactConfigHeightFactor: 0.48,
-      ),
+          body: SceneToolLayout(
+            controlsBuilder: (isWide) => TaggerControls(
+              tagger: _tagger,
+              searchController: _searchController,
+              presets: _tagger.mode == TaggerMode.currentPage
+                  ? _presetsFuture
+                  : null,
+              stashBoxesAsync: stashBoxesAsync,
+              showHeading: isWide,
+            ),
+            results: _buildResultsScaffold(context),
+            configExpanded: _tagger.configExpanded,
+            onToggleConfig: _tagger.toggleConfigExpanded,
+            compactConfigHeightFactor: 0.48,
+          ),
+        );
+      },
     );
   }
 
@@ -267,337 +208,26 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
       itemCount: scenes.length,
       itemBuilder: (context, index) {
         final scene = scenes[index];
-        final result = _tagger.resultFor(scene.id);
-        final selectedMatchIndex = _tagger.selectedMatchIndex(
-          scene.id,
-          result?.matches,
-        );
         return TaggerSceneCard(
           key: ValueKey('tagger_scene_${scene.id}'),
           scene: scene,
-          result: result,
-          selectedMatchIndex: selectedMatchIndex,
-          expanded: _tagger.isExpanded(scene.id),
+          result: _tagger.resultFor(scene.id),
           saving: _tagger.isSaving(scene.id),
           isPreviewActive: _tagger.activePreviewSceneId == scene.id,
           onOpen: () => context.go('/scene/${scene.id}'),
-          openFocus: _focusSceneId == scene.id ? _nextSceneFocus : null,
-          onApply: (card) => _applySelectedScrapedScene(scene, card),
-          onSkip: (card) => _removeSceneFromResults(scene.id, card),
+          openFocus: _tagger.nextSceneId == scene.id ? _nextSceneFocus : null,
+          onApply: (card) => _applySelected(scene, card),
+          onSkip: (card) {
+            _tagger.skip(scene.id);
+            _focusAfterRemoval(card);
+          },
           onCreatePerformersChanged: (create) =>
               _tagger.setCreatePerformers(scene.id, create),
-          onSelectMatch: (selectedIndex) =>
-              _tagger.selectMatch(scene.id, selectedIndex),
+          onSelectMatch: (index) => _tagger.selectMatch(scene.id, index),
           onToggleExpanded: () => _tagger.toggleExpanded(scene.id),
-          onPreviewActivate: () => _tagger.setActivePreview(scene.id),
+          onPreviewActivate: () => _tagger.activatePreview(scene.id),
         );
       },
-    );
-  }
-
-  Widget _buildControls(
-    AsyncValue<List<StashBoxEndpoint>> stashBoxesAsync, {
-    required bool showHeading,
-  }) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final dims = context.dimensions;
-    final random = _tagger.mode == TaggerMode.randomUnorganized;
-    final canEditPageOptions = !random && !_tagger.scraping;
-    final gap = SizedBox(height: dims.spacingSmall * 1.5);
-    final menuTheme = theme.inputDecorationTheme.copyWith(
-      contentPadding: EdgeInsets.all(dims.spacingSmall),
-    );
-    return Material(
-      color: colors.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(AppTheme.radiusExtraLarge),
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          // The compact scroll view already supplies a horizontal gutter.
-          horizontal: showHeading ? dims.spacingMedium : dims.spacingSmall,
-          vertical: dims.spacingMedium,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (showHeading) ...[
-              SceneToolPanelHeading(
-                icon: Icons.tune_rounded,
-                title: context.l10n.configuration,
-              ),
-              SizedBox(height: dims.spacingMedium),
-            ],
-            DropdownMenu<TaggerMode>(
-              expandedInsets: EdgeInsets.zero,
-              inputDecorationTheme: menuTheme,
-              selectOnly: true,
-              maxLines: null,
-              enabled: !_tagger.scraping,
-              initialSelection: _tagger.mode,
-              label: Text(context.l10n.mode),
-              dropdownMenuEntries: [
-                DropdownMenuEntry(
-                  value: TaggerMode.currentPage,
-                  label: context.l10n.scene_tagger_current_page,
-                ),
-                DropdownMenuEntry(
-                  value: TaggerMode.randomUnorganized,
-                  label: context.l10n.scene_tagger_random_unorganized,
-                ),
-              ],
-              onSelected: (value) {
-                if (value == null || value == _tagger.mode) return;
-                _focusSceneId = null;
-                _tagger.setMode(value);
-              },
-            ),
-            if (random)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(context.l10n.scene_tagger_hide_unmatched),
-                value: _tagger.hideUnmatched,
-                onChanged: _tagger.setHideUnmatched,
-              )
-            else ...[
-              gap,
-              TextField(
-                enabled: !_tagger.scraping,
-                controller: _searchController,
-                decoration: InputDecoration(
-                  labelText: context.l10n.common_search,
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  border: const OutlineInputBorder(),
-                ),
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _reload(),
-              ),
-            ],
-            gap,
-            Row(
-              children: [
-                Expanded(
-                  flex: 4,
-                  child: DropdownMenu<int>(
-                    inputDecorationTheme: menuTheme,
-                    selectOnly: true,
-                    enabled: canEditPageOptions,
-                    showTrailingIcon: !random,
-                    expandedInsets: EdgeInsets.zero,
-                    initialSelection: _tagger.pageSize,
-                    label: Text(context.l10n.page_size),
-                    dropdownMenuEntries: SceneTaggerController.pageSizeOptions
-                        .map(
-                          (size) =>
-                              DropdownMenuEntry(value: size, label: '$size'),
-                        )
-                        .toList(growable: false),
-                    onSelected: (value) {
-                      if (value == null) return;
-                      _focusSceneId = null;
-                      _tagger.setPageSize(value);
-                    },
-                  ),
-                ),
-                SizedBox(width: dims.spacingSmall),
-                Expanded(
-                  flex: 5,
-                  child: DropdownMenu<String>(
-                    inputDecorationTheme: menuTheme,
-                    selectOnly: true,
-                    maxLines: null,
-                    expandedInsets: EdgeInsets.zero,
-                    enabled: canEditPageOptions,
-                    showTrailingIcon: !random,
-                    initialSelection: random
-                        ? SceneSortField.random.key
-                        : _tagger.sort,
-                    label: Text(context.l10n.sort),
-                    dropdownMenuEntries: [
-                      for (final field in _sortOptions)
-                        DropdownMenuEntry(
-                          value: field.key,
-                          label: field.label(context),
-                        ),
-                    ],
-                    onSelected: (value) {
-                      _focusSceneId = null;
-                      _tagger.setSort(value);
-                    },
-                  ),
-                ),
-              ],
-            ),
-            gap,
-            SegmentedButton<bool>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: true, label: Text(context.l10n.desc)),
-                ButtonSegment(value: false, label: Text(context.l10n.asc)),
-              ],
-              selected: {random || _tagger.descending},
-              onSelectionChanged: !canEditPageOptions
-                  ? null
-                  : (selection) {
-                      _focusSceneId = null;
-                      _tagger.setDescending(selection.first);
-                    },
-            ),
-            if (!random) ...[
-              gap,
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _tagger.scraping ? null : _openFilterPanel,
-                      icon: const Icon(Icons.filter_list_rounded),
-                      label: Text(context.l10n.filter),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FutureBuilder<List<SceneSavedFilterConfig>>(
-                      future: _presetsFuture,
-                      builder: (context, snapshot) {
-                        final presets = snapshot.data ?? const [];
-                        return PopupMenuButton<SceneSavedFilterConfig>(
-                          tooltip: context.l10n.load_preset,
-                          enabled: !_tagger.scraping && presets.isNotEmpty,
-                          onSelected: _applyPreset,
-                          itemBuilder: (context) => [
-                            for (final preset in presets)
-                              PopupMenuItem(
-                                value: preset,
-                                child: Text(preset.name),
-                              ),
-                          ],
-                          child: IgnorePointer(
-                            child: OutlinedButton.icon(
-                              onPressed: _tagger.scraping || presets.isEmpty
-                                  ? null
-                                  : () {},
-                              icon: const Icon(Icons.bookmark_rounded),
-                              label: Text(context.l10n.preset),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: dims.spacingMedium),
-              child: const Divider(height: 1),
-            ),
-            stashBoxesAsync.when(
-              data: (stashBoxes) {
-                final endpoint =
-                    stashBoxes.any((box) => box.endpoint == _tagger.endpoint)
-                    ? _tagger.endpoint
-                    : stashBoxes.firstOrNull?.endpoint;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    DropdownMenu<String>(
-                      expandedInsets: EdgeInsets.zero,
-                      enabled: !_tagger.scraping,
-                      inputDecorationTheme: menuTheme,
-                      selectOnly: true,
-                      leadingIcon: const Icon(Icons.cloud_sync_rounded),
-                      initialSelection: endpoint,
-                      label: Text(context.l10n.stash_box_scraper),
-                      dropdownMenuEntries: stashBoxes
-                          .map(
-                            (box) => DropdownMenuEntry(
-                              value: box.endpoint,
-                              label: box.name.isEmpty ? box.endpoint : box.name,
-                            ),
-                          )
-                          .toList(growable: false),
-                      onSelected: (value) {
-                        _tagger.setEndpoint(value);
-                      },
-                    ),
-                    gap,
-                    FilledButton.icon(
-                      onPressed:
-                          endpoint == null ||
-                              _tagger.scraping ||
-                              _tagger.loadingScenes ||
-                              (_tagger.mode == TaggerMode.currentPage &&
-                                  !_tagger.hasScenes)
-                          ? null
-                          : () {
-                              _focusSceneId = null;
-                              unawaited(_tagger.startTagging(endpoint));
-                            },
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                      ),
-                      icon: _tagger.scraping
-                          ? const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.sell_rounded),
-                      label: Text(context.l10n.start_tagging),
-                    ),
-                    if (_tagger.scraping)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: OutlinedButton.icon(
-                          onPressed: _tagger.requestStop,
-                          icon: const Icon(Icons.stop_circle_outlined),
-                          label: Text(context.l10n.stop),
-                        ),
-                      ),
-                    gap,
-                    Material(
-                      color: colors.primaryContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(18),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.query_stats_rounded,
-                              color: colors.primary,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _tagger.mode == TaggerMode.randomUnorganized
-                                    ? context.l10n.scene_tagger_checked_count(
-                                        _tagger.scrapedCount,
-                                      )
-                                    : context.l10n.scene_tagger_progress(
-                                        _tagger.scrapedCount,
-                                        _tagger.sceneCount,
-                                      ),
-                                style: theme.textTheme.labelLarge,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-              loading: () => const LinearProgressIndicator(),
-              error: (error, _) => Text(
-                context.l10n.unable_to_load_stash_boxes(
-                  context.requestErrorMessage(error),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

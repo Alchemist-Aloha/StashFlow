@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/gal_error_message.dart';
@@ -19,10 +21,8 @@ import '../../domain/entities/image.dart' as entity;
 Future<void> saveImageToGallery(
   BuildContext context,
   WidgetRef ref,
-  entity.Image? image,
+  entity.Image image,
 ) async {
-  if (image == null) return;
-
   final imageUrl = image.paths.image ?? image.paths.preview;
   if (imageUrl == null || imageUrl.isEmpty) return;
 
@@ -36,18 +36,24 @@ Future<void> saveImageToGallery(
 
   try {
     if (kIsWeb) return;
-    final headers = ref.read(mediaHeadersProvider);
+    final headers = mediaHeadersForUrl(
+      imageUrl,
+      ref.read(serverUrlProvider),
+      ref.read(mediaHeadersProvider),
+    );
 
     final bool isLinux = Platform.isLinux;
     final Directory baseDir = isLinux
         ? (await getDownloadsDirectory() ?? await getTemporaryDirectory())
         : await getTemporaryDirectory();
 
-    debugPrint('Saving image from URL: $imageUrl');
-    final response = await Dio().get<List<int>>(
-      imageUrl,
-      options: Options(headers: headers, responseType: ResponseType.bytes),
-    );
+    final dio = mediaDio();
+    final response = await dio
+        .get<List<int>>(
+          imageUrl,
+          options: Options(headers: headers, responseType: ResponseType.bytes),
+        )
+        .whenComplete(dio.close);
 
     final bytes = response.data;
     if (bytes == null || bytes.isEmpty) {

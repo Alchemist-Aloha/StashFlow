@@ -14,7 +14,7 @@ import 'package:stash_app_flutter/features/galleries/presentation/providers/gall
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart';
-import 'package:stash_app_flutter/app/presentation/widgets/entity_filter_inputs.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/entity_filter_inputs.dart';
 
 import '../../../helpers/test_helpers.dart';
 

@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../scenes/domain/entities/scene.dart';
+import '../../domain/playback_queue.dart';
 import '../../../../core/utils/app_log_store.dart';
 
 part 'playback_queue_provider.g.dart';
@@ -45,45 +46,28 @@ class PlaybackQueueIds {
   static String groupMedia(String groupId) => 'group:$groupId:media';
 }
 
-class PlaybackQueueSnapshot {
-  final List<Scene> sequence;
-  final int currentIndex;
-
-  const PlaybackQueueSnapshot({
-    this.sequence = const [],
-    this.currentIndex = -1,
-  });
-
-  PlaybackQueueSnapshot copyWith({List<Scene>? sequence, int? currentIndex}) {
-    return PlaybackQueueSnapshot(
-      sequence: sequence ?? this.sequence,
-      currentIndex: currentIndex ?? this.currentIndex,
-    );
-  }
-}
-
 /// Represents the current state of the playback queue.
 class PlaybackQueueState {
   final String activeQueueId;
 
-  final Map<String, PlaybackQueueSnapshot> queues;
+  final Map<String, PlaybackQueueSnapshot<Scene>> queues;
 
   PlaybackQueueState({
     List<Scene> sequence = const [],
     int currentIndex = -1,
     this.activeQueueId = PlaybackQueueIds.main,
-    Map<String, PlaybackQueueSnapshot>? queues,
+    Map<String, PlaybackQueueSnapshot<Scene>>? queues,
   }) : queues =
            queues ??
            {
-             activeQueueId: PlaybackQueueSnapshot(
+             activeQueueId: PlaybackQueueSnapshot<Scene>(
                sequence: sequence,
                currentIndex: currentIndex,
              ),
            };
 
-  PlaybackQueueSnapshot get activeQueue =>
-      queues[activeQueueId] ?? const PlaybackQueueSnapshot();
+  PlaybackQueueSnapshot<Scene> get activeQueue =>
+      queues[activeQueueId] ?? const PlaybackQueueSnapshot<Scene>();
 
   /// The list of scenes in the current active playback sequence.
   List<Scene> get sequence => activeQueue.sequence;
@@ -96,16 +80,16 @@ class PlaybackQueueState {
     List<Scene>? sequence,
     int? currentIndex,
     String? activeQueueId,
-    Map<String, PlaybackQueueSnapshot>? queues,
+    Map<String, PlaybackQueueSnapshot<Scene>>? queues,
   }) {
     final nextActiveQueueId = activeQueueId ?? this.activeQueueId;
-    final nextQueues = Map<String, PlaybackQueueSnapshot>.from(
+    final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
       queues ?? this.queues,
     );
 
     if (sequence != null || currentIndex != null) {
       final existing =
-          nextQueues[nextActiveQueueId] ?? const PlaybackQueueSnapshot();
+          nextQueues[nextActiveQueueId] ?? const PlaybackQueueSnapshot<Scene>();
       nextQueues[nextActiveQueueId] = existing.copyWith(
         sequence: sequence,
         currentIndex: currentIndex,
@@ -151,7 +135,7 @@ class PlaybackQueue extends _$PlaybackQueue {
   }) {
     final targetQueueId = queueId ?? state.activeQueueId;
     final targetQueue =
-        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot();
+        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
 
     AppLogStore.instance.add(
       'PlaybackQueue setSequence: queue=$targetQueueId scenes=${scenes.length}, initialIndex=$initialIndex, currentState=(index=${targetQueue.currentIndex}, seqLen=${targetQueue.sequence.length}), activate=$activate',
@@ -169,7 +153,7 @@ class PlaybackQueue extends _$PlaybackQueue {
           'PlaybackQueue setSequence: detected same/subset list for queue=$targetQueueId (first scene match), early return (initialIndex=$initialIndex)',
           source: 'playback_queue',
         );
-        final nextQueues = Map<String, PlaybackQueueSnapshot>.from(
+        final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
           state.queues,
         );
         if (initialIndex != -1) {
@@ -194,8 +178,10 @@ class PlaybackQueue extends _$PlaybackQueue {
       nextIndex = scenes.indexWhere((scene) => scene.id == selectedId);
     }
 
-    final nextQueues = Map<String, PlaybackQueueSnapshot>.from(state.queues);
-    nextQueues[targetQueueId] = PlaybackQueueSnapshot(
+    final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
+      state.queues,
+    );
+    nextQueues[targetQueueId] = PlaybackQueueSnapshot<Scene>(
       sequence: scenes,
       currentIndex: nextIndex,
     );
@@ -227,13 +213,15 @@ class PlaybackQueue extends _$PlaybackQueue {
   void updateSequence(List<Scene> scenes, {String? queueId}) {
     final targetQueueId = queueId ?? state.activeQueueId;
     final targetQueue =
-        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot();
+        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
 
     AppLogStore.instance.add(
       'PlaybackQueue updateSequence: queue=$targetQueueId adding ${scenes.length} scenes to current ${targetQueue.sequence.length}',
       source: 'playback_queue',
     );
-    final nextQueues = Map<String, PlaybackQueueSnapshot>.from(state.queues);
+    final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
+      state.queues,
+    );
     nextQueues[targetQueueId] = targetQueue.copyWith(
       sequence: [...targetQueue.sequence, ...scenes],
     );
@@ -245,14 +233,16 @@ class PlaybackQueue extends _$PlaybackQueue {
   void setIndex(int index, {bool notify = true, String? queueId}) {
     final targetQueueId = queueId ?? state.activeQueueId;
     final targetQueue =
-        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot();
+        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
 
     AppLogStore.instance.add(
       'PlaybackQueue setIndex: queue=$targetQueueId $index (current=${targetQueue.currentIndex}, total=${targetQueue.sequence.length}, notify=$notify)',
       source: 'playback_queue',
     );
     if (index >= 0 && index < targetQueue.sequence.length) {
-      final nextQueues = Map<String, PlaybackQueueSnapshot>.from(state.queues);
+      final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
+        state.queues,
+      );
       nextQueues[targetQueueId] = targetQueue.copyWith(currentIndex: index);
       state = state.copyWith(activeQueueId: targetQueueId, queues: nextQueues);
     }
@@ -264,14 +254,16 @@ class PlaybackQueue extends _$PlaybackQueue {
     if (sceneId.isEmpty) return;
     final targetQueueId = queueId ?? state.activeQueueId;
     final targetQueue =
-        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot();
+        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
     final index = targetQueue.sequence.indexWhere((s) => s.id == sceneId);
     AppLogStore.instance.add(
       'PlaybackQueue findAndSetIndex: queue=$targetQueueId sceneId=$sceneId, found at index $index',
       source: 'playback_queue',
     );
     if (index != -1) {
-      final nextQueues = Map<String, PlaybackQueueSnapshot>.from(state.queues);
+      final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
+        state.queues,
+      );
       nextQueues[targetQueueId] = targetQueue.copyWith(currentIndex: index);
       state = state.copyWith(queues: nextQueues);
     }
@@ -284,57 +276,22 @@ class PlaybackQueue extends _$PlaybackQueue {
   void removeScenes(Set<String> sceneIds) {
     if (sceneIds.isEmpty) return;
 
-    final nextQueues = <String, PlaybackQueueSnapshot>{};
-    var changed = false;
-
+    Map<String, PlaybackQueueSnapshot<Scene>>? nextQueues;
     for (final entry in state.queues.entries) {
-      final queue = entry.value;
-      if (!queue.sequence.any((scene) => sceneIds.contains(scene.id))) {
-        nextQueues[entry.key] = queue;
-        continue;
-      }
-
-      changed = true;
-      final nextSequence = queue.sequence
-          .where((scene) => !sceneIds.contains(scene.id))
-          .toList(growable: false);
-
-      var nextIndex = queue.currentIndex;
-      if (nextSequence.isEmpty) {
-        nextIndex = -1;
-      } else if (queue.currentIndex < 0) {
-        nextIndex = -1;
-      } else {
-        final currentSceneWasRemoved =
-            queue.currentIndex < queue.sequence.length &&
-            sceneIds.contains(queue.sequence[queue.currentIndex].id);
-        final remainingBeforeCurrent = queue.sequence
-            .take(queue.currentIndex)
-            .where((scene) => !sceneIds.contains(scene.id))
-            .length;
-
-        if (currentSceneWasRemoved) {
-          nextIndex = (remainingBeforeCurrent - 1).clamp(
-            0,
-            nextSequence.length - 1,
-          );
-        } else {
-          nextIndex = remainingBeforeCurrent.clamp(0, nextSequence.length - 1);
-        }
-      }
-
+      final next = entry.value.without(sceneIds);
+      if (identical(next, entry.value)) continue;
       AppLogStore.instance.add(
-        'PlaybackQueue removeScenes: queue=${entry.key} scenes=$sceneIds nextIndex=$nextIndex nextLen=${nextSequence.length}',
+        'PlaybackQueue removeScenes: queue=${entry.key} scenes=$sceneIds nextIndex=${next.currentIndex} nextLen=${next.sequence.length}',
         source: 'playback_queue',
       );
-      nextQueues[entry.key] = PlaybackQueueSnapshot(
-        sequence: nextSequence,
-        currentIndex: nextIndex,
+      (nextQueues ??= Map.of(state.queues))[entry.key] = next;
+    }
+    if (nextQueues != null) {
+      state = PlaybackQueueState(
+        activeQueueId: state.activeQueueId,
+        queues: nextQueues,
       );
     }
-
-    if (!changed) return;
-    state = state.copyWith(queues: nextQueues);
   }
 
   /// Returns the next scene in the sequence, if any.

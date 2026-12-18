@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_bottom_sheet_scaffold.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart';
-import 'package:stash_app_flutter/app/presentation/widgets/entity_filter_inputs.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/entity_filter_inputs.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/entity_picker.dart';
 import 'package:stash_app_flutter/features/tags/domain/entities/tag.dart';

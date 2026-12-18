@@ -37,13 +37,13 @@ StashFlow uses feature-oriented layers under `lib/features/`:
 - `data/` owns GraphQL documents, response mapping, and repositories.
 - `presentation/` owns Riverpod state, pages, and widgets.
 - `lib/core/` contains only cross-feature infrastructure with multiple proven
-  consumers, including the active server profile (`core/data/server_profiles/`,
-  `core/domain/entities/server_profile.dart`). Core never imports from
-  `lib/app/`, and a file used by a single feature belongs in that feature.
-- `lib/app/` composes several features (cross-entity filter inputs, related
-  entities, the app lock gate). Features may use it; core may not.
-- Tests mirror `lib/` paths under `test/`; only app-wide tests (`main_test`,
-  `widget_test`, global UI states) stay at the top level.
+  consumers, including server profiles, credentials and certificate policies.
+  It cannot depend on features or application composition.
+- `lib/app/` composes features, including configuration backup registration
+  and the application lock gate. Domain code cannot depend on presentation.
+- Standalone libraries in `packages/` have their own tests and no dependency
+  on the application. `dart scripts/check_architecture.dart` checks these
+  import boundaries, including conditional imports and exports.
 
 Repositories validate GraphQL results consistently and expose domain objects.
 Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
@@ -290,7 +290,7 @@ image browsing keeps its existing navigation.
 Canonical implementation:
 
 - `lib/features/navigation/presentation/router.dart`
-- `lib/features/navigation/presentation/pages/shell_page.dart`
+- `lib/features/navigation/presentation/shell_page.dart`
 - `lib/features/setup/presentation/providers/navigation_tabs_provider.dart`
 
 ### Random navigation
@@ -405,7 +405,7 @@ Canonical implementation:
 Canonical desktop keybind implementation:
 
 - `lib/core/presentation/providers/desktop_capabilities_provider.dart`
-- `lib/features/playback/presentation/providers/desktop_settings_provider.dart`
+- `lib/core/presentation/providers/desktop_settings_provider.dart`
 - `lib/core/presentation/providers/keybinds_provider.dart`
 - `lib/features/setup/presentation/pages/settings/keybind_settings_page.dart`
 
@@ -561,7 +561,11 @@ serialization differences.
 
 - `StashImage` is the common authenticated/cached image boundary. Native images
   and VTT sprite sheets share its `cached_network_image_ce` manager (7-day
-  freshness, 100 entries) and Dio transport with persistent session cookies.
+  freshness, 100 entries) and Dio transport. Media requests use the active
+  profile's headers, not a separate image cookie jar. Authenticated downloads
+  validate the destination before sending credentials. Native downloads
+  follow at most five same-origin redirects. Web rejects redirects because
+  the browser does not expose the next destination before following it.
   On web, `StashImage` fetches bytes with the same authentication fallback and
   relies on the browser cache; prefetch is native-only.
 - On native platforms, AVIF and JPEG XL bytes that the engine codec rejects
@@ -588,7 +592,11 @@ serialization differences.
   Credentials (API key query parameter, Basic user info, media auth headers)
   are only attached to URLs on the active server origin (`isServerOrigin` in
   `url_resolver.dart`); VTT tracks and sprites elsewhere are skipped and
-  logged.
+  logged. Keep at most 64 recently used tracks, expire cached 404 responses
+  after one minute so newly generated previews can appear, and share concurrent
+  loads independently of cache eviction.
+  `webvtt_sprites` rejects malformed cues and non-finite coordinates and
+  requires positive, finite dimensions. Timing cannot cross a cue boundary.
 - A scene card without a usable VTT must not intercept horizontal pan gestures.
 - Randomized strip ordering must remain stable across unrelated rebuilds.
 
@@ -975,16 +983,18 @@ widgets must never compete for ownership.
 Responsibilities:
 
 - `lib/features/playback/` owns the media engine, queue, playback settings,
-  controls, offline captions, PiP, notification artwork, the system media
-  session, the mini player, the root fullscreen overlay, and the shared player
+  controls, offline captions, PiP, notification artwork, and shared player
   surface. Scene pages, scene cards, sprites, and inline acquisition stay in
-  `features/scenes/`. Playback may use scenes' domain entities, repositories,
-  and list/detail providers to resolve what to play; scenes presentation embeds
+  `features/scenes/`. Scene-specific adapters connect playback to stream
+  resolution, resume persistence and navigation. Scenes presentation embeds
   playback widgets. No other feature may reach into playback internals.
 - `GlobalPlayerState` lives in `global_player_state.dart`; PiP transitions and
   notification artwork are separate controllers that `PlayerState` drives
   through their public APIs.
-- `video_player_provider.dart` owns session lifecycle and global player state.
+- `video_player_provider.dart` coordinates global player state with dedicated
+  audio-focus, background lifecycle and queue prewarming controllers.
+  Playback domain contracts keep scene persistence and navigation out of
+  those controllers.
   Closing or leaving a paused scene saves a changed resume position, including
   a seek back to zero. Checkpoints for the same scene are written in order so
   a slow save cannot replace a newer position or drop elapsed play time.
@@ -1118,6 +1128,11 @@ installed models are usable. Existing snapshots remain selectable offline, and
 a repository already installed reuses that snapshot until removed. Model cards
 remain with downloaded files; large models may exceed device memory. Selections,
 validated manifests and inference options are backed up, never weights or text.
+
+`offline_video_captions` owns scheduling, model management and worker routing.
+The app supplies the native recognition and translation backends and decodes
+the selected media track. The package must be usable without Flutter or
+bundled inference binaries.
 
 The subtitle menu offers one Transcribe action, opening a transcription dialog
 with translation as an optional switch, not a separate mode selector or menu

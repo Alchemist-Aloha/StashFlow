@@ -5,12 +5,13 @@ import 'package:dio/dio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../../core/data/auth/server_certificate_policy.dart';
+import '../../../../core/data/auth/media_download.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/utils/app_log_store.dart';
-import '../../../../main.dart' show isTestMode, mediaHandler;
+import '../../../../core/utils/environment.dart';
+import '../../../../core/utils/media_handler.dart';
 import '../../../scenes/domain/entities/scene.dart';
 import '../../../scenes/domain/entities/scene_title_utils.dart';
 import '../../../../core/data/server_profiles/server_profiles_provider.dart';
@@ -122,15 +123,15 @@ final class NotificationArtworkController {
 
       final effectiveUrl = appendApiKey(url, apiKey.trim(), server: server);
 
-      dio = Dio(
-        BaseOptions(
+      dio = mediaDio(
+        profile: ref.read(activeProfileProvider),
+        options: BaseOptions(
           headers: headers,
           responseType: ResponseType.bytes,
           receiveTimeout: const Duration(seconds: 10),
           connectTimeout: const Duration(seconds: 5),
         ),
       );
-      configureServerCertificates(dio, ref.read(activeProfileProvider));
 
       final response = await dio.getUri<List<int>>(Uri.parse(effectiveUrl));
       if (response.statusCode != 200 || response.data is! List<int>) {
@@ -190,7 +191,7 @@ final class NotificationArtworkController {
         }
       }
       AppLogStore.instance.add(
-        'Failed to fetch scene cover for notification: $e',
+        'Failed to fetch scene cover for notification: ${e.runtimeType}',
         source: 'player_provider',
       );
       _publishNotificationMetadata(scene, duration, generation);

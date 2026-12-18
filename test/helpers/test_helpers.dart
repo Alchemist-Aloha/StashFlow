@@ -1,5 +1,3 @@
-import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_duplicate_repository.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_scrape_repository.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,10 +29,10 @@ import 'package:stash_app_flutter/features/studios/domain/entities/studio_filter
 import 'package:stash_app_flutter/features/tags/domain/entities/tag_filter.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image_filter.dart';
 import 'package:stash_app_flutter/features/groups/domain/entities/group_filter.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraper.dart';
+import 'package:stash_app_flutter/features/scenes/domain/models/scraper.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_studio.dart';
 
 abstract class MockRepositoryState<T> extends Fake {
@@ -58,10 +56,7 @@ abstract class MockRepositoryState<T> extends Fake {
 }
 
 class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
-    implements
-        GraphQLSceneRepository,
-        GraphQLSceneScrapeRepository,
-        GraphQLSceneDuplicateRepository {
+    implements GraphQLSceneRepository {
   String? deletedSceneId;
   bool? deletedSceneDeleteFile;
   bool? deletedSceneDeleteGenerated;
@@ -286,6 +281,22 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
       for (final scene in data)
         if (scene.id == sceneId) scene.copyWith(organized: true) else scene,
     ];
+  }
+
+  @override
+  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
+    List<String> performers,
+  ) async {
+    if (shouldThrow) throw Exception(errorMessage);
+    return {};
+  }
+
+  @override
+  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
+    List<String> tags,
+  ) async {
+    if (shouldThrow) throw Exception(errorMessage);
+    return {};
   }
 
   @override

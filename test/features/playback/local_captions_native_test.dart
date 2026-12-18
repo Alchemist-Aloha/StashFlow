@@ -5,11 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:marian_native/marian_native.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
-import 'package:stash_app_flutter/features/playback/data/local_captions/caption_audio_decoder.dart';
-import 'package:offline_video_captions/caption_options.dart';
-import 'package:offline_video_captions/caption_worker.dart';
-import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_audio_decoder.dart';
+import 'package:stash_app_flutter/features/playback/data/local_captions/caption_backends.dart';
 
 const _native = bool.fromEnvironment('RUN_LOCAL_CAPTION_NATIVE');
 const _models = String.fromEnvironment(
@@ -25,6 +24,7 @@ void main() {
       final worker = await CaptionWorker.start(
         model,
         Directory('$_models/$id').absolute.path,
+        recognizer: createSherpaRecognizer,
       );
       try {
         expect(
@@ -84,6 +84,7 @@ void main() {
     final worker = await CaptionWorker.start(
       LocalCaptionModel.find('whisper-ja')!,
       Directory('$_models/whisper-ja').absolute.path,
+      recognizer: createSherpaRecognizer,
       options: const CaptionOptions(sourceLanguage: 'en'),
     );
     try {
@@ -120,7 +121,8 @@ void main() {
             ),
           ],
           options: CaptionOptions(outputLanguage: output, bilingual: true),
-          translate: true,
+          recognizer: createSherpaRecognizer,
+          translator: createMarianTranslator,
         );
         try {
           sherpa.initBindings();
@@ -263,6 +265,7 @@ void main() {
       final worker = await CaptionWorker.start(
         model,
         Directory('$_models/zipformer-en').absolute.path,
+        recognizer: createSherpaRecognizer,
       );
       try {
         final result = await worker.process(

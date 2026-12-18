@@ -16,12 +16,6 @@ final mediaHeadersProvider = Provider<Map<String, String>>((ref) {
   return getAuthHeaders(authState: authState, apiKey: apiKey);
 });
 
-final mediaPlaybackHeadersProvider = Provider<Map<String, String>>((ref) {
-  final authState = ref.watch(authProvider);
-  final apiKey = ref.watch(serverApiKeyProvider);
-  return getAuthHeaders(authState: authState, apiKey: apiKey);
-});
-
 /// The exact cookie and effective origin handed to a native player.
 typedef PlaybackCookie = ({String origin, String header});
 
@@ -47,9 +41,7 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
     if (profile == null || ref.read(authProvider).mode != AuthMode.password) {
       return (
         url: url,
-        headers:
-            headers ??
-            ref.read<Map<String, String>>(mediaPlaybackHeadersProvider),
+        headers: headers ?? ref.read<Map<String, String>>(mediaHeadersProvider),
         renewed: false,
       );
     }

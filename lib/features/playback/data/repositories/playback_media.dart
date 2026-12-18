@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../../../scenes/domain/entities/scene.dart';
 import 'stash_player.dart';
 
 /// Web media must use URL/browser authentication, never custom HTTP headers.
@@ -22,11 +21,3 @@ Media createPlaybackMedia(
       ? null
       : {stashDurationExtra: duration.inMilliseconds},
 );
-
-/// The scene's primary file duration, or null when unknown.
-Duration? sceneFileDuration(Scene scene) {
-  final seconds = scene.files.firstOrNull?.duration;
-  return seconds == null || seconds <= 0
-      ? null
-      : Duration(milliseconds: (seconds * 1000).round());
-}

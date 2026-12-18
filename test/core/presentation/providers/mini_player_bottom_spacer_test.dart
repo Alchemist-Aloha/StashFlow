@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/preferences_fixture.dart';
 
-import 'package:stash_app_flutter/features/setup/data/app_config/app_config_settings_registry.dart';
+import 'package:stash_app_flutter/app/composition/app_config_settings_registry.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 

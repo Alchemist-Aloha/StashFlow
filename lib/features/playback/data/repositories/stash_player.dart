@@ -5,10 +5,9 @@ import 'package:media_kit/media_kit.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
-
+import '../../domain/playback_source.dart';
 import 'player_mpv_properties_stub.dart'
     if (dart.library.io) 'player_mpv_properties_native.dart';
-import '../../../scenes/data/repositories/stream_resolver.dart';
 
 /// [Media.extras] key carrying the scene's full duration in milliseconds.
 const stashDurationExtra = 'stashDurationMs';

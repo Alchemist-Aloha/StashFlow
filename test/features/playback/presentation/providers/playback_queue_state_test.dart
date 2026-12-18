@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 
 Scene mockScene({required String id, required String title}) {
   return Scene(
@@ -45,6 +45,19 @@ void main() {
 
       expect(state.sequence, equals(sequence));
       expect(state.currentIndex, 0);
+    });
+
+    test('a pending selection skips deleted successors without jumping to the first item', () {
+      final queue = PlaybackQueueState(
+        sequence: [
+          for (final id in ['a', 'b', 'c', 'd']) mockScene(id: id, title: id),
+        ],
+        currentIndex: 0,
+      ).activeQueue;
+
+      expect(queue.successor('b', excluding: {'b', 'c'})?.id, 'd');
+      expect(queue.successor('absent'), isNull);
+      expect(queue.successor('d'), isNull);
     });
 
     group('copyWith', () {

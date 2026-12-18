@@ -2,21 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/data/server_profiles/server_profiles_provider.dart';
-import '../../data/local_captions/caption_audio_decoder.dart';
+import '../../../scenes/data/local_captions/caption_audio_decoder.dart';
 
-import 'package:offline_video_captions/caption_session.dart';
-import 'package:offline_video_captions/caption_worker.dart';
-import 'package:offline_video_captions/local_caption_model.dart';
+import '../../data/local_captions/caption_backends.dart';
 
 import 'local_caption_settings.dart';
 import 'video_player_provider.dart';
 
-export 'package:offline_video_captions/caption_session.dart'
+export 'package:offline_video_captions/offline_video_captions.dart'
     show CaptionFrame, CaptionStatus;
 
 enum LocalCaptionMode { off, transcribe, translate }
@@ -84,7 +83,7 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     });
     ref.listen(activeProfileProvider, (_, _) => unawaited(stop()));
     ref.listen(
-      mediaPlaybackHeadersProvider.select(
+      mediaHeadersProvider.select(
         (headers) => (
           headers.containsKey('Cookie'),
           headers['Authorization'],
@@ -190,7 +189,10 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
             (translation, store.directory(translation).path),
         ],
         options: settings.options,
-        translate: mode == LocalCaptionMode.translate,
+        recognizer: createSherpaRecognizer,
+        translator: mode == LocalCaptionMode.translate
+            ? createMarianTranslator
+            : null,
       );
       final worker = await opening;
       // A stop during initialization transfers cleanup ownership to _release.
@@ -199,7 +201,7 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
       _worker = worker;
       final decoder = _decoder = CaptionAudioDecoder();
       final headers = Map<String, String>.of(
-        media.httpHeaders ?? ref.read(mediaPlaybackHeadersProvider),
+        media.httpHeaders ?? ref.read(mediaHeadersProvider),
       );
       final audioTrack = player.state.track.audio.id;
       final session = _session = CaptionSession(

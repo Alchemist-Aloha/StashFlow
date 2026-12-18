@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/utils/app_log_store.dart';
@@ -123,7 +125,7 @@ class _ScrubbingPreviewState extends ConsumerState<ScrubbingPreview> {
   }
 }
 
-class _SpriteImage extends StatelessWidget {
+class _SpriteImage extends ConsumerWidget {
   const _SpriteImage({
     required this.sprite,
     this.headers,
@@ -137,7 +139,7 @@ class _SpriteImage extends StatelessWidget {
   final double targetHeight;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scaleX = targetWidth / sprite.w;
     final scaleY = targetHeight / sprite.h;
 
@@ -165,12 +167,18 @@ class _SpriteImage extends StatelessWidget {
     }
 
     if (kIsWeb) {
-      return buildImage(NetworkImage(sprite.url, headers: headers));
+      return buildImage(StashImage.provider(ref, sprite.url, headers: headers));
     }
 
     return CachedNetworkImage(
       imageUrl: sprite.url,
-      httpHeaders: headers,
+      httpHeaders: headers == null || headers!.isEmpty
+          ? headers
+          : mediaHeadersForUrl(
+              sprite.url,
+              ref.watch(serverUrlProvider),
+              headers!,
+            ),
       cacheManager: StashImage.cacheManager,
       imageBuilder: (context, imageProvider) => buildImage(imageProvider),
       placeholder: (context, url) => const Center(

@@ -459,7 +459,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('pins previous and next images decoded until closed', (
+    testWidgets('pins only direct neighbours decoded until closed', (
       tester,
     ) async {
       // Earlier tests leave pending loads in the shared cache.
@@ -467,7 +467,7 @@ void main() {
         ..clear()
         ..clearLiveImages();
       mockRepository.withData([
-        for (final id in ['1', '2', '3'])
+        for (final id in ['1', '2', '3', '4'])
           entity.Image(
             id: id,
             files: const [],
@@ -480,7 +480,7 @@ void main() {
         overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
       );
       await _pumpFrames(tester);
-      // Current page plus both neighbours; PageView builds only the current.
+      // The second image ahead is warmed on disk, not pinned in memory.
       expect(imageCache.liveImageCount, 3);
 
       await tester.pumpWidget(const SizedBox());
@@ -693,26 +693,6 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
-
-    test('warms adjacent files and decodes only direct neighbours', () {
-      final page = File(
-        'lib/features/images/presentation/pages/image_fullscreen_page.dart',
-      ).readAsStringSync();
-      final source = File(
-        'lib/features/images/presentation/widgets/image_neighbour_cache.dart',
-      ).readAsStringSync();
-
-      expect(
-        page,
-        contains(
-          '_neighbours.update(context, ref, items, _currentIndex, headers);',
-        ),
-      );
-      expect(source, contains('StashImage.cacheManager'));
-      expect(source, contains('.drain<void>()'));
-      expect(source, isNot(contains('precacheImage(')));
-      expect(source, contains('for (final i in [index + 1, index - 1])'));
-    });
 
     test('delegates desktop fullscreen transitions to DesktopFullscreen', () {
       final source = File(

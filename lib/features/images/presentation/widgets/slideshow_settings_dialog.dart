@@ -4,6 +4,7 @@ import '../../../../core/tv/tv_directional_slider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
+/// Image order while a slideshow is running.
 enum SlideshowDirection { forward, backward }
 
 /// Image slideshow timing and order.
@@ -14,6 +15,7 @@ typedef SlideshowSettings = ({
   SlideshowDirection direction,
 });
 
+/// Initial settings for each new viewer.
 const SlideshowSettings defaultSlideshowSettings = (
   interval: Duration(seconds: 3),
   transition: Duration(milliseconds: 380),

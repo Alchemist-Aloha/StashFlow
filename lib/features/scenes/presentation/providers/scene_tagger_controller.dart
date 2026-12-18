@@ -5,117 +5,150 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/domain/entities/filter_options.dart';
+import '../../../../core/domain/entities/scraped/scraped_performer.dart';
+import '../../../../core/domain/entities/scraped/scraped_scene.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../performers/data/repositories/graphql_performer_repository.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
-import '../../data/repositories/graphql_scene_scrape_repository.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';
-import '../widgets/tagger/tagger_result.dart';
 
+/// One scene's review state, retained even when its card scrolls offscreen.
+/// The scraper identity belongs to the match, not the current dropdown value.
+class TaggerResult {
+  TaggerResult._matches(this.matches, this._endpoint) : error = null;
+  TaggerResult._error(this.error, this._endpoint) : matches = const [];
+
+  final String _endpoint;
+  final List<ScrapedScene> matches;
+  final String? error;
+  int _selectedIndex = 0;
+  bool _createPerformers = false;
+  bool _expanded = false;
+
+  int get selectedIndex => _selectedIndex;
+  bool get expanded => _expanded;
+  bool get createPerformers => _createPerformers;
+  ScrapedScene? get selected =>
+      matches.isEmpty ? null : matches[_selectedIndex];
+
+  String get unmatchedNames {
+    final match = selected;
+    if (match == null) return '';
+    return _unmatchedPerformers(match).map(_performerLabel).toSet().join(', ');
+  }
+}
+
+Iterable<ScrapedPerformer> _unmatchedPerformers(ScrapedScene scraped) =>
+    scraped.performers.where(
+      (performer) =>
+          (performer.storedId?.trim().isEmpty ?? true) &&
+          (performer.name?.trim().isNotEmpty ?? false),
+    );
+
+String _performerLabel(ScrapedPerformer performer) {
+  final name = performer.name!.trim();
+  final qualifier = performer.disambiguation?.trim() ?? '';
+  return qualifier.isEmpty ? name : '$name ($qualifier)';
+}
+
+/// The source of scenes to review. Only the current page loads automatically.
 enum TaggerMode { currentPage, randomUnorganized }
 
-/// Result of saving a scene's selected stash-box match.
+/// A save completion that still belongs to the active review.
 sealed class TaggerApplyOutcome {
   const TaggerApplyOutcome();
 }
 
-/// The match was saved and the scene left the result list.
+/// The saved scene has been removed from the review.
 final class TaggerApplySaved extends TaggerApplyOutcome {
   const TaggerApplySaved();
 }
 
-/// Saving failed; [pendingPerformer] names the performer being created.
+/// The match remains selected for retry. [pendingPerformer] identifies a
+/// performer whose creation failed before the scene could be saved.
 final class TaggerApplyFailed extends TaggerApplyOutcome {
   const TaggerApplyFailed(this.error, this.pendingPerformer);
-  final Object error;
+  final Exception error;
   final String? pendingPerformer;
 }
 
-/// Nothing happened, or the result was replaced while saving.
-final class TaggerApplySkipped extends TaggerApplyOutcome {
-  const TaggerApplySkipped();
-}
-
-/// Owns the scene tagger's settings, scene list and scrape runs.
-///
-/// The page owns focus, scrolling and messages; it listens to this controller
-/// and must [dispose] it. [readQuery] supplies the current search text.
+/// Page-scoped tagging workflow. The owning page disposes this controller and
+/// handles focus, navigation and localization. Repository readers are evaluated
+/// once per operation so an in-flight run keeps its original server client.
 class SceneTaggerController extends ChangeNotifier {
   SceneTaggerController({
-    required this.sceneRepository,
-    required this.scrapeRepository,
-    required this.performers,
-    required this.prefs,
+    required this._readScenes,
+    required this._readPerformers,
+    required this._onPerformersCreated,
+    required this._readQuery,
+    required this._preferences,
     required String? profileId,
-    required this.readQuery,
-    required this.onPerformersCreated,
   }) : _settingsKey = 'scene_tagger_settings_${profileId ?? 'default'}' {
     _restoreSettings();
-    if (_mode == TaggerMode.currentPage) {
-      unawaited(Future.microtask(_loadScenes));
-    } else {
-      _loadingScenes = false;
-    }
+    _loadingScenes = _mode == TaggerMode.currentPage;
+    if (_loadingScenes) unawaited(Future.microtask(_loadScenes));
   }
 
   static const pageSizeOptions = [10, 25, 50, 100];
 
-  final GraphQLSceneRepository sceneRepository;
-  final GraphQLSceneScrapeRepository scrapeRepository;
-  final GraphQLPerformerRepository performers;
-  final SharedPreferencesWithCache prefs;
-  final String Function() readQuery;
-  final VoidCallback onPerformersCreated;
+  final GraphQLSceneRepository Function() _readScenes;
+  final GraphQLPerformerRepository Function() _readPerformers;
+  final VoidCallback _onPerformersCreated;
+  final String Function() _readQuery;
+  final SharedPreferencesWithCache _preferences;
   final String _settingsKey;
 
-  bool _disposed = false;
-  List<Scene> _scenes = [];
-  // Index matches as they arrive instead of filtering the whole run per scrape.
-  final List<Scene> _randomMatches = [];
-  bool _hideUnmatched = true;
-  int _loadGeneration = 0;
-  final Map<String, TaggerResult> _results = {};
-  final Map<String, int> _selectedMatchIndexes = {};
-  final Set<String> _expandedSceneIds = <String>{};
-  final Set<String> _savingSceneIds = <String>{};
   TaggerMode _mode = TaggerMode.currentPage;
-  int _page = 1;
+  bool _hideUnmatched = true;
+  bool _configExpanded = true;
   int _pageSize = 25;
-  int _totalSceneCount = 0;
   String? _sort = 'date';
   bool _descending = true;
   SceneFilter _filter = SceneFilter.empty();
   OrganizedFilter _organized = OrganizedFilter.all;
   String? _endpoint;
-  bool _loadingScenes = true;
+
+  bool _disposed = false;
+  int _generation = 0;
+  int _page = 1;
+  int _totalSceneCount = 0;
+  late bool _loadingScenes;
   bool _scraping = false;
   bool _stopRequested = false;
-  bool _configExpanded = true;
   int _scrapedCount = 0;
-  ({Object error, Future<void> Function() retry})? _loadError;
+  ({Exception error, Future<void> Function() retry})? _loadError;
+  List<Scene> _scenes = [];
+  // Index matches as they arrive rather than refiltering each time.
+  final List<Scene> _randomMatches = [];
+  final Map<String, TaggerResult> _results = {};
+  final _savingSceneIds = <String>{};
   String? _activePreviewSceneId;
+  String? _nextSceneId;
 
   TaggerMode get mode => _mode;
   bool get hideUnmatched => _hideUnmatched;
   bool get configExpanded => _configExpanded;
-  int get page => _page;
   int get pageSize => _pageSize;
   String? get sort => _sort;
   bool get descending => _descending;
   SceneFilter get filter => _filter;
   OrganizedFilter get organized => _organized;
   String? get endpoint => _endpoint;
+  int get page => _page;
+  int get totalPages => _totalSceneCount <= 0
+      ? 1
+      : (_totalSceneCount + _pageSize - 1) ~/ _pageSize;
   bool get loadingScenes => _loadingScenes;
   bool get scraping => _scraping;
-  bool get hasScenes => _scenes.isNotEmpty;
   int get sceneCount => _scenes.length;
   int get scrapedCount => _scrapedCount;
-  ({Object error, Future<void> Function() retry})? get loadError => _loadError;
+  ({Exception error, Future<void> Function() retry})? get loadError =>
+      _loadError;
   String? get activePreviewSceneId => _activePreviewSceneId;
+  String? get nextSceneId => _nextSceneId;
   TaggerResult? resultFor(String sceneId) => _results[sceneId];
-  bool isExpanded(String sceneId) => _expandedSceneIds.contains(sceneId);
   bool isSaving(String sceneId) => _savingSceneIds.contains(sceneId);
 
   List<Scene> get visibleScenes =>
@@ -123,25 +156,15 @@ class SceneTaggerController extends ChangeNotifier {
       ? _randomMatches
       : _scenes;
 
-  int get totalPages {
-    if (_totalSceneCount <= 0) return 1;
-    return (_totalSceneCount + _pageSize - 1) ~/ _pageSize;
-  }
-
   @override
   void dispose() {
     _disposed = true;
+    _generation++;
     super.dispose();
   }
 
-  void _update([VoidCallback? change]) {
-    if (_disposed) return;
-    change?.call();
-    notifyListeners();
-  }
-
   void _restoreSettings() {
-    final raw = prefs.getString(_settingsKey);
+    final raw = _preferences.getString(_settingsKey);
     if (raw == null) return;
     try {
       final settings = jsonDecode(raw) as Map<String, dynamic>;
@@ -168,11 +191,16 @@ class SceneTaggerController extends ChangeNotifier {
     }
   }
 
-  Future<void> _saveSettings() async {
+  Future<void> _saveSettings({bool reloadScenes = true}) {
+    if (reloadScenes) {
+      reload();
+    } else {
+      notifyListeners();
+    }
     final filter = _filter.toJson()
       ..remove('searchQuery')
       ..removeWhere((_, value) => value == null);
-    await prefs.setString(
+    return _preferences.setString(
       _settingsKey,
       jsonEncode({
         'mode': _mode.name,
@@ -188,83 +216,101 @@ class SceneTaggerController extends ChangeNotifier {
     );
   }
 
-  void _changeSettings(VoidCallback change, {bool reload = true}) {
-    _update(change);
+  void setMode(TaggerMode value) {
+    _mode = value;
     unawaited(_saveSettings());
-    if (reload) this.reload();
   }
 
-  void setMode(TaggerMode value) => _changeSettings(() => _mode = value);
-  void setPageSize(int value) => _changeSettings(() => _pageSize = value);
-  void setSort(String? value) => _changeSettings(() => _sort = value);
-  void setDescending(bool value) => _changeSettings(() => _descending = value);
-  void setEndpoint(String? value) =>
-      _changeSettings(() => _endpoint = value, reload: false);
-  void toggleConfigExpanded() =>
-      _changeSettings(() => _configExpanded = !_configExpanded, reload: false);
+  void setPageSize(int value) {
+    _pageSize = value;
+    unawaited(_saveSettings());
+  }
 
-  void setHideUnmatched(bool hide) => _changeSettings(() {
+  void setSort(String? value) {
+    _sort = value;
+    unawaited(_saveSettings());
+  }
+
+  void setDescending(bool value) {
+    _descending = value;
+    unawaited(_saveSettings());
+  }
+
+  void setEndpoint(String? value) {
+    _endpoint = value;
+    unawaited(_saveSettings(reloadScenes: false));
+  }
+
+  void toggleConfigExpanded() {
+    _configExpanded = !_configExpanded;
+    unawaited(_saveSettings(reloadScenes: false));
+  }
+
+  void setHideUnmatched(bool hide) {
     _hideUnmatched = hide;
-    if (hide && _results[_activePreviewSceneId]?.matches?.isNotEmpty != true) {
+    if (hide && _results[_activePreviewSceneId]?.selected == null) {
       _activePreviewSceneId = null;
     }
-  }, reload: false);
+    unawaited(_saveSettings(reloadScenes: false));
+  }
 
-  /// Applies a saved preset's sort, filter and page size; the caller applies
-  /// its search text before this reloads.
-  void applyPreset(SceneSavedFilterConfig preset) => _changeSettings(() {
+  /// The search field is transient; the page fills it before applying a preset.
+  void applyPreset(SceneSavedFilterConfig preset) {
     _sort = preset.sort ?? _sort;
     _descending = preset.descending;
     _filter = preset.filter;
-    if (preset.perPage != null && pageSizeOptions.contains(preset.perPage)) {
-      _pageSize = preset.perPage!;
-    }
-  });
+    if (pageSizeOptions.contains(preset.perPage)) _pageSize = preset.perPage!;
+    unawaited(_saveSettings());
+  }
 
   Future<void> applyFilter(SceneFilter filter, OrganizedFilter organized) {
     _filter = filter;
     _organized = organized;
-    reload();
     return _saveSettings();
   }
 
-  void toggleExpanded(String sceneId) => _update(() {
-    if (!_expandedSceneIds.remove(sceneId)) _expandedSceneIds.add(sceneId);
-  });
-
-  void setCreatePerformers(String sceneId, bool create) =>
-      _update(() => _results[sceneId]?.createPerformers = create);
-
-  void selectMatch(String sceneId, int index) => _update(() {
-    _results[sceneId]?.createPerformers = false;
-    _selectedMatchIndexes[sceneId] = index;
-  });
-
-  void setActivePreview(String? sceneId) =>
-      _update(() => _activePreviewSceneId = sceneId);
-
-  void requestStop() => _update(() => _stopRequested = true);
-
-  void _resetResults() {
+  void _resetReview() {
+    _generation++;
+    _nextSceneId = null;
     _loadError = null;
     _results.clear();
     _randomMatches.clear();
-    _selectedMatchIndexes.clear();
-    _expandedSceneIds.clear();
     _activePreviewSceneId = null;
     _scrapedCount = 0;
+    _scraping = false;
+    _stopRequested = false;
+  }
+
+  /// Refresh the current search, or clear a random run without restarting it.
+  void reload({bool resetPage = true}) {
+    if (resetPage) _page = 1;
+    if (_mode == TaggerMode.currentPage) {
+      unawaited(_loadScenes());
+    } else {
+      _resetReview();
+      _loadingScenes = false;
+      _scenes = [];
+      _page = 1;
+      _totalSceneCount = 0;
+      notifyListeners();
+    }
+  }
+
+  void goToPage(int page) {
+    if (_loadingScenes || page < 1 || page > totalPages) return;
+    _page = page;
+    unawaited(_loadScenes());
   }
 
   Future<void> _loadScenes() async {
-    final generation = ++_loadGeneration;
-    _update(() {
-      _loadingScenes = true;
-      _resetResults();
-    });
-
+    if (_disposed) return;
+    _resetReview();
+    final generation = _generation;
+    _loadingScenes = true;
+    notifyListeners();
     try {
-      final query = readQuery().trim();
-      final scenePage = await sceneRepository.findScenesPage(
+      final query = _readQuery().trim();
+      final scenePage = await _readScenes().findScenesPage(
         page: _page,
         perPage: _pageSize,
         filter: query.isEmpty ? null : query,
@@ -273,11 +319,9 @@ class SceneTaggerController extends ChangeNotifier {
         organized: _organized.toBool() ?? _filter.organized,
         sceneFilter: _filter,
       );
-      if (generation != _loadGeneration) return;
-      _update(() {
-        _scenes = scenePage.scenes;
-        _totalSceneCount = scenePage.totalCount;
-      });
+      if (generation != _generation) return;
+      _scenes = scenePage.scenes;
+      _totalSceneCount = scenePage.totalCount;
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'loadScenes',
@@ -285,241 +329,187 @@ class SceneTaggerController extends ChangeNotifier {
         stackTrace,
         source: 'scene_tagger_controller',
       );
-      if (generation != _loadGeneration) return;
-      _update(() => _loadError = (error: error, retry: _loadScenes));
+      if (generation != _generation) return;
+      _loadError = (error: error, retry: _loadScenes);
     } finally {
-      if (generation == _loadGeneration) {
-        _update(() => _loadingScenes = false);
+      if (generation == _generation) {
+        _loadingScenes = false;
+        notifyListeners();
       }
     }
   }
 
-  void _clearRandomModeList() => _update(() {
-    _loadGeneration++;
-    _loadingScenes = false;
-    _resetResults();
-    _scenes = [];
-    _page = 1;
-    _totalSceneCount = 0;
-  });
+  /// Stop between scenes without discarding an already requested match.
+  void requestStop() => _stopRequested = true;
 
-  /// Reloads the current page, or clears a random run's list.
-  void reload({bool resetPage = true}) {
-    if (resetPage) _page = 1;
-    if (_mode == TaggerMode.currentPage) {
-      unawaited(_loadScenes());
-    } else {
-      _clearRandomModeList();
-    }
-  }
+  /// Scrape the current page or successive batches in one stable random order.
+  Future<void> startTagging(String endpoint) async {
+    final random = _mode == TaggerMode.randomUnorganized;
+    if (_scraping || _loadingScenes || (!random && _scenes.isEmpty)) return;
+    _resetReview();
+    final generation = _generation;
+    _scraping = true;
+    if (random) _scenes = [];
+    notifyListeners();
 
-  void goToPage(int page) {
-    if (_loadingScenes || page < 1 || page > totalPages) return;
-    _update(() => _page = page);
-    unawaited(_loadScenes());
-  }
-
-  Future<void> startTagging(String stashBoxEndpoint) => switch (_mode) {
-    TaggerMode.currentPage => _startCurrentPageTagging(stashBoxEndpoint),
-    TaggerMode.randomUnorganized => _startRandomUnorganizedTagging(
-      stashBoxEndpoint,
-    ),
-  };
-
-  Future<void> _startCurrentPageTagging(String stashBoxEndpoint) async {
-    if (_scraping || _scenes.isEmpty) return;
-    _update(() {
-      _scraping = true;
-      _stopRequested = false;
-      _resetResults();
-    });
-
-    for (final scene in _scenes) {
-      if (_stopRequested) break;
-      try {
-        final matches = await scrapeRepository.scrapeSingleScene(
-          stashBoxEndpoint: stashBoxEndpoint,
-          sceneId: scene.id,
-        );
-        if (_disposed) return;
-        _update(() {
-          _results[scene.id] = TaggerResult.matches(matches, stashBoxEndpoint);
-          _selectedMatchIndexes[scene.id] = 0;
-          _scrapedCount += 1;
-        });
-      } on Exception catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'startCurrentPageTagging',
-          error,
-          stackTrace,
-          source: 'scene_tagger_controller',
-        );
-        if (_disposed) return;
-        _update(() {
-          _results[scene.id] = TaggerResult.error(error.toString());
-          _scrapedCount += 1;
-        });
-      }
-    }
-
-    _finishScraping();
-  }
-
-  Future<void> _startRandomUnorganizedTagging(String stashBoxEndpoint) async {
-    if (_scraping) return;
-    _update(() {
-      _scraping = true;
-      _stopRequested = false;
-      _resetResults();
-      _scenes = [];
-    });
-
-    final randomSort = 'random_${DateTime.now().microsecondsSinceEpoch}';
-
+    final repository = _readScenes();
+    final randomSort = random
+        ? 'random_${DateTime.now().microsecondsSinceEpoch}'
+        : null;
     try {
-      var page = 1;
-      while (!_stopRequested) {
-        final candidates = await sceneRepository.findScenes(
-          page: page,
-          perPage: _pageSize,
-          sort: randomSort,
-          descending: true,
-          organized: false,
-          sceneFilter: SceneFilter.empty(),
-        );
-        if (_disposed || _stopRequested || candidates.isEmpty) break;
-
-        for (final scene in candidates) {
+      for (var page = 1; !_stopRequested; page++) {
+        final batch = random
+            ? await repository.findScenes(
+                page: page,
+                perPage: _pageSize,
+                sort: randomSort,
+                descending: true,
+                organized: false,
+                sceneFilter: SceneFilter.empty(),
+              )
+            : _scenes;
+        if (generation != _generation || batch.isEmpty) break;
+        for (final scene in batch) {
           if (_stopRequested) break;
-          try {
-            final matches = await scrapeRepository.scrapeSingleScene(
-              stashBoxEndpoint: stashBoxEndpoint,
-              sceneId: scene.id,
-            );
-            if (_disposed) return;
-            _update(() {
-              _scrapedCount += 1;
-              _scenes.add(scene);
-              _results[scene.id] = TaggerResult.matches(
-                matches,
-                stashBoxEndpoint,
-              );
-              if (matches.isNotEmpty) _randomMatches.add(scene);
-            });
-          } on Exception catch (error, stackTrace) {
-            AppLogStore.instance.addError(
-              'startRandomUnorganizedTagging',
-              error,
-              stackTrace,
-              source: 'scene_tagger_controller',
-            );
-            if (_disposed) return;
-            _update(() {
-              _scrapedCount += 1;
-              _scenes.add(scene);
-              _results[scene.id] = TaggerResult.error(error.toString());
-            });
+          final result = await _scrape(repository, scene, endpoint);
+          if (generation != _generation) return;
+          _results[scene.id] = result;
+          _scrapedCount++;
+          if (random) {
+            _scenes.add(scene);
+            if (result.matches.isNotEmpty) _randomMatches.add(scene);
           }
+          notifyListeners();
         }
-
-        page += 1;
+        if (!random) break;
       }
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
-        'startRandomUnorganizedTagging',
+        'startTagging',
         error,
         stackTrace,
         source: 'scene_tagger_controller',
       );
-      if (_disposed) return;
-      _update(
-        () => _loadError = (
-          error: error,
-          retry: () => _startRandomUnorganizedTagging(stashBoxEndpoint),
-        ),
-      );
+      if (generation != _generation) return;
+      _loadError = (error: error, retry: () => startTagging(endpoint));
+    } finally {
+      if (generation == _generation) {
+        _scraping = false;
+        _stopRequested = false;
+        notifyListeners();
+      }
     }
-
-    _finishScraping();
   }
 
-  void _finishScraping() => _update(() {
-    _scraping = false;
-    _stopRequested = false;
-  });
+  Future<TaggerResult> _scrape(
+    GraphQLSceneRepository repository,
+    Scene scene,
+    String endpoint,
+  ) async {
+    try {
+      final matches = await repository.scrapeSingleScene(
+        stashBoxEndpoint: endpoint,
+        sceneId: scene.id,
+      );
+      return TaggerResult._matches(matches, endpoint);
+    } on Exception catch (error, stackTrace) {
+      AppLogStore.instance.addError(
+        'scrapeSingleScene',
+        error,
+        stackTrace,
+        source: 'scene_tagger_controller',
+      );
+      return TaggerResult._error(error.toString(), endpoint);
+    }
+  }
 
-  /// Removes [sceneId] and returns the id of the scene that followed it.
-  String? removeScene(String sceneId) {
+  void activatePreview(String sceneId) {
+    _activePreviewSceneId = sceneId;
+    notifyListeners();
+  }
+
+  void toggleExpanded(String sceneId) {
+    final result = _results[sceneId]!;
+    result._expanded = !result.expanded;
+    notifyListeners();
+  }
+
+  void selectMatch(String sceneId, int index) {
+    if (isSaving(sceneId)) return;
+    final result = _results[sceneId]!;
+    result._selectedIndex = index;
+    result._createPerformers = false;
+    notifyListeners();
+  }
+
+  void setCreatePerformers(String sceneId, bool create) {
+    if (isSaving(sceneId)) return;
+    _results[sceneId]!._createPerformers = create;
+    notifyListeners();
+  }
+
+  void skip(String sceneId) {
+    if (isSaving(sceneId)) return;
+    _removeScene(sceneId);
+    notifyListeners();
+  }
+
+  void _removeScene(String sceneId) {
     final visible = visibleScenes;
     final index = visible.indexWhere((scene) => scene.id == sceneId);
-    final next = index >= 0 && index + 1 < visible.length
+    _nextSceneId = index >= 0 && index + 1 < visible.length
         ? visible[index + 1].id
         : null;
-    _update(() {
-      if (_mode == TaggerMode.randomUnorganized) {
-        _scenes.removeWhere((scene) => scene.id == sceneId);
-        _randomMatches.removeWhere((scene) => scene.id == sceneId);
-      } else {
-        _scenes = _scenes.where((scene) => scene.id != sceneId).toList();
-      }
-      _results.remove(sceneId);
-      _selectedMatchIndexes.remove(sceneId);
-      _expandedSceneIds.remove(sceneId);
-      if (_activePreviewSceneId == sceneId) _activePreviewSceneId = null;
-    });
-    return next;
+    if (_mode == TaggerMode.randomUnorganized) {
+      _scenes.removeWhere((scene) => scene.id == sceneId);
+      _randomMatches.removeWhere((scene) => scene.id == sceneId);
+    } else {
+      // A current-page scan can still be iterating the original list.
+      _scenes = _scenes.where((scene) => scene.id != sceneId).toList();
+    }
+    _results.remove(sceneId);
+    if (_activePreviewSceneId == sceneId) _activePreviewSceneId = null;
   }
 
-  /// The selected match index for [sceneId], clamped to [matches].
-  int selectedMatchIndex(String sceneId, List<Object?>? matches) {
-    final available = matches?.length ?? 0;
-    if (available <= 1) return 0;
-    final current = _selectedMatchIndexes[sceneId] ?? 0;
-    if (current < 0) return 0;
-    if (current >= available) return available - 1;
-    return current;
-  }
-
-  /// Saves the selected match for [scene].
-  ///
-  /// On [TaggerApplySaved] the scene is still listed; the caller removes it
-  /// with [removeScene] once it has anchored scrolling.
-  Future<TaggerApplyOutcome> applySelected(Scene scene) async {
-    final result = _results[scene.id];
-    final matches = result?.matches;
-    if (matches == null || matches.isEmpty) return const TaggerApplySkipped();
-    final scraped = matches[selectedMatchIndex(scene.id, matches)];
-    if (_savingSceneIds.contains(scene.id)) return const TaggerApplySkipped();
-    _update(() => _savingSceneIds.add(scene.id));
+  /// Lock just this scene during save. A null outcome means no action was
+  /// possible or the user has already replaced the review that started it.
+  Future<TaggerApplyOutcome?> applySelected(String sceneId) async {
+    final result = _results[sceneId];
+    final scraped = result?.selected;
+    if (result == null || scraped == null || !_savingSceneIds.add(sceneId)) {
+      return null;
+    }
+    notifyListeners();
 
     String? pendingPerformer;
     try {
+      final scenes = _readScenes();
       final performerIds = _storedIds(
         scraped.performers.map((p) => p.storedId),
       );
-      if (result!.createPerformers) {
-        for (final performer in unmatchedPerformers(scraped).toSet()) {
-          pendingPerformer = performerLabel(performer);
+      if (result.createPerformers) {
+        final performers = _readPerformers();
+        for (final performer in _unmatchedPerformers(scraped).toSet()) {
+          pendingPerformer = _performerLabel(performer);
           final id = await performers.resolveOrCreateScrapedPerformer(
             performer,
-            endpoint: result.endpoint!,
+            endpoint: result._endpoint,
           );
           performerIds.add(id);
           pendingPerformer = null;
         }
-        if (!_disposed) onPerformersCreated();
+        if (!_disposed) _onPerformersCreated();
       }
-      await scrapeRepository.saveScrapedScene(
-        sceneId: scene.id,
+      await scenes.saveScrapedScene(
+        sceneId: sceneId,
         scraped: scraped,
         mergeValues: true,
         tagIds: _storedIds(scraped.tags.map((t) => t.storedId))
             .toList(growable: false),
         performerIds: performerIds.toList(growable: false),
       );
-      if (_disposed || !identical(_results[scene.id], result)) {
-        return const TaggerApplySkipped();
-      }
+      if (_disposed || !identical(_results[sceneId], result)) return null;
+      _removeScene(sceneId);
       return const TaggerApplySaved();
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
@@ -528,12 +518,11 @@ class SceneTaggerController extends ChangeNotifier {
         stackTrace,
         source: 'scene_tagger_controller',
       );
-      if (_disposed || !identical(_results[scene.id], result)) {
-        return const TaggerApplySkipped();
-      }
+      if (_disposed || !identical(_results[sceneId], result)) return null;
       return TaggerApplyFailed(error, pendingPerformer);
     } finally {
-      _update(() => _savingSceneIds.remove(scene.id));
+      _savingSceneIds.remove(sceneId);
+      if (!_disposed) notifyListeners();
     }
   }
 

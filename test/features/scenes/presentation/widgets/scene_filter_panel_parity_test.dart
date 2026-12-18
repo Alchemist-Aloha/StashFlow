@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_filter_panel.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 
-import 'package:stash_app_flutter/app/presentation/widgets/entity_filter_inputs.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/entity_filter_inputs.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
 import 'package:stash_app_flutter/features/performers/presentation/providers/performer_details_provider.dart';
 import 'package:stash_app_flutter/features/tags/presentation/providers/tag_details_provider.dart';

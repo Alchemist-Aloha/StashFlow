@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:stash_app_flutter/app/presentation/widgets/related_entities.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/section_panel.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/groups/domain/entities/group.dart';

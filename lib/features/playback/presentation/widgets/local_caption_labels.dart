@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../../../core/utils/l10n_extensions.dart';
 
-import 'package:offline_video_captions/local_caption_model.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 
 /// Localized CLDR names also cover languages outside the app's UI locales.
 String localCaptionLanguageLabel(BuildContext context, String language) =>

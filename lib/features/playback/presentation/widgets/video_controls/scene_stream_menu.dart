@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../../core/data/graphql/media_headers_provider.dart';
@@ -10,9 +10,10 @@ import '../../../../../core/presentation/theme/app_theme.dart';
 import '../../../../../core/tv/tv_focus_widgets.dart';
 import '../../../../../core/utils/app_log_store.dart';
 import '../../../../../core/utils/l10n_extensions.dart';
-import '../../../data/repositories/playback_media.dart';
 import '../../../../scenes/data/repositories/stream_resolver.dart';
 import '../../../../scenes/domain/entities/scene.dart';
+import '../../../data/repositories/playback_media.dart';
+import '../../../domain/playback_source.dart';
 import '../../providers/video_player_provider.dart';
 
 /// Server labels are the format then the resolution, e.g. "MP4 HD (720p)".
@@ -75,7 +76,7 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
     await player.open(
       createPlaybackMedia(
         url,
-        httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+        httpHeaders: ref.read(mediaHeadersProvider),
         start: position,
         duration: sceneFileDuration(widget.scene),
       ),

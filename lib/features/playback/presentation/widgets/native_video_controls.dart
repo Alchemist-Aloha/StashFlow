@@ -21,7 +21,7 @@ import '../providers/player_controls_layout.dart';
 import 'video_controls/video_playback_controls.dart';
 import 'video_controls/player_gesture_feedback.dart';
 import '../../../../core/presentation/providers/desktop_capabilities_provider.dart';
-import '../providers/desktop_settings_provider.dart';
+import '../../../../core/presentation/providers/desktop_settings_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/frosted_surface.dart';
@@ -35,7 +35,7 @@ import '../../../scenes/domain/entities/scene_title_utils.dart';
 import '../providers/video_player_provider.dart';
 import '../providers/playback_queue_provider.dart';
 import '../../../../core/utils/pip_mode.dart';
-import '../../data/repositories/system_media_volume.dart';
+import '../../../../core/utils/system_media_volume.dart';
 import 'playlist_floating_panel.dart';
 import 'scrubbing_preview.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
@@ -1126,7 +1126,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                 vttUrl: widget.scene.paths.vtt!,
                                 timeInSeconds:
                                     _dragSeekTarget!.inMilliseconds / 1000,
-                                headers: ref.read(mediaPlaybackHeadersProvider),
+                                headers: ref.read(mediaHeadersProvider),
                                 width: 160 * context.dimensions.fontSizeFactor,
                                 height: 90 * context.dimensions.fontSizeFactor,
                               ),
@@ -1181,7 +1181,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                     vttUrl: widget.scene.paths.vtt!,
                                     timeInSeconds: _scrubMs / 1000,
                                     headers: ref.read(
-                                      mediaPlaybackHeadersProvider,
+                                      mediaHeadersProvider,
                                     ),
                                     width: 160,
                                     height: 90,

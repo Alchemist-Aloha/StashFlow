@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stash_app_flutter/features/playback/domain/playback_item.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_adapter.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
 Scene mockScene({required String id, required String title}) {
@@ -105,6 +107,29 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('ambiguous automatic subtitles stay off and manual choices survive a restart', () {
+    final item = mockScene(id: '1', title: 'Scene').copyWith(
+      captions: const [
+        VideoCaption(languageCode: 'EN', captionType: 'srt'),
+        VideoCaption(languageCode: 'de', captionType: 'vtt'),
+      ],
+    );
+    (String?, String?) select(
+      String preferred, {
+      String? selected,
+      bool force = false,
+    }) => item.selectPlaybackSubtitle(
+      preferredLanguage: preferred,
+      selectedLanguage: selected,
+      selectedType: null,
+      force: force,
+    );
+
+    expect(select('auto'), (null, null));
+    expect(select('en'), ('EN', 'srt'));
+    expect(select('en', selected: 'none', force: true), ('none', null));
   });
 
   group('GlobalPlayerState', () {

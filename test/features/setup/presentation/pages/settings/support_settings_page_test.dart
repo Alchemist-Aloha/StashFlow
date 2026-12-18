@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/navigation/presentation/pages/shell_page.dart';
+import 'package:stash_app_flutter/features/navigation/presentation/shell_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_tabs_provider.dart';
 import 'package:stash_app_flutter/features/setup/domain/entities/update_info.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/support_settings_page.dart';

@@ -1,11 +1,4 @@
-import 'package:graphql/client.dart';
-
 import '../auth/auth_mode.dart';
-
-/// The GraphQL endpoint [client] talks to, used to resolve relative media URLs.
-Uri graphqlEndpointOf(GraphQLClient client) => client.link is HttpLink
-    ? (client.link as HttpLink).uri
-    : Uri.parse('https://localhost/graphql');
 
 String resolveGraphqlMediaUrl({
   required String? rawUrl,

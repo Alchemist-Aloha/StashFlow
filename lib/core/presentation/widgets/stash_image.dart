@@ -17,10 +17,10 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:http/http.dart' as http;
 
 import '../theme/app_theme.dart';
 import '../../data/auth/dio_image_client.dart';
+import '../../data/auth/media_download.dart';
 import '../../data/auth/auth_provider.dart';
 import '../../data/graphql/media_headers_provider.dart';
 import '../../data/graphql/url_resolver.dart';
@@ -133,7 +133,7 @@ class _StashWebImageProvider extends ImageProvider<_StashWebImageProvider> {
 
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     final uri = Uri.parse(url);
-    final response = await http.get(uri, headers: headers);
+    final (:response, uri: _) = await getMedia(uri, headers: headers);
     if (response.statusCode != 200) {
       throw NetworkImageLoadException(
         statusCode: response.statusCode,
@@ -444,6 +444,13 @@ class StashImage extends ConsumerWidget {
       return const AssetImage('asset/icon_original.png');
     }
 
+    if (headers != null && headers.isNotEmpty) {
+      headers = mediaHeadersForUrl(
+        imageUrl,
+        ref.read(serverUrlProvider),
+        headers,
+      );
+    }
     if (kIsWeb) {
       final authState = ref.read(authProvider);
       final apiKey = ref.read(serverApiKeyProvider);
@@ -526,9 +533,18 @@ class StashImage extends ConsumerWidget {
       acquiredSlot = true;
       if (!context.mounted) return;
 
+      final container = ProviderScope.containerOf(context, listen: false);
+      final authHeaders =
+          headers ?? container.read<Map<String, String>>(mediaHeadersProvider);
       final baseProvider = _StashCachedImageProvider(
         imageUrl,
-        headers: headers,
+        headers: authHeaders.isEmpty
+            ? authHeaders
+            : mediaHeadersForUrl(
+                imageUrl,
+                container.read(serverUrlProvider),
+                authHeaders,
+              ),
         cacheManager: cacheManager,
       );
 
@@ -562,7 +578,14 @@ class StashImage extends ConsumerWidget {
       return _buildError(context);
     }
 
-    final headers = ref.watch(mediaHeadersProvider);
+    final authHeaders = ref.watch(mediaHeadersProvider);
+    final headers = authHeaders.isEmpty
+        ? authHeaders
+        : mediaHeadersForUrl(
+            imageUrl!,
+            ref.watch(serverUrlProvider),
+            authHeaders,
+          );
 
     if (kIsWeb) {
       final authState = ref.watch(authProvider);

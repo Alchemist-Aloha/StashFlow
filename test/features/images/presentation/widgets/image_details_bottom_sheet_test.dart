@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Image;
-import 'package:stash_app_flutter/app/presentation/widgets/related_entities.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_details_bottom_sheet.dart';
 

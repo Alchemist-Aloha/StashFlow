@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../domain/entities/image.dart' as entity;
 
@@ -27,12 +29,16 @@ class ImageNeighbourCache {
     if (kIsWeb) return;
 
     // Warm raw files on disk; only the direct neighbours are decoded.
+    final serverUrl = ref.read(serverUrlProvider);
     for (final i in [index + 1, index + 2, index - 1]) {
       if (i < 0 || i >= items.length || items[i].isClip) continue;
       final url = items[i].paths.image ?? items[i].paths.preview;
       if (url == null || url.isEmpty) continue;
       StashImage.cacheManager
-          .getFileStream(url, headers: headers)
+          .getFileStream(
+            url,
+            headers: mediaHeadersForUrl(url, serverUrl, headers),
+          )
           .drain<void>()
           .ignore();
     }

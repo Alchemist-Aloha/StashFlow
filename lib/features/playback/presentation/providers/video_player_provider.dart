@@ -1,85 +1,53 @@
 import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
-import 'package:audio_session/audio_session.dart';
 import 'package:dart_cast/dart_cast.dart' as dc;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart'
     show UncontrolledProviderScope;
-import 'package:go_router/go_router.dart';
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../../scenes/domain/entities/scene.dart';
-import '../../../scenes/domain/entities/scene_title_utils.dart';
-import 'global_player_state.dart';
-import 'notification_artwork_controller.dart';
-import 'player_pip_controller.dart';
-import 'playback_queue_provider.dart';
-import 'queue_playback_coordinator.dart';
-import '../../../scenes/presentation/providers/scene_details_provider.dart';
-import '../../../scenes/presentation/providers/scene_playback_position_provider.dart';
-import '../../../scenes/presentation/providers/scene_list_provider.dart';
-import '../../../scenes/data/repositories/graphql_scene_repository.dart';
-import '../../../scenes/data/repositories/stream_resolver.dart';
-import '../../data/repositories/playback_media.dart';
-import '../../data/repositories/stash_player.dart';
-import '../../data/repositories/stream_prewarmer.dart';
-import 'playback_activity_tracker.dart';
-import 'playback_session_controller.dart';
-import 'playback_audio_focus.dart';
-import 'player_view_mode.dart';
-import 'player_settings.dart';
-import '../widgets/local_caption_overlay.dart';
-import '../widgets/desktop_pip_window_stub.dart'
-    if (dart.library.io) '../widgets/desktop_pip_window.dart';
-import '../../../../core/utils/pip_mode.dart';
-import '../../../../main.dart'; // To access mediaHandler
-import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
-import '../../../../core/utils/app_log_store.dart';
-import 'desktop_settings_provider.dart';
+import '../../../../core/presentation/providers/desktop_settings_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
-
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/utils/environment.dart';
+import '../../../../core/utils/media_handler.dart';
+import '../../../../core/utils/pip_mode.dart';
+import '../../../scenes/domain/entities/scene.dart';
+import '../../../scenes/presentation/providers/scene_playback_adapter.dart';
+import '../../application/audio_focus_controller.dart';
+import '../../application/playback_lifecycle.dart';
+import '../../application/playback_prewarmer.dart';
+import '../../data/repositories/playback_media.dart';
+import '../../data/repositories/stash_player.dart';
+import '../../domain/playback_activity.dart';
+import '../../domain/playback_item.dart';
+import '../../domain/playback_source.dart';
+import '../widgets/desktop_pip_window_stub.dart'
+    if (dart.library.io) '../widgets/desktop_pip_window.dart';
+import '../widgets/local_caption_overlay.dart';
+import 'global_player_state.dart';
+import 'notification_artwork_controller.dart';
+import 'playback_activity_tracker.dart';
+import 'playback_audio_focus.dart';
+import 'playback_queue_provider.dart';
+import 'playback_session_controller.dart';
+import 'player_pip_controller.dart';
+import 'player_settings.dart';
+import 'player_view_mode.dart';
+import 'queue_playback_coordinator.dart';
 
 export 'global_player_state.dart';
 
 part 'video_player_provider.g.dart';
-
-/// Builds the authenticated external subtitle URL for a scene caption.
-String? resolveSceneSubtitleUrl({
-  required ScenePaths paths,
-  required String languageCode,
-  required Uri server,
-  String? captionType,
-  String apiKey = '',
-}) {
-  if (languageCode == 'none') return null;
-
-  final captionPath = paths.caption?.trim() ?? '';
-  final vttPath = paths.vtt?.trim() ?? '';
-  if (captionPath.isEmpty) {
-    return vttPath.isEmpty
-        ? null
-        : appendApiKey(vttPath, apiKey, server: server);
-  }
-
-  final uri = Uri.parse(captionPath);
-  final query = Map<String, String>.from(uri.queryParameters);
-  if (languageCode.isNotEmpty) query['lang'] = languageCode;
-  if (captionType?.isNotEmpty ?? false) query['type'] = captionType!;
-  return appendApiKey(
-    uri.replace(queryParameters: query).toString(),
-    apiKey,
-    server: server,
-  );
-}
 
 /// A centralized notifier managing the global video player lifecycle.
 ///
@@ -124,7 +92,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     ref,
     () => state,
     (next) => state = next,
-    () => _appLifecycleState,
+    () => _lifecycle.appState,
     requestEnterFullscreen,
     requestExitFullscreen,
     _applyVideoEndBehavior,
@@ -135,17 +103,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   final PlaybackStartupRecovery _startupRecovery =
       const PlaybackStartupRecovery();
 
-  AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
-  int _backgroundRecoveryToken = 0;
-  bool _backgroundRecoverySuppressed = false;
-  bool _backgroundRecoveryInFlight = false;
-  late final PlaybackAudioFocus _audioFocus;
-  bool _hasAudioFocus = false;
-  bool _focusInterrupted = false;
-  Player? _resumeAfterFocus;
-  int _localPlayToken = 0;
+  late final PlaybackLifecycle _lifecycle;
+  late final AudioFocusController _focus;
+  late final PlaybackActivity _activity;
+  late final PlaybackSources<Scene> _sources = ScenePlaybackSources(ref);
+  late final PlaybackPrewarmer<Scene> _prewarmer;
   int _playSceneGeneration = 0;
-  int _queuePrewarmGeneration = 0;
 
   @override
   GlobalPlayerState build() {
@@ -156,8 +119,27 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     // This is called here instead of main() to improve initial app startup performance.
     MediaKit.ensureInitialized();
     WidgetsBinding.instance.addObserver(this);
-    _audioFocus = ref.watch(playbackAudioFocusProvider);
-    _audioFocus.onInterruption = _onAudioInterruption;
+    _lifecycle = PlaybackLifecycle(
+      readState: () => state,
+      pause: pause,
+      resume: (player) => _focus.play(player),
+      canRecover: () =>
+          !_focus.interrupted && !ref.read(castServiceProvider).isCasting,
+    );
+    _focus = AudioFocusController(
+      session: ref.watch(playbackAudioFocusProvider),
+      lifecycle: _lifecycle,
+      readState: () => state,
+      isCasting: () => ref.read(castServiceProvider).isCasting,
+      publishPlaying: (playing) {
+        state = state.copyWith(isPlaying: playing);
+        if (playing && !isTestMode) unawaited(WakelockPlus.enable());
+      },
+    );
+    _prewarmer = PlaybackPrewarmer(
+      _sources,
+      headers: () => ref.read(mediaHeadersProvider),
+    );
     _sessionController = PlaybackSessionController(
       createPlayer: () =>
           StashPlayer(prepareRequest: ref.read(preparePlaybackRequestProvider)),
@@ -168,39 +150,21 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       ),
     );
 
-    // The final activity save runs from onDispose, where ref.read is invalid;
-    // a listened copy still follows profile switches. Without a configured
-    // server the provider errors, and there is nowhere to save to.
-    GraphQLSceneRepository? sceneRepository;
-    ref.listen(
-      sceneRepositoryProvider,
-      (_, next) => sceneRepository = next,
-      onError: (_, _) => sceneRepository = null,
-      fireImmediately: true,
-    );
+    _activity = ScenePlaybackActivity(ref);
     _activityTracker = PlaybackActivityTracker(
       now: DateTime.now,
       isMounted: () => ref.mounted,
-      incrementPlayCount: (sceneId) async =>
-          sceneRepository?.incrementScenePlayCount(sceneId),
-      saveSceneActivity: (sceneId, resumeTime, playDuration) async =>
-          sceneRepository?.saveSceneActivity(
-            sceneId,
-            resumeTime: resumeTime,
-            playDuration: playDuration,
-          ),
-      refreshSceneDetails: (sceneId) {
-        if (!ref.mounted) return;
-        unawaited(ref.read(sceneDetailsProvider(sceneId).notifier).refresh());
-      },
+      incrementPlayCount: _activity.incrementPlayCount,
+      saveSceneActivity: _activity.save,
+      refreshSceneDetails: _activity.refresh,
       log: (message) {
         AppLogStore.instance.add(message, source: 'player_provider');
       },
     );
     ref.onDispose(() {
       WidgetsBinding.instance.removeObserver(this);
-      _localPlayToken++;
-      unawaited(_audioFocus.dispose().catchError(_logAudioFocusError));
+      _prewarmer.invalidate();
+      _focus.dispose();
       PipMode.isInPipMode.removeListener(_pip.onPipModeChanged);
       PipMode.clearWindowedHandlers();
       _pip.completeFullscreenExit(false);
@@ -267,12 +231,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     // follow the remote renderer instead of the local player's ticks.
     ref.listen(castServiceProvider, (previous, next) {
       if (!next.isCasting) return;
-      if (previous?.isCasting != true) _releaseAudioFocus();
+      if (previous?.isCasting != true) _focus.release();
       final sceneId = state.activeScene?.id;
       if (sceneId != null) {
-        ref
-            .read(scenePlaybackPositionProvider(sceneId).notifier)
-            .update(next.remotePosition);
+        _activity.updatePosition(sceneId, next.remotePosition);
       }
       _lastMediaHandlerPosition = next.remotePosition;
       mediaHandler?.updatePlaybackState(
@@ -364,10 +326,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             true);
   }
 
-  // Without background playback, focus opt-out is ignored: pause like default.
-  bool get _respectsAudioFocus =>
-      state.respectAudioFocus || !state.enableBackgroundPlayback;
-
   void setPlayEndBehavior(VideoEndBehavior behavior) {
     state = state.copyWith(playEndBehavior: behavior);
     unawaited(_settingsStore.savePlayEndBehaviorName(behavior.name));
@@ -391,20 +349,15 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     if (state.respectAudioFocus == value) return;
     state = state.copyWith(respectAudioFocus: value);
     unawaited(_settingsStore.saveRespectAudioFocus(value));
-    if (!_respectsAudioFocus) {
-      _releaseAudioFocus();
-    } else {
-      final player = state.player;
-      if (player != null && player.state.playing) unawaited(_playLocal(player));
-    }
+    _focus.applyPreference();
   }
 
   void setEnableBackgroundPlayback(bool value) {
     if (!PlayerSettingsStore.backgroundPlaybackConfigurable) return;
-    final respected = _respectsAudioFocus;
+    final respected = _focus.respectsFocus;
     state = state.copyWith(enableBackgroundPlayback: value);
     unawaited(_settingsStore.saveEnableBackgroundPlayback(value));
-    if (respected && !_respectsAudioFocus) _releaseAudioFocus();
+    if (respected && !_focus.respectsFocus) _focus.release();
   }
 
   void setVideoGravityOrientation(bool value) {
@@ -428,7 +381,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   /// Records a source switched in place on the active player.
-  void setActiveStream(StreamChoice choice) {
+  void setActiveStream(PlaybackSource choice) {
     state = state.copyWith(
       streamMimeType: choice.mimeType,
       streamLabel: choice.label,
@@ -531,12 +484,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       await player.setSubtitleTrack(SubtitleTrack.no());
     } else {
       try {
-        final subtitleUrl = resolveSceneSubtitleUrl(
-          paths: scene.paths,
-          languageCode: languageCode,
-          captionType: captionType,
-          apiKey: ref.read(serverApiKeyProvider),
-          server: Uri.parse(ref.read(serverUrlProvider)),
+        final subtitleUrl = _sources.subtitleUrl(
+          scene,
+          languageCode,
+          captionType,
         );
         if (subtitleUrl != null) {
           await player.setSubtitleTrack(SubtitleTrack.uri(subtitleUrl));
@@ -649,26 +600,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     final activeSceneId = state.activeScene?.id;
     if (activeSceneId == null) return;
 
-    final router = GoRouter.of(context);
-    // Pushed pages keep the reported URL at the tab root; state sees them.
-    final currentPath = router.state.uri.path;
-    final segments = Uri.parse(currentPath).pathSegments;
-    final isActiveSceneDetails =
-        (segments.length >= 3 &&
-            segments[0] == 'scenes' &&
-            segments[1] == 'scene' &&
-            segments[2] == activeSceneId) ||
-        (segments.length >= 2 &&
-            segments[0] == 'scene' &&
-            segments[1] == activeSceneId);
-
-    if (!isActiveSceneDetails) {
-      AppLogStore.instance.add(
-        'PlayerState: syncing background to scene $activeSceneId',
-        source: 'player_provider',
-      );
-      router.go('/scenes/scene/$activeSceneId');
-    }
+    ScenePlaybackNavigation.syncBackground(context, activeSceneId);
   }
 
   void _replaceRoute(String path) {
@@ -704,53 +636,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     }
   }
 
-  /// Best-effort network warmup for the scene after the active video.
-  /// This does not prepare a decoder or cache bytes for playback.
   void _prewarmQueue() {
-    final generation = ++_queuePrewarmGeneration;
-    final queue = ref.read(playbackQueueProvider);
-    final sequence = queue.sequence;
-    // Navigation commits the queue index after playback starts. Warm from the
-    // active scene, not the still-uncommitted index of the previous scene.
-    final currentIndex = sequence.indexWhere(
-      (s) => s.id == state.activeScene?.id,
+    _prewarmer.schedule(
+      ref.read(playbackQueueProvider).activeQueue,
+      activeId: state.completionHandledByFeed ? null : state.activeScene?.id,
     );
-    final prewarmer = ref.read(streamPrewarmerProvider.notifier);
-    if (currentIndex == -1 || state.completionHandledByFeed) {
-      prewarmer.cancelAllExcept({});
-      return;
-    }
-
-    // Keep prewarming conservative: one next-scene probe preserves quick
-    // sequential navigation without competing heavily with active playback.
-    const windowSize = 1;
-    final startIndex = currentIndex + 1;
-    final endIndex = (currentIndex + 1 + windowSize).clamp(0, sequence.length);
-
-    final nextScenes = <Scene>[];
-    for (int i = startIndex; i < endIndex; i++) {
-      nextScenes.add(sequence[i]);
-    }
-
-    final resolver = ref.read(streamResolverProvider);
-    final mediaHeaders = ref.read(mediaPlaybackHeadersProvider);
-
-    // Cancel any active prewarms for scenes that are no longer in our current "next N" window.
-    final nextSceneIds = nextScenes.map((s) => s.id).toSet();
-    prewarmer.cancelAllExcept(nextSceneIds);
-
-    for (final scene in nextScenes) {
-      unawaited(() async {
-        // Resolve URL (hits cache if already resolved)
-        final choice = await resolver(scene);
-        if (choice != null &&
-            ref.mounted &&
-            generation == _queuePrewarmGeneration) {
-          // Perform network-level prewarming
-          await prewarmer.prewarm(scene, choice.url, headers: mediaHeaders);
-        }
-      }());
-    }
   }
 
   Future<void> playScene(
@@ -777,47 +667,14 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     );
     // Starting a scene is a request to play, like Play: an earlier focus loss
     // or notification pause must not leave every new scene paused at its start.
-    _focusInterrupted = false;
-    _resumeAfterFocus = null;
-    _backgroundRecoverySuppressed = false;
-
-    // Automatic caption loading logic
-    String? autoLang;
-    String? autoType;
-
-    // If we haven't manually selected a subtitle for this session yet
-    if (!force && state.selectedSubtitleLanguage == null) {
-      final defaultLang = state.defaultSubtitleLanguage;
-      if (defaultLang == 'auto') {
-        // 'auto' mode: select if and only if exactly one subtitle is available
-        if (scene.captions.length == 1) {
-          autoLang = scene.captions.first.languageCode;
-          autoType = scene.captions.first.captionType;
-        }
-      } else if (defaultLang != 'none') {
-        // 1. Try matching default language
-        final matches = scene.captions.where(
-          (c) => c.languageCode.toLowerCase() == defaultLang.toLowerCase(),
+    _focus.beginPlayback();
+    final (effectiveSubtitleLanguage, effectiveSubtitleType) = scene
+        .selectPlaybackSubtitle(
+          preferredLanguage: state.defaultSubtitleLanguage,
+          selectedLanguage: state.selectedSubtitleLanguage,
+          selectedType: state.selectedSubtitleType,
+          force: force,
         );
-        if (matches.isNotEmpty) {
-          autoLang = matches.first.languageCode;
-          autoType = matches.first.captionType;
-        }
-      }
-    }
-
-    // Represent "subtitles disabled" explicitly as 'none' for consistent UI
-    // selection state in subtitle menus.
-    if (!force &&
-        state.selectedSubtitleLanguage == null &&
-        state.defaultSubtitleLanguage == 'none') {
-      autoLang = 'none';
-      autoType = null;
-    }
-
-    final effectiveSubtitleLanguage =
-        autoLang ?? state.selectedSubtitleLanguage;
-    final effectiveSubtitleType = autoType ?? state.selectedSubtitleType;
 
     // Reset activity tracking state for the new scene
     if (!force && state.activeScene?.id != scene.id) {
@@ -829,16 +686,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       _activityTracker.resetForSceneChange();
     }
 
-    // ...
-    // Later in playScene, when creating the controller:
     final subtitleUrl = effectiveSubtitleLanguage == null
         ? null
-        : resolveSceneSubtitleUrl(
-            paths: scene.paths,
-            languageCode: effectiveSubtitleLanguage,
-            captionType: effectiveSubtitleType,
-            apiKey: ref.read(serverApiKeyProvider),
-            server: Uri.parse(ref.read(serverUrlProvider)),
+        : _sources.subtitleUrl(
+            scene,
+            effectiveSubtitleLanguage,
+            effectiveSubtitleType,
           );
     if (subtitleUrl != null) {
       AppLogStore.instance.add(
@@ -867,7 +720,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     late Player player;
     late VideoController videoController;
     var startupSessionCreated = false;
-    var startupPlayToken = _localPlayToken;
+    var startupPlayToken = _focus.playToken;
 
     Future<void> openStartupAttempt(int attempt) async {
       if (!ref.mounted || startupToken != _playSceneGeneration) {
@@ -891,7 +744,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       player = session.player;
       videoController = session.controller;
       startupSessionCreated = true;
-      startupPlayToken = _localPlayToken;
+      startupPlayToken = _focus.playToken;
       _activeSceneRef = scene;
       _firstFrameLoggedSceneId = null;
       _lastIsPlaying = null;
@@ -952,7 +805,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           effectiveStreamUrl,
           httpHeaders: httpHeaders ?? const <String, String>{},
           start: initialPosition,
-          duration: sceneFileDuration(scene),
+          duration: _sources.duration(scene),
         ),
         play: false,
       );
@@ -978,9 +831,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             'provider slow startup scene=${scene.id} attempt=${attempt + 1}; prewarming current stream',
             source: 'player_provider',
           );
-          await ref
-              .read(streamPrewarmerProvider.notifier)
-              .prewarm(scene, effectiveStreamUrl, headers: httpHeaders);
+          await _sources.prewarm(
+            scene,
+            effectiveStreamUrl,
+            headers: httpHeaders,
+          );
         },
         onRetry: (attempt, error) async {
           AppLogStore.instance.add(
@@ -1041,8 +896,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             );
           },
         );
-        if (!switchActiveCast && startupPlayToken == _localPlayToken) {
-          unawaited(_playLocal(player));
+        if (!switchActiveCast && startupPlayToken == _focus.playToken) {
+          unawaited(_focus.play(player));
         }
       }
 
@@ -1068,8 +923,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             'PlayerState: failed to switch cast to scene ${scene.id}: $e',
             source: 'player_provider',
           );
-          if (!isTestMode && startupPlayToken == _localPlayToken) {
-            unawaited(_playLocal(player));
+          if (!isTestMode && startupPlayToken == _focus.playToken) {
+            unawaited(_focus.play(player));
           }
         }
       }
@@ -1199,7 +1054,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       },
     );
 
-    if (player.state.playing) await _playLocal(player);
+    if (player.state.playing) await _focus.play(player);
     _videoListener();
 
     if (player.state.playing) {
@@ -1236,197 +1091,27 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   void play() {
     final player = state.player;
     if (player == null) return;
-    _backgroundRecoverySuppressed = false;
-    _focusInterrupted = false;
-    _resumeAfterFocus = null;
-    unawaited(_playLocal(player));
+    _focus.beginPlayback();
+    unawaited(_focus.play(player));
   }
 
   /// Restores playback after seeks/handoffs without overriding an interruption.
-  Future<void> resumePlayer(Player player) => _playLocal(player);
-
-  Future<void> _playLocal(Player player) async {
-    if (!ref.mounted ||
-        state.player != player ||
-        _focusInterrupted ||
-        ref.read(castServiceProvider).isCasting) {
-      return;
-    }
-    final token = ++_localPlayToken;
-    if (_audioFocus.supported && _respectsAudioFocus && !_hasAudioFocus) {
-      bool granted;
-      try {
-        granted = await _audioFocus.setActive(true);
-      } on Object catch (error) {
-        _logAudioFocusError(error);
-        granted = false;
-      }
-      if (!ref.mounted || token != _localPlayToken || state.player != player) {
-        return;
-      }
-      _hasAudioFocus = granted;
-      if (!granted) {
-        AppLogStore.instance.add(
-          'PlayerState: audio focus request denied; playback stays paused',
-          source: 'player_provider',
-        );
-        _focusInterrupted = true;
-        _backgroundRecoveryToken++;
-        unawaited(player.pause());
-        state = state.copyWith(isPlaying: false);
-        return;
-      }
-    }
-    if (!player.state.playing) unawaited(player.play());
-    state = state.copyWith(isPlaying: true);
-    if (!isTestMode) unawaited(WakelockPlus.enable());
-  }
-
-  void _onAudioInterruption(AudioInterruptionEvent event) {
-    if (!ref.mounted ||
-        !_respectsAudioFocus ||
-        ref.read(castServiceProvider).isCasting) {
-      return;
-    }
-    final player = state.player;
-    AppLogStore.instance.add(
-      'PlayerState: audio interruption ${event.begin ? 'begin' : 'end'} type=${event.type.name} lifecycle=${_appLifecycleState.name}',
-      source: 'player_provider',
-    );
-    if (event.begin) {
-      final wasPlaying =
-          player != null && (player.state.playing || state.isPlaying);
-      _resumeAfterFocus =
-          event.type != AudioInterruptionType.unknown &&
-              (wasPlaying || _resumeAfterFocus == player)
-          ? player
-          : null;
-      _focusInterrupted = true;
-      _hasAudioFocus = false;
-      _localPlayToken++;
-      _backgroundRecoveryToken++;
-      if (player != null) unawaited(player.pause());
-      state = state.copyWith(isPlaying: false);
-    } else if (_focusInterrupted &&
-        player != null &&
-        _resumeAfterFocus == player) {
-      _resumeAfterFocus = null;
-      _hasAudioFocus = true;
-      final canPlayInBackground =
-          _appLifecycleState == AppLifecycleState.resumed ||
-          state.enableBackgroundPlayback ||
-          state.isInPipMode ||
-          PipMode.isInPipMode.value;
-      if (canPlayInBackground && !_backgroundRecoverySuppressed) {
-        _focusInterrupted = false;
-        unawaited(_playLocal(player));
-      }
-    }
-  }
-
-  void _releaseAudioFocus() {
-    _localPlayToken++;
-    _resumeAfterFocus = null;
-    _hasAudioFocus = false;
-    unawaited(
-      _audioFocus.setActive(false).catchError((Object error) {
-        _logAudioFocusError(error);
-        return false;
-      }),
-    );
-  }
-
-  void _logAudioFocusError(Object error) {
-    AppLogStore.instance.add(
-      'PlayerState: audio focus failed: $error',
-      source: 'player_provider',
-    );
-  }
+  Future<void> resumePlayer(Player player) => _focus.play(player);
 
   void pause({bool suppressBackgroundRecovery = true}) {
-    _releaseAudioFocus();
+    _focus.release();
     final player = state.player;
     if (player == null) return;
-    if (_appLifecycleState != AppLifecycleState.resumed &&
-        state.enableBackgroundPlayback &&
-        suppressBackgroundRecovery) {
-      _backgroundRecoverySuppressed = true;
-    }
+    if (suppressBackgroundRecovery) _lifecycle.onPause();
     if (!player.state.playing) return;
     unawaited(player.pause());
     state = state.copyWith(isPlaying: false);
-    if (!isTestMode) {
-      unawaited(WakelockPlus.disable());
-    }
+    if (!isTestMode) unawaited(WakelockPlus.disable());
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _appLifecycleState = state;
-    if (state == AppLifecycleState.resumed) {
-      _backgroundRecoveryToken++;
-      _backgroundRecoverySuppressed = false;
-      return;
-    }
-
-    final isBackgroundState =
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached;
-    if (!isBackgroundState) return;
-
-    final player = this.state.player;
-    if (player == null || !player.state.playing) return;
-
-    _applyBackgroundPlaybackPolicy(player);
-  }
-
-  void _scheduleBackgroundPlaybackRecovery() {
-    if (_backgroundRecoveryInFlight) return;
-    _backgroundRecoveryInFlight = true;
-    final token = ++_backgroundRecoveryToken;
-    unawaited(_enforceBackgroundPlayback(token));
-  }
-
-  Future<void> _enforceBackgroundPlayback(int token) async {
-    try {
-      // Retry lifecycle glitches, never an intentional audio-focus interruption.
-      for (var attempt = 0; attempt < 20; attempt++) {
-        if (!ref.mounted || token != _backgroundRecoveryToken) return;
-        if (_appLifecycleState == AppLifecycleState.resumed) return;
-
-        final player = state.player;
-        if (player == null) return;
-        if (!state.enableBackgroundPlayback) return;
-        if (_backgroundRecoverySuppressed || _focusInterrupted) return;
-
-        if (!player.state.playing) {
-          AppLogStore.instance.add(
-            'PlayerState: background keepalive resume attempt=${attempt + 1}',
-            source: 'player_provider',
-          );
-          await _playLocal(player);
-        } else {
-          return;
-        }
-
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-    } finally {
-      _backgroundRecoveryInFlight = false;
-    }
-  }
-
-  void _applyBackgroundPlaybackPolicy(Player player) {
-    if (!ref.mounted || state.player != player || !player.state.playing) return;
-    if (state.isInPipMode || PipMode.isInPipMode.value) return;
-
-    if (state.enableBackgroundPlayback) {
-      _scheduleBackgroundPlaybackRecovery();
-    } else {
-      pause(suppressBackgroundRecovery: true);
-    }
-  }
+  void didChangeAppLifecycleState(AppLifecycleState state) =>
+      _lifecycle.onAppStateChanged(state);
 
   Future<void> _handleMediaPauseCommand() async {
     if (ref.read(castServiceProvider).isCasting) {
@@ -1458,17 +1143,17 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       target = duration;
     }
 
-    final playToken = _localPlayToken;
+    final playToken = _focus.playToken;
     await player.seek(target);
     if (!ref.mounted ||
         state.player != player ||
-        playToken != _localPlayToken) {
+        playToken != _focus.playToken) {
       return;
     }
 
     if (beforeSeek.playing != player.state.playing) {
       if (beforeSeek.playing) {
-        await _playLocal(player);
+        await _focus.play(player);
       } else {
         await player.pause();
       }
@@ -1497,9 +1182,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   Future<void> _stop({bool dismissNotification = true}) async {
     _queueTransition = null;
-    _queuePrewarmGeneration++;
     if (ref.mounted) {
-      ref.read(streamPrewarmerProvider.notifier).cancelAllExcept({});
+      _prewarmer.cancel();
       final castState = ref.read(castServiceProvider);
       if (castState.isCasting) {
         unawaited(ref.read(castServiceProvider.notifier).stopCasting());
@@ -1549,10 +1233,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     bool keepAudioFocus = false,
   }) async {
     if (keepAudioFocus) {
-      _localPlayToken++;
-      _resumeAfterFocus = null;
-    } else {
-      _releaseAudioFocus();
+      _focus.handoff();
+    } else if (ref.mounted) {
+      _focus.release();
     }
     final effectiveSceneId =
         scene?.id ??
@@ -1631,9 +1314,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       if (activeSceneId != null &&
           currentDuration > Duration.zero &&
           !ref.read(castServiceProvider).isCasting) {
-        ref
-            .read(scenePlaybackPositionProvider(activeSceneId).notifier)
-            .update(currentPosition);
+        _activity.updatePosition(activeSceneId, currentPosition);
       }
 
       final activeScene = state.activeScene;
@@ -1643,7 +1324,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           currentMediaItem?.duration != currentDuration) {
         mediaHandler?.updateMetadata(
           id: activeScene.id,
-          title: activeScene.displayTitle,
+          title: _sources.displayTitle(activeScene),
           studio: activeScene.studioName,
           duration: currentDuration,
         );
@@ -1692,15 +1373,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         }
       }
 
-      final shouldRecoverBackgroundPlayback =
-          _appLifecycleState != AppLifecycleState.resumed &&
-          state.enableBackgroundPlayback &&
-          !_backgroundRecoverySuppressed &&
-          !_focusInterrupted &&
-          !player.state.playing;
-      if (shouldRecoverBackgroundPlayback) {
-        _scheduleBackgroundPlaybackRecovery();
-      }
+      if (!isPlayingNow) _lifecycle.onPlaybackPaused();
 
       // Only update media handler if state changed or if position drifted significantly
       // (audio_service increments position automatically, so we only need to sync periodically).
@@ -1761,12 +1434,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           return;
         }
         final completedPlayer = state.player;
-        final playToken = _localPlayToken;
+        final playToken = _focus.playToken;
         await completedPlayer?.seek(Duration.zero);
         if (completedPlayer != null &&
             state.player == completedPlayer &&
-            playToken == _localPlayToken) {
-          await _playLocal(completedPlayer);
+            playToken == _focus.playToken) {
+          await _focus.play(completedPlayer);
         }
         return;
       case VideoEndBehavior.next:
@@ -1829,24 +1502,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     final activeDeleted = sceneIds.contains(activeId);
     final queue = ref.read(playbackQueueProvider.notifier);
     final snapshot = queue.state;
-    Scene? successor;
-    if (activeDeleted) {
-      final sequence = snapshot.sequence;
-      var index = snapshot.currentIndex;
-      if (index < 0 ||
-          index >= sequence.length ||
-          sequence[index].id != activeId) {
-        index = sequence.indexWhere((scene) => scene.id == activeId);
-      }
-      if (index >= 0) {
-        for (var i = index + 1; i < sequence.length; i++) {
-          if (!sceneIds.contains(sequence[i].id)) {
-            successor = sequence[i];
-            break;
-          }
-        }
-      }
-    }
+    final successor = activeDeleted
+        ? snapshot.activeQueue.successor(activeId, excluding: sceneIds)
+        : null;
     queue.removeScenes(sceneIds);
     try {
       if (!activeDeleted) return false;
@@ -1871,9 +1529,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     } finally {
       if (ref.mounted) {
         // Replace the list only after the queue has committed the successor.
-        if (ref.read(sceneListProvider.exists)) {
-          ref.read(sceneListProvider.notifier).removeDeletedScenes(sceneIds);
-        }
+        _activity.removeDeleted(sceneIds);
         if (activeDeleted && state.activeScene?.id == activeId) await _stop();
       }
     }
@@ -1894,7 +1550,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     try {
       if (pauseDeletedScene) await _handleMediaPauseCommand();
       if (!ownsTransition()) return false;
-      final choice = await ref.read(streamResolverProvider)(scene);
+      final choice = await _sources.resolve(scene);
       if (choice == null ||
           !ownsTransition() ||
           state.activeScene?.id != startingSceneId ||
@@ -1912,13 +1568,13 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         mimeType: choice.mimeType,
         streamLabel: choice.label,
         streamSource: source,
-        httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+        httpHeaders: ref.read(mediaHeadersProvider),
       );
       if (!ownsTransition() || state.activeScene?.id != scene.id) return false;
 
       queue.findAndSetIndex(scene.id, queueId: queueId);
       if (replaceDetails && state.viewMode != PlayerViewMode.tiktok) {
-        _replaceRoute('/scenes/scene/${scene.id}');
+        _replaceRoute(ScenePlaybackNavigation.detailsPath(scene.id));
       }
       return true;
     } finally {

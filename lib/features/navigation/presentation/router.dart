@@ -51,7 +51,7 @@ import '../../setup/presentation/pages/debug_log_viewer_page.dart';
 import '../../tools/presentation/pages/tools_page.dart';
 import '../../tools/presentation/pages/library_task_page.dart';
 import '../../tools/domain/library_task.dart';
-import 'pages/shell_page.dart';
+import 'shell_page.dart';
 
 part 'router.g.dart';
 

@@ -9,7 +9,7 @@ import '../../../../core/presentation/widgets/entity_links_section.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
 import '../../../../core/presentation/widgets/meta_row.dart';
-import '../../../../app/presentation/widgets/related_entities.dart';
+import '../../../related_entities/presentation/widgets/related_entities.dart';
 import '../../../../core/utils/format_duration.dart';
 import '../../domain/entities/group.dart';
 import '../widgets/group_cover.dart';

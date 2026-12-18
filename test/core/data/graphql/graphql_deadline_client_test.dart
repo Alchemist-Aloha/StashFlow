@@ -4,11 +4,11 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
-import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_scrape_repository.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_deadline_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
-import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
+import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 
 class _Transport extends http.BaseClient {
   _Transport(this.handler);
@@ -47,7 +47,7 @@ void main() {
               200,
             );
           });
-          final repo = GraphQLSceneScrapeRepository(
+          final repo = GraphQLSceneRepository(
             GraphQLClient(
               link: HttpLink(
                 'http://localhost/graphql',

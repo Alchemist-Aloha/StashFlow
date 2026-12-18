@@ -51,7 +51,6 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
     ref.invalidate(graphqlClientProvider);
     ref.invalidate(connectionStatusProvider);
     ref.invalidate(mediaHeadersProvider);
-    ref.invalidate(mediaPlaybackHeadersProvider);
 
     ref.invalidate(sceneListProvider);
     ref.invalidate(sceneDetailsProvider);

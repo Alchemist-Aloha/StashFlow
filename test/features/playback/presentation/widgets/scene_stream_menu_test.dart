@@ -83,7 +83,7 @@ Future<_FakePlayer> _pump(
       retry: (_, _) => null,
       overrides: [
         sharedPreferencesProvider.overrideWithValue(prefs),
-        mediaPlaybackHeadersProvider.overrideWithValue(const {}),
+        mediaHeadersProvider.overrideWithValue(const {}),
         sceneStreamsProvider.overrideWith(
           (ref, arg) => loadStreams?.call() ?? _streams,
         ),

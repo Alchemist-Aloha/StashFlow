@@ -210,7 +210,7 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
 
       final choice = await resolver(widget.scene);
       if (choice != null && mounted) {
-        final mediaHeaders = ref.read(mediaPlaybackHeadersProvider);
+        final mediaHeaders = ref.read(mediaHeadersProvider);
         final currentPlayerState = ref.read(playerStateProvider);
         final resumeSec = widget.scene.resumeTime;
         Duration? resumePosition;

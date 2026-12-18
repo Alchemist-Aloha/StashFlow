@@ -35,7 +35,7 @@ import '../test/support/preferences_fixture.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart';
-import 'package:stash_app_flutter/features/playback/presentation/widgets/mini_player.dart';
+import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
@@ -44,6 +44,7 @@ import 'package:stash_app_flutter/features/playback/presentation/widgets/player_
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/video_progress_bar.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
+import 'package:stash_app_flutter/core/utils/environment.dart';
 import 'package:stash_app_flutter/main.dart' as app;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -547,7 +548,7 @@ void main() {
       expect(stashUsername, isNotEmpty, reason: 'pass STASH_USERNAME');
       expect(stashPassword, isNotEmpty, reason: 'pass STASH_PASSWORD');
       expect(
-        app.isTestMode,
+        isTestMode,
         isFalse,
         reason: 'native playback needs real app mode',
       );

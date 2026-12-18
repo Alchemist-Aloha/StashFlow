@@ -33,6 +33,48 @@ void main() {
     );
   });
 
+  test(
+    'a ranged probe follows only safe hops and still detects missing previews',
+    () async {
+      final visited = <String>[];
+      final service = PreviewAvailabilityService(
+        client: MockClient((request) async {
+          expect(request.followRedirects, isFalse);
+          expect(request.headers['Range'], 'bytes=0-0');
+          expect(request.headers['ApiKey'], 'key');
+          visited.add(request.url.toString());
+          return switch (request.url.path) {
+            '/preview' => http.Response(
+              '',
+              302,
+              headers: {'location': '/missing'},
+            ),
+            '/external' => http.Response(
+              '',
+              302,
+              headers: {'location': '//other.test/preview'},
+            ),
+            _ => http.Response('', 404),
+          };
+        }),
+      );
+      const headers = {'ApiKey': 'key'};
+      expect(
+        await service.isAvailable('https://host/preview', headers: headers),
+        isFalse,
+      );
+      expect(
+        await service.isAvailable('https://host/external', headers: headers),
+        isTrue,
+      );
+      expect(visited, [
+        'https://host/preview',
+        'https://host/missing',
+        'https://host/external',
+      ]);
+    },
+  );
+
   test('probe failures stay optimistic', () async {
     final service = PreviewAvailabilityService(
       client: MockClient((request) async => throw Exception('offline')),

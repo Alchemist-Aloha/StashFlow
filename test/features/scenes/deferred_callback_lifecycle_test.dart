@@ -6,7 +6,7 @@ void main() {
   group('scene deferred callbacks', () {
     test('guard post-frame provider and context work after dispose', () {
       final fullscreenOverlay = File(
-        'lib/features/playback/presentation/widgets/global_fullscreen_overlay.dart',
+        'lib/features/scenes/presentation/widgets/global_fullscreen_overlay.dart',
       ).readAsStringSync();
       final sceneVideoPlayer = File(
         'lib/features/scenes/presentation/widgets/scene_video_player.dart',

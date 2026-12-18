@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:offline_video_captions/caption_options.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
@@ -10,7 +10,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/local
 import 'package:stash_app_flutter/features/playback/presentation/providers/local_captions_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/local_caption_overlay.dart';
-import 'package:stash_app_flutter/features/playback/presentation/widgets/subtitle_presentation.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/widgets/subtitle_presentation.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/scene_subtitle_menu.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 

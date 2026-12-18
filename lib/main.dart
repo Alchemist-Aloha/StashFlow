@@ -18,7 +18,7 @@ import 'core/data/preferences/secure_storage_provider.dart';
 import 'core/data/preferences/shared_preferences_provider.dart';
 import 'core/utils/app_log_store.dart';
 import 'core/utils/pip_mode.dart';
-import 'features/playback/data/repositories/media_handler.dart';
+import 'core/utils/media_handler.dart';
 import 'core/utils/root_app_runner.dart' as root_app_runner;
 
 import 'package:audio_service/audio_service.dart';
@@ -41,11 +41,9 @@ import 'core/data/graphql/graphql_exception.dart';
 import 'core/data/auth/server_certificate_policy.dart';
 import 'core/tv/android_tv_provider.dart';
 
-import 'core/utils/environment.dart' as env;
-
-final bool isTestMode = env.isTestMode;
-
-StashMediaHandler? mediaHandler;
+import 'core/utils/environment.dart';
+import 'app/composition/app_config_settings_registry.dart';
+import 'core/data/app_config/app_config_providers.dart';
 
 StashMediaHandler _buildMediaHandler() => StashMediaHandler();
 
@@ -188,6 +186,9 @@ Future<void> main() async {
             : ProviderContainer.defaultRetry(count, error),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+          appConfigSettingsProvider.overrideWithValue(
+            const AppConfigSettingsRegistry(),
+          ),
           secureStorageProvider.overrideWithValue(secureStorage),
           graphqlCacheStoreProvider.overrideWithValue(graphqlStore),
           androidTvModeProvider.overrideWithValue(isAndroidTv),

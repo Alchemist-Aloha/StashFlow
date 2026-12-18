@@ -29,9 +29,8 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/playback/data/repositories/stream_prewarmer.dart';
-import 'package:stash_app_flutter/features/playback/data/repositories/media_handler.dart';
-import 'package:stash_app_flutter/main.dart' as app;
+import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
+import 'package:stash_app_flutter/core/utils/media_handler.dart';
 
 import 'playend_behavior_test.mocks.dart';
 
@@ -65,7 +64,7 @@ void main() {
     completedStream = StreamController<bool>.broadcast();
     resolvedChoice = null;
     pendingResolution = null;
-    app.mediaHandler = StashMediaHandler();
+    mediaHandler = StashMediaHandler();
     audioFocus = _FakeAudioFocus();
 
     final playerStream = CustomPlayerStream(
@@ -101,7 +100,7 @@ void main() {
       completedStream.close(),
     ];
     container.dispose();
-    app.mediaHandler = null;
+    mediaHandler = null;
     await Future.wait(closing);
   });
 
@@ -566,7 +565,7 @@ void main() {
       notifier.setEnableBackgroundPlayback(true);
       notifier.didChangeAppLifecycleState(lifecycle);
 
-      await app.mediaHandler!.pause();
+      await mediaHandler!.pause();
       positionStream.add(const Duration(seconds: 1));
       await Future<void>.delayed(Duration.zero);
 
@@ -589,7 +588,7 @@ void main() {
       notifier.setEnableBackgroundPlayback(true);
       notifier.didChangeAppLifecycleState(AppLifecycleState.paused);
 
-      await app.mediaHandler!.pause();
+      await mediaHandler!.pause();
       positionStream.add(const Duration(seconds: 1));
       await Future<void>.delayed(Duration.zero);
 
@@ -953,7 +952,7 @@ void main() {
       await tick();
       final seek = Completer<void>();
       when(mockPlayer.seek(any)).thenAnswer((_) => seek.future);
-      final seeking = app.mediaHandler!.seek(const Duration(seconds: 5));
+      final seeking = mediaHandler!.seek(const Duration(seconds: 5));
       interrupt(AudioInterruptionType.unknown);
       seek.complete();
       await seeking;
@@ -973,6 +972,24 @@ void main() {
       verify(mockPlayer.play()).called(1);
       expect(container.read(playerStateProvider).isPlaying, isFalse);
     });
+
+    test(
+      'a pending focus grant cannot start local audio after casting begins',
+      () async {
+        final notifier = await prepare();
+        audioFocus.pending = Completer<bool>();
+        notifier.play();
+        final cast =
+            container.read(castServiceProvider.notifier) as _FakeAppCastService;
+        cast.activate();
+        audioFocus.pending!.complete(true);
+        await tick();
+
+        verifyNever(mockPlayer.play());
+        expect(audioFocus.operations, [true, false]);
+        expect(container.read(playerStateProvider).isPlaying, isFalse);
+      },
+    );
 
     test('remote casting neither requests nor reacts to phone focus', () async {
       final notifier = await prepare();
@@ -1017,10 +1034,10 @@ void main() {
     expect(container.read(playerStateProvider).isFullScreen, isFalse);
     expect(container.read(playerStateProvider).activeScene, isNull);
     expect(
-      app.mediaHandler!.playbackState.value.processingState,
+      mediaHandler!.playbackState.value.processingState,
       AudioProcessingState.idle,
     );
-    expect(app.mediaHandler!.mediaItem.value, isNull);
+    expect(mediaHandler!.mediaItem.value, isNull);
   });
 
   test('loop seeks to zero and resumes without stopping', () async {
@@ -1345,7 +1362,7 @@ void main() {
 
     expect(container.read(playbackQueueProvider).currentIndex, 0);
     expect(container.read(playerStateProvider).activeScene, isNull);
-    expect(app.mediaHandler!.mediaItem.value, isNull);
+    expect(mediaHandler!.mediaItem.value, isNull);
   });
 
   test('completion does not stop an in-flight queue transition', () async {
@@ -1383,7 +1400,7 @@ void main() {
     queue.setSequence([scene1, scene2], 1);
     await notifier.attachController(scene2, mockPlayer, mockVideoController);
 
-    await app.mediaHandler!.skipToPrevious();
+    await mediaHandler!.skipToPrevious();
 
     expect(container.read(playbackQueueProvider).currentIndex, 0);
     expect(container.read(playerStateProvider).activeScene?.id, '1');
@@ -1431,15 +1448,15 @@ void main() {
         );
 
         await notifier.attachController(scene, mockPlayer, mockVideoController);
-        expect(app.mediaHandler!.mediaItem.value?.title, titleCase.expected);
+        expect(mediaHandler!.mediaItem.value?.title, titleCase.expected);
 
         const duration = Duration(minutes: 2);
         when(mockPlayer.state).thenReturn(PlayerStateData(duration: duration));
         durationStream.add(duration);
         await Future<void>.delayed(Duration.zero);
 
-        expect(app.mediaHandler!.mediaItem.value?.title, titleCase.expected);
-        expect(app.mediaHandler!.mediaItem.value?.duration, duration);
+        expect(mediaHandler!.mediaItem.value?.title, titleCase.expected);
+        expect(mediaHandler!.mediaItem.value?.duration, duration);
       },
     );
   }
@@ -1453,14 +1470,14 @@ void main() {
       when(mockPlayer.state)
           .thenReturn(PlayerStateData(duration: Duration.zero));
       await notifier.attachController(scene, mockPlayer, mockVideoController);
-      expect(app.mediaHandler!.mediaItem.value?.duration, Duration.zero);
+      expect(mediaHandler!.mediaItem.value?.duration, Duration.zero);
 
       const duration = Duration(minutes: 2);
       when(mockPlayer.state).thenReturn(PlayerStateData(duration: duration));
       durationStream.add(duration);
       await Future<void>.delayed(Duration.zero);
 
-      expect(app.mediaHandler!.mediaItem.value?.duration, duration);
+      expect(mediaHandler!.mediaItem.value?.duration, duration);
     },
   );
 
@@ -1479,12 +1496,12 @@ void main() {
       );
       await notifier.attachController(scene, mockPlayer, mockVideoController);
 
-      await app.mediaHandler!.seek(const Duration(seconds: 120));
+      await mediaHandler!.seek(const Duration(seconds: 120));
 
       verify(mockPlayer.seek(duration)).called(1);
       verifyNever(mockPlayer.play());
       verifyNever(mockPlayer.pause());
-      expect(app.mediaHandler!.playbackState.value.updatePosition, duration);
+      expect(mediaHandler!.playbackState.value.updatePosition, duration);
     },
   );
 
@@ -1508,7 +1525,7 @@ void main() {
       await notifier.attachController(scene, mockPlayer, mockVideoController);
       isPlaying = true;
 
-      await app.mediaHandler!.seek(const Duration(seconds: 30));
+      await mediaHandler!.seek(const Duration(seconds: 30));
 
       verify(mockPlayer.seek(const Duration(seconds: 30))).called(1);
       verify(mockPlayer.play()).called(1);

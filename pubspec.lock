@@ -10,7 +10,7 @@ packages:
     source: hosted
     version: "111.0.0"
   analyzer:
-    dependency: transitive
+    dependency: "direct dev"
     description:
       name: analyzer
       sha256: "6c39bd5486a310e56217bed7cb1691377959f31be4227e41750107db7e6dd55c"
@@ -290,6 +290,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "2.9.0"
+  cupertino_icons:
+    dependency: "direct main"
+    description:
+      name: cupertino_icons
+      sha256: b7cc2390aac296c083bea762859413eb1cf5b630c70e0c7e4d831018f762a8b2
+      url: "https://pub.dev"
+    source: hosted
+    version: "2.0.0"
   cupertino_ui:
     dependency: transitive
     description:
@@ -330,14 +338,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "5.11.1"
-  dio_cookie_manager:
-    dependency: "direct main"
-    description:
-      name: dio_cookie_manager
-      sha256: "4ed4669cacb11931517c1158876a2189f19386674b9dab498abcca063dbe4c61"
-      url: "https://pub.dev"
-    source: hosted
-    version: "3.5.0"
   dio_web_adapter:
     dependency: transitive
     description:
@@ -958,7 +958,7 @@ packages:
     source: hosted
     version: "1.3.0"
   marian_native:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       name: marian_native
       sha256: "075fee4272f36af2ba900c47a97f0daa3514a91090faa9e34c9491633e79e1f6"
@@ -1479,7 +1479,7 @@ packages:
     source: hosted
     version: "3.0.0"
   sherpa_onnx:
-    dependency: "direct dev"
+    dependency: "direct main"
     description:
       name: sherpa_onnx
       sha256: c3e72726a08d381f97c5249608919e9b5c022d9296a0f8463c6d2c61d53d3a6c

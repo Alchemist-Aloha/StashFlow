@@ -351,7 +351,7 @@ void main() {
         final rolled = (await jar.loadForRequest(endpoint)).single;
         expect('${rolled.name}=${rolled.value}', isNot(original));
         expect(
-          container.read(mediaPlaybackHeadersProvider)['Cookie'],
+          container.read(mediaHeadersProvider)['Cookie'],
           '${rolled.name}=${rolled.value}',
         );
         expect(container.read(graphqlClientProvider), same(client));
