@@ -9,12 +9,18 @@ import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../data/local_captions/openai_caption_client.dart';
 
 const captionModelPreference = 'local_caption_model';
 const captionTranslationPreference = 'local_caption_translation_model';
 const captionManifestsPreference = 'local_caption_model_manifests';
 const captionOptionsPreference = 'local_caption_options';
+const captionRemotePreference = 'local_caption_remote';
+
+/// Secure-storage key; never written to preferences or backups.
+const captionRemoteApiKey = 'local_caption_remote_api_key';
 bool get localCaptionsSupported => !kIsWeb;
 
 final captionModelCatalogProvider = Provider<CaptionModelCatalog>((ref) {
@@ -49,6 +55,7 @@ class LocalCaptionSettings {
     this.selected,
     this.translation,
     this.options = const CaptionOptions(),
+    this.remote = const OpenAiCaptionConfig(),
     this.downloading,
     this.progress = 0,
     this.loading = true,
@@ -58,6 +65,9 @@ class LocalCaptionSettings {
   final List<LocalCaptionModel> models;
   final String? selected, translation, downloading;
   final CaptionOptions options;
+
+  /// When enabled, an OpenAI-compatible server replaces on-device models.
+  final OpenAiCaptionConfig remote;
   final double progress;
   final bool loading, error;
   LocalCaptionModel? find(String? id) {
@@ -73,8 +83,9 @@ class LocalCaptionSettings {
     for (final id in installed)
       if (find(id) != null) find(id)!,
   ];
-  bool get canTranscribe =>
-      model != null && !model!.isTranslation && installed.contains(selected);
+  bool get canTranscribe => remote.enabled
+      ? remote.isValid
+      : model != null && !model!.isTranslation && installed.contains(selected);
   String sourceFor(LocalCaptionModel speech, CaptionOptions tuning) =>
       tuning.sourceLanguage == 'auto' && !speech.canDetectLanguage
       ? speech.sourceLanguages.first
@@ -109,7 +120,8 @@ class LocalCaptionSettings {
 
   bool get canTranslate =>
       canTranscribe &&
-      (sourceFor(model!, options) == options.outputLanguage ||
+      (remote.enabled ||
+          sourceFor(model!, options) == options.outputLanguage ||
           translationsFor(model!, options).isNotEmpty);
 }
 
@@ -152,6 +164,9 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
       options:
           CaptionOptions.parse(prefs.getString(captionOptionsPreference)) ??
           CaptionOptions(outputLanguage: oldTarget),
+      remote:
+          OpenAiCaptionConfig.parse(prefs.getString(captionRemotePreference)) ??
+          const OpenAiCaptionConfig(),
       loading: localCaptionsSupported,
     );
   }
@@ -164,6 +179,7 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     String? translation,
     bool clearTranslation = false,
     CaptionOptions? options,
+    OpenAiCaptionConfig? remote,
     String? downloading,
     bool clearDownload = false,
     double? progress,
@@ -177,6 +193,7 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
       selected: clearSelected ? null : selected ?? state.selected,
       translation: clearTranslation ? null : translation ?? state.translation,
       options: options ?? state.options,
+      remote: remote ?? state.remote,
       downloading: clearDownload ? null : downloading ?? state.downloading,
       progress: progress ?? state.progress,
       loading: loading ?? state.loading,
@@ -311,19 +328,46 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
             .any((m) => m.id == translationId)) {
       throw ArgumentError('Incompatible translation selection');
     }
+    final remote = state.remote.copyWith(enabled: false);
     _update(
       selected: speechId,
       options: options,
       translation: translationId,
       clearTranslation: automaticTranslation,
+      remote: remote,
     );
     final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(captionRemotePreference, jsonEncode(remote.toJson()));
     await prefs.setString(captionModelPreference, speechId);
     if (automaticTranslation) {
       await prefs.remove(captionTranslationPreference);
     } else if (translationId != null) {
       await prefs.setString(captionTranslationPreference, translationId);
     }
+    await prefs.setString(
+      captionOptionsPreference,
+      jsonEncode(options.toJson()),
+    );
+  }
+
+  /// Applies an OpenAI-compatible endpoint draft; local model selections stay.
+  Future<void> configureRemote(
+    OpenAiCaptionConfig remote,
+    CaptionOptions options, {
+    required String apiKey,
+  }) async {
+    if (!options.isValid || !remote.enabled || !remote.isValid) {
+      throw ArgumentError('Invalid caption configuration');
+    }
+    await ref
+        .read(secureStorageProvider)
+        .write(
+          key: captionRemoteApiKey,
+          value: apiKey.trim().isEmpty ? null : apiKey.trim(),
+        );
+    _update(remote: remote, options: options);
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(captionRemotePreference, jsonEncode(remote.toJson()));
     await prefs.setString(
       captionOptionsPreference,
       jsonEncode(options.toJson()),

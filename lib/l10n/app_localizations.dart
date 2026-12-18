@@ -177,6 +177,48 @@ abstract class AppLocalizations {
   /// **'Transcription and translation'**
   String get local_captions_configure;
 
+  /// No description provided for @local_captions_remote.
+  ///
+  /// In en, this message translates to:
+  /// **'Use OpenAI-compatible API'**
+  String get local_captions_remote;
+
+  /// No description provided for @local_captions_remote_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends audio and subtitle text to the server below instead of using downloaded models.'**
+  String get local_captions_remote_help;
+
+  /// No description provided for @local_captions_remote_url.
+  ///
+  /// In en, this message translates to:
+  /// **'API base URL'**
+  String get local_captions_remote_url;
+
+  /// No description provided for @local_captions_remote_key.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get local_captions_remote_key;
+
+  /// No description provided for @local_captions_remote_speech_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription model'**
+  String get local_captions_remote_speech_model;
+
+  /// No description provided for @local_captions_remote_translation_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation model'**
+  String get local_captions_remote_translation_model;
+
+  /// No description provided for @local_captions_remote_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http(s) URL and model names.'**
+  String get local_captions_remote_invalid;
+
   /// No description provided for @local_captions_source.
   ///
   /// In en, this message translates to:

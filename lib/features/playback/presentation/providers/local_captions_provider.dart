@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart';
@@ -6,11 +8,13 @@ import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
+import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 import '../../../scenes/data/local_captions/caption_audio_decoder.dart';
 
 import '../../data/local_captions/caption_backends.dart';
+import '../../data/local_captions/openai_caption_client.dart';
 
 import 'local_caption_settings.dart';
 import 'video_player_provider.dart';
@@ -44,6 +48,7 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
   CaptionWorker? _worker;
   Future<CaptionWorker>? _opening;
   CaptionAudioDecoder? _decoder;
+  OpenAiCaptionClient? _remote;
   // Session-owned: captured and cancelled by _release before closing the worker.
   // ignore: cancel_subscriptions
   StreamSubscription<Track>? _track;
@@ -81,7 +86,18 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     });
     ref.listen(
       localCaptionSettingsProvider.select(
-        (s) => (s.selected, s.translation, s.canTranscribe, s.options),
+        (s) => (
+          s.selected,
+          s.translation,
+          s.canTranscribe,
+          s.options,
+          (
+            s.remote.enabled,
+            s.remote.baseUrl,
+            s.remote.speechModel,
+            s.remote.translationModel,
+          ),
+        ),
       ),
       (_, next) => unawaited(stop()),
     );
@@ -105,6 +121,8 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     final worker = _worker;
     final opening = _opening;
     final track = _track;
+    _remote?.close();
+    _remote = null;
     // Closing cancels any in-flight read first, so the session can settle.
     final decoderClosed = _decoder?.close().catchError((Object _) {});
     _session = null;
@@ -170,6 +188,39 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     );
     try {
       await ref.read(playerStateProvider.notifier).setSubtitle('none');
+      if (settings.remote.enabled) {
+        final apiKey = await ref
+            .read(secureStorageProvider)
+            .read(key: captionRemoteApiKey);
+        final temporary = await getTemporaryDirectory();
+        if (!ref.mounted || generation != _generation) return;
+        final remote = _remote = OpenAiCaptionClient(
+          settings.remote,
+          apiKey ?? '',
+        );
+        final decoder = _decoder = CaptionAudioDecoder();
+        _startSession(
+          mode,
+          player,
+          media,
+          generation,
+          settings.options,
+          decoder,
+          cancel: () {
+            decoder.cancel();
+            remote.cancel();
+          },
+          infer: (samples, start, end, isEnd) => remote.process(
+            samples,
+            start,
+            end,
+            settings.options,
+            translate: mode == LocalCaptionMode.translate,
+          ),
+          temporary: temporary,
+        );
+        return;
+      }
       final model = settings.model!;
       final translations = mode == LocalCaptionMode.translate
           ? settings.translationsFor(model, settings.options)
@@ -204,43 +255,18 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
       _opening = null;
       _worker = worker;
       final decoder = _decoder = CaptionAudioDecoder();
-      final headers = Map<String, String>.of(
-        media.httpHeaders ?? ref.read(mediaHeadersProvider),
+      _startSession(
+        mode,
+        player,
+        media,
+        generation,
+        settings.options,
+        decoder,
+        cancel: decoder.cancel,
+        infer: (samples, start, end, isEnd) =>
+            worker.process(samples, start, start, end, flush: isEnd),
+        temporary: temporary,
       );
-      final audioTrack = player.state.track.audio.id;
-      final session = _session = CaptionSession(
-        position: () =>
-            player.state.position -
-            Duration(milliseconds: settings.options.delayMilliseconds),
-        windowDuration: Duration(seconds: settings.options.windowSeconds),
-        duration: () => player.state.duration,
-        cancelDecode: decoder.cancel,
-        onFrame: (frame) {
-          if (ref.mounted && generation == _generation) {
-            state = LocalCaptions(mode: mode, player: player, frame: frame);
-          }
-        },
-        process: (start, end) async {
-          final duration = player.state.duration;
-          final isEnd = duration > Duration.zero && end >= duration;
-          final samples = await decoder.read(
-            url: media.uri,
-            headers: headers,
-            start: start,
-            end: end,
-            audioTrack: audioTrack,
-            temporaryDirectory: temporary,
-          );
-          if (generation != _generation) return [];
-          return worker.process(samples, start, start, end, flush: isEnd);
-        },
-      );
-      _track = player.stream.track.listen((track) {
-        if (track.audio.id != audioTrack && generation == _generation) {
-          unawaited(stop());
-        }
-      });
-      session.start();
     } on Object catch (_) {
       if (generation == _generation) _opening = null;
       if (ref.mounted && generation == _generation) {
@@ -252,5 +278,61 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
         );
       }
     }
+  }
+
+  void _startSession(
+    LocalCaptionMode mode,
+    Player player,
+    Media media,
+    int generation,
+    CaptionOptions options,
+    CaptionAudioDecoder decoder, {
+    required void Function() cancel,
+    required Future<List<CaptionCue>> Function(
+      Float32List samples,
+      Duration start,
+      Duration end,
+      bool isEnd,
+    )
+    infer,
+    required Directory temporary,
+  }) {
+    final headers = Map<String, String>.of(
+      media.httpHeaders ?? ref.read(mediaHeadersProvider),
+    );
+    final audioTrack = player.state.track.audio.id;
+    final session = _session = CaptionSession(
+      position: () =>
+          player.state.position -
+          Duration(milliseconds: options.delayMilliseconds),
+      windowDuration: Duration(seconds: options.windowSeconds),
+      duration: () => player.state.duration,
+      cancelDecode: cancel,
+      onFrame: (frame) {
+        if (ref.mounted && generation == _generation) {
+          state = LocalCaptions(mode: mode, player: player, frame: frame);
+        }
+      },
+      process: (start, end) async {
+        final duration = player.state.duration;
+        final isEnd = duration > Duration.zero && end >= duration;
+        final samples = await decoder.read(
+          url: media.uri,
+          headers: headers,
+          start: start,
+          end: end,
+          audioTrack: audioTrack,
+          temporaryDirectory: temporary,
+        );
+        if (generation != _generation) return [];
+        return infer(samples, start, end, isEnd);
+      },
+    );
+    _track = player.stream.track.listen((track) {
+      if (track.audio.id != audioTrack && generation == _generation) {
+        unawaited(stop());
+      }
+    });
+    session.start();
   }
 }

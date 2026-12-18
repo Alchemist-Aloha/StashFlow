@@ -44,6 +44,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_configure => '转录与翻译';
 
   @override
+  String get local_captions_remote => '使用 OpenAI 兼容 API';
+
+  @override
+  String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
+
+  @override
+  String get local_captions_remote_url => 'API 基础 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 密钥';
+
+  @override
+  String get local_captions_remote_speech_model => '转录模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻译模型';
+
+  @override
+  String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
   String get local_captions_source => '源语言';
 
   @override
@@ -4230,6 +4251,27 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_configure => '转录与翻译';
 
   @override
+  String get local_captions_remote => '使用 OpenAI 兼容 API';
+
+  @override
+  String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
+
+  @override
+  String get local_captions_remote_url => 'API 基础 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 密钥';
+
+  @override
+  String get local_captions_remote_speech_model => '转录模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻译模型';
+
+  @override
+  String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
   String get local_captions_source => '源语言';
 
   @override
@@ -8414,6 +8456,27 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get local_captions_configure => '轉錄與翻譯';
+
+  @override
+  String get local_captions_remote => '使用 OpenAI 相容 API';
+
+  @override
+  String get local_captions_remote_help => '將音訊和字幕文字傳送到下方伺服器，而不使用已下載的模型。';
+
+  @override
+  String get local_captions_remote_url => 'API 基礎 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 金鑰';
+
+  @override
+  String get local_captions_remote_speech_model => '轉錄模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻譯模型';
+
+  @override
+  String get local_captions_remote_invalid => '請輸入有效的 http(s) URL 和模型名稱。';
 
   @override
   String get local_captions_source => '來源語言';

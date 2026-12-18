@@ -47,6 +47,29 @@ class AppLocalizationsEs extends AppLocalizations {
   String get local_captions_configure => 'Transcripción y traducción';
 
   @override
+  String get local_captions_remote => 'Usar API compatible con OpenAI';
+
+  @override
+  String get local_captions_remote_help =>
+      'Envía el audio y el texto de los subtítulos al servidor indicado en lugar de usar modelos descargados.';
+
+  @override
+  String get local_captions_remote_url => 'URL base de la API';
+
+  @override
+  String get local_captions_remote_key => 'Clave de API';
+
+  @override
+  String get local_captions_remote_speech_model => 'Modelo de transcripción';
+
+  @override
+  String get local_captions_remote_translation_model => 'Modelo de traducción';
+
+  @override
+  String get local_captions_remote_invalid =>
+      'Introduce una URL http(s) válida y nombres de modelo.';
+
+  @override
   String get local_captions_source => 'Idioma de origen';
 
   @override

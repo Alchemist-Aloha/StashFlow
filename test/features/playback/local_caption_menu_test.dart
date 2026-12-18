@@ -425,6 +425,8 @@ void main() {
             .onPressed,
         isNull,
       );
+      await tester.ensureVisible(find.text('Manage subtitle models'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Manage subtitle models'));
       await tester.pumpAndSettle();
       expect(playback.synchronized, isTrue);

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +10,8 @@ import '../../../../../core/utils/l10n_extensions.dart';
 
 import 'package:offline_video_captions/offline_video_captions.dart';
 
+import '../../../../../core/data/preferences/secure_storage_provider.dart';
+import '../../../data/local_captions/openai_caption_client.dart';
 import '../../providers/local_caption_settings.dart';
 import '../../providers/local_captions_provider.dart';
 import '../local_caption_labels.dart';
@@ -20,16 +24,32 @@ class CaptionConfiguration {
     this.speechId,
     this.options, [
     this.translationId,
-  ]) : manageModels = false;
+  ]) : remote = null,
+       apiKey = '',
+       manageModels = false;
+
+  /// Transcription through an OpenAI-compatible server instead of local models.
+  const CaptionConfiguration.remote(
+    this.mode,
+    this.options,
+    OpenAiCaptionConfig this.remote,
+    this.apiKey,
+  ) : speechId = null,
+      translationId = null,
+      manageModels = false;
   const CaptionConfiguration.settings()
     : mode = LocalCaptionMode.off,
       speechId = null,
       options = const CaptionOptions(),
       translationId = null,
+      remote = null,
+      apiKey = '',
       manageModels = true;
   final LocalCaptionMode mode;
   final String? speechId, translationId;
   final CaptionOptions options;
+  final OpenAiCaptionConfig? remote;
+  final String apiKey;
   final bool manageModels;
 }
 
@@ -50,10 +70,24 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
   late CaptionOptions _options;
   LocalCaptionModel? _speech;
   String? _translationId;
+  late bool _useRemote;
+  late final TextEditingController _url, _apiKey, _speechModel, _chatModel;
   @override
   void initState() {
     super.initState();
     final settings = ref.read(localCaptionSettingsProvider);
+    _useRemote = settings.remote.enabled;
+    _url = TextEditingController(text: settings.remote.baseUrl);
+    _apiKey = TextEditingController();
+    _speechModel = TextEditingController(text: settings.remote.speechModel);
+    _chatModel = TextEditingController(text: settings.remote.translationModel);
+    unawaited(
+      ref.read(secureStorageProvider).read(key: captionRemoteApiKey).then((
+        key,
+      ) {
+        if (mounted && _apiKey.text.isEmpty && key != null) _apiKey.text = key;
+      }, onError: (Object _) {}),
+    );
     _options = settings.options;
     _speech = settings.canTranscribe
         ? settings.model
@@ -61,6 +95,40 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     _translationId = settings.translation;
     _normalizeSource();
   }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _apiKey.dispose();
+    _speechModel.dispose();
+    _chatModel.dispose();
+    super.dispose();
+  }
+
+  OpenAiCaptionConfig get _remote => OpenAiCaptionConfig(
+    enabled: true,
+    baseUrl: _url.text.trim(),
+    speechModel: _speechModel.text.trim(),
+    translationModel: _chatModel.text.trim(),
+  );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool secret = false,
+    TextInputType? keyboard,
+  }) => Padding(
+    padding: EdgeInsets.only(top: context.dimensions.spacingMedium),
+    child: TextField(
+      controller: controller,
+      obscureText: secret,
+      autocorrect: false,
+      enableSuggestions: false,
+      keyboardType: keyboard,
+      decoration: InputDecoration(labelText: label),
+      onChanged: (_) => setState(() {}),
+    ),
+  );
 
   void _normalizeSource() {
     final model = _speech;
@@ -104,11 +172,13 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     final preferred = translations.any((m) => m.id == _translationId)
         ? _translationId
         : null;
-    final canStart =
-        validSpeech &&
-        (!_options.translate || validPair) &&
-        !settings.loading &&
-        settings.downloading == null;
+    final remote = _useRemote ? _remote : null;
+    final canStart = remote != null
+        ? remote.isValid
+        : validSpeech &&
+              (!_options.translate || validPair) &&
+              !settings.loading &&
+              settings.downloading == null;
     final downloading = settings.find(settings.downloading);
     final detected = ref.watch(localCaptionsProvider).frame.language;
     final space = context.dimensions.spacingMedium;
@@ -124,103 +194,143 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
-        SizedBox(height: space),
-        if (settings.loading) const LinearProgressIndicator(),
-        if (settings.downloading != null) ...[
-          Text(
-            downloading == null
-                ? context.l10n.common_download
-                : localCaptionModelLabel(context, downloading),
-            style: Theme.of(context).textTheme.titleSmall,
+        SwitchListTile.adaptive(
+          key: const ValueKey('caption-remote'),
+          contentPadding: EdgeInsets.zero,
+          value: _useRemote,
+          title: Text(context.l10n.local_captions_remote),
+          subtitle: Text(context.l10n.local_captions_remote_help),
+          onChanged: (value) => setState(() {
+            _useRemote = value;
+            _normalizeSource();
+          }),
+        ),
+        if (_useRemote) ...[
+          _field(
+            _url,
+            context.l10n.local_captions_remote_url,
+            keyboard: TextInputType.url,
           ),
-          SizedBox(height: context.dimensions.spacingSmall),
-          LinearProgressIndicator(
-            value: settings.progress,
-            semanticsLabel: context.l10n.common_download,
-            semanticsValue: NumberFormat.percentPattern(context.l10n.localeName)
-                .format(settings.progress),
-          ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: ref
-                  .read(localCaptionSettingsProvider.notifier)
-                  .cancelDownload,
-              icon: const Icon(Icons.close),
-              label: Text(context.l10n.local_captions_cancel_download),
-            ),
-          ),
-          SizedBox(height: space),
-        ],
-        if (speechModels.isEmpty)
-          Text(context.l10n.local_captions_model_missing)
-        else
-          DropdownButtonFormField<String>(
-            key: ValueKey(validSpeech ? _speech!.id : null),
-            initialValue: validSpeech ? _speech!.id : null,
-            isExpanded: true,
-            decoration: InputDecoration(
-              label: Text(
-                context.l10n.local_captions_speech_models,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            items: speechModels
-                .map(
-                  (m) => DropdownMenuItem(
-                    value: m.id,
-                    child: Text(
-                      localCaptionModelLabel(context, m),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                )
-                .toList(),
-            onChanged: (id) => setState(() {
-              _speech = settings.find(id);
-              _normalizeSource();
-            }),
-          ),
-        ExpansionTile(
-          key: const ValueKey('speech-downloads'),
-          tilePadding: EdgeInsets.zero,
-          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-          childrenPadding: EdgeInsets.symmetric(vertical: space),
-          initiallyExpanded: speechModels.isEmpty,
-          title: Text(context.l10n.local_captions_download_speech),
-          children: [
-            CaptionModelPicker(
-              translation: false,
-              selectedId: _speech?.id,
-              onSelected: (model) => setState(() {
-                _speech = model;
-                _normalizeSource();
-              }),
-            ),
-            if (settings.error)
-              Text(
-                context.l10n.local_captions_model_error,
+          _field(_apiKey, context.l10n.local_captions_remote_key, secret: true),
+          _field(_speechModel, context.l10n.local_captions_remote_speech_model),
+          if (remote != null && !remote.isValid)
+            Padding(
+              padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
+              child: Text(
+                context.l10n.local_captions_remote_invalid,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-          ],
-        ),
-        SizedBox(height: space),
-        if (validSpeech)
+            ),
+          SizedBox(height: space),
           _language(
             context.l10n.local_captions_source,
             _options.sourceLanguage,
-            sourceChoices,
+            ['auto', ...captionLanguageCodes],
             (value) => setState(
               () => _options = _options.copyWith(sourceLanguage: value),
             ),
           ),
-        if (validSpeech &&
-            _speech!.canDetectLanguage &&
-            _options.sourceLanguage == 'auto') ...[
+        ],
+        SizedBox(height: space),
+        if (!_useRemote) ...[
+          if (settings.loading) const LinearProgressIndicator(),
+          if (settings.downloading != null) ...[
+            Text(
+              downloading == null
+                  ? context.l10n.common_download
+                  : localCaptionModelLabel(context, downloading),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            SizedBox(height: context.dimensions.spacingSmall),
+            LinearProgressIndicator(
+              value: settings.progress,
+              semanticsLabel: context.l10n.common_download,
+              semanticsValue: NumberFormat.percentPattern(
+                context.l10n.localeName,
+              ).format(settings.progress),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: ref
+                    .read(localCaptionSettingsProvider.notifier)
+                    .cancelDownload,
+                icon: const Icon(Icons.close),
+                label: Text(context.l10n.local_captions_cancel_download),
+              ),
+            ),
+            SizedBox(height: space),
+          ],
+          if (speechModels.isEmpty)
+            Text(context.l10n.local_captions_model_missing)
+          else
+            DropdownButtonFormField<String>(
+              key: ValueKey(validSpeech ? _speech!.id : null),
+              initialValue: validSpeech ? _speech!.id : null,
+              isExpanded: true,
+              decoration: InputDecoration(
+                label: Text(
+                  context.l10n.local_captions_speech_models,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              items: speechModels
+                  .map(
+                    (m) => DropdownMenuItem(
+                      value: m.id,
+                      child: Text(
+                        localCaptionModelLabel(context, m),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (id) => setState(() {
+                _speech = settings.find(id);
+                _normalizeSource();
+              }),
+            ),
+          ExpansionTile(
+            key: const ValueKey('speech-downloads'),
+            tilePadding: EdgeInsets.zero,
+            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+            childrenPadding: EdgeInsets.symmetric(vertical: space),
+            initiallyExpanded: speechModels.isEmpty,
+            title: Text(context.l10n.local_captions_download_speech),
+            children: [
+              CaptionModelPicker(
+                translation: false,
+                selectedId: _speech?.id,
+                onSelected: (model) => setState(() {
+                  _speech = model;
+                  _normalizeSource();
+                }),
+              ),
+              if (settings.error)
+                Text(
+                  context.l10n.local_captions_model_error,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+            ],
+          ),
           SizedBox(height: space),
-          Text(context.l10n.local_captions_auto_help),
+          if (validSpeech)
+            _language(
+              context.l10n.local_captions_source,
+              _options.sourceLanguage,
+              sourceChoices,
+              (value) => setState(
+                () => _options = _options.copyWith(sourceLanguage: value),
+              ),
+            ),
+          if (validSpeech &&
+              _speech!.canDetectLanguage &&
+              _options.sourceLanguage == 'auto') ...[
+            SizedBox(height: space),
+            Text(context.l10n.local_captions_auto_help),
+          ],
         ],
         if (_options.sourceLanguage == 'auto' &&
             detected != null &&
@@ -248,7 +358,12 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
               () => _options = _options.copyWith(outputLanguage: value),
             ),
           ),
-          if (translations.isNotEmpty) ...[
+          if (_useRemote)
+            _field(
+              _chatModel,
+              context.l10n.local_captions_remote_translation_model,
+            ),
+          if (!_useRemote && translations.isNotEmpty) ...[
             SizedBox(height: space),
             DropdownButtonFormField<String>(
               key: ValueKey(
@@ -287,39 +402,45 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
                   setState(() => _translationId = id == 'auto' ? null : id),
             ),
           ],
-          ExpansionTile(
-            key: const ValueKey('translation-downloads'),
-            tilePadding: EdgeInsets.zero,
-            expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-            childrenPadding: EdgeInsets.symmetric(vertical: space),
-            initiallyExpanded: !validPair,
-            title: Text(context.l10n.local_captions_download_translation),
-            children: [
-              CaptionModelPicker(
-                translation: true,
-                selectedId: _translationId,
-                onSelected: (model) => setState(() {
-                  _translationId = model.id;
-                  if (!model.supportsOutput(_options.outputLanguage)) {
-                    _options = _options.copyWith(outputLanguage: model.target);
-                  }
-                }),
-              ),
-              if (settings.error)
-                Text(
-                  context.l10n.local_captions_model_error,
+          if (!_useRemote) ...[
+            ExpansionTile(
+              key: const ValueKey('translation-downloads'),
+              tilePadding: EdgeInsets.zero,
+              expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+              childrenPadding: EdgeInsets.symmetric(vertical: space),
+              initiallyExpanded: !validPair,
+              title: Text(context.l10n.local_captions_download_translation),
+              children: [
+                CaptionModelPicker(
+                  translation: true,
+                  selectedId: _translationId,
+                  onSelected: (model) => setState(() {
+                    _translationId = model.id;
+                    if (!model.supportsOutput(_options.outputLanguage)) {
+                      _options = _options.copyWith(
+                        outputLanguage: model.target,
+                      );
+                    }
+                  }),
+                ),
+                if (settings.error)
+                  Text(
+                    context.l10n.local_captions_model_error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+            if (!validPair)
+              Padding(
+                padding: EdgeInsets.only(top: space),
+                child: Text(
+                  context.l10n.local_captions_mismatch,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-            ],
-          ),
-          if (!validPair)
-            Padding(
-              padding: EdgeInsets.only(top: space),
-              child: Text(
-                context.l10n.local_captions_mismatch,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
-            ),
+          ],
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: _options.bilingual,
@@ -343,23 +464,26 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
               '${_options.windowSeconds} ${context.l10n.common_s}',
               (v) => _options = _options.copyWith(windowSeconds: v.round()),
             ),
-            _slider(
-              context.l10n.local_captions_threads,
-              _options.threads.toDouble(),
-              1,
-              8,
-              7,
-              NumberFormat.decimalPattern(context.l10n.localeName)
-                  .format(_options.threads),
-              (v) => _options = _options.copyWith(threads: v.round()),
-            ),
-            _accelerationTile(context),
-            if ([
-              'whisper',
-              'sensevoice',
-              'paraformer',
-              'offline-transducer',
-            ].contains(_speech?.engine)) ...[
+            if (!_useRemote) ...[
+              _slider(
+                context.l10n.local_captions_threads,
+                _options.threads.toDouble(),
+                1,
+                8,
+                7,
+                NumberFormat.decimalPattern(context.l10n.localeName)
+                    .format(_options.threads),
+                (v) => _options = _options.copyWith(threads: v.round()),
+              ),
+              _accelerationTile(context),
+            ],
+            if (!_useRemote &&
+                [
+                  'whisper',
+                  'sensevoice',
+                  'paraformer',
+                  'offline-transducer',
+                ].contains(_speech?.engine)) ...[
               _slider(
                 context.l10n.local_captions_threshold,
                 _options.speechThreshold,
@@ -410,14 +534,23 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
           onPressed: canStart
               ? () => Navigator.pop(
                   context,
-                  CaptionConfiguration(
-                    _options.translate
-                        ? LocalCaptionMode.translate
-                        : LocalCaptionMode.transcribe,
-                    _speech!.id,
-                    _options,
-                    preferred,
-                  ),
+                  remote != null
+                      ? CaptionConfiguration.remote(
+                          _options.translate
+                              ? LocalCaptionMode.translate
+                              : LocalCaptionMode.transcribe,
+                          _options,
+                          remote,
+                          _apiKey.text,
+                        )
+                      : CaptionConfiguration(
+                          _options.translate
+                              ? LocalCaptionMode.translate
+                              : LocalCaptionMode.transcribe,
+                          _speech!.id,
+                          _options,
+                          preferred,
+                        ),
                 )
               : null,
           child: Text(context.l10n.common_apply),

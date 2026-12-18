@@ -82,18 +82,24 @@ class SceneSubtitleMenu extends ConsumerWidget {
                 !identical(active.player, controller.player)) {
               return;
             }
-            await ref
-                .read(localCaptionSettingsProvider.notifier)
-                .configure(
-                  draft.speechId!,
-                  draft.options,
-                  translationId: draft.mode == LocalCaptionMode.translate
-                      ? draft.translationId
-                      : null,
-                  automaticTranslation:
-                      draft.mode == LocalCaptionMode.translate &&
-                      draft.translationId == null,
-                );
+            final settings = ref.read(localCaptionSettingsProvider.notifier);
+            final remote = draft.remote;
+            await (remote != null
+                ? settings.configureRemote(
+                    remote,
+                    draft.options,
+                    apiKey: draft.apiKey,
+                  )
+                : settings.configure(
+                    draft.speechId!,
+                    draft.options,
+                    translationId: draft.mode == LocalCaptionMode.translate
+                        ? draft.translationId
+                        : null,
+                    automaticTranslation:
+                        draft.mode == LocalCaptionMode.translate &&
+                        draft.translationId == null,
+                  ));
             if (!context.mounted) return;
             final afterSave = ref.read(playerStateProvider);
             if (afterSave.activeScene?.id != scene.id ||

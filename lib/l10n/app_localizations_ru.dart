@@ -46,6 +46,29 @@ class AppLocalizationsRu extends AppLocalizations {
   String get local_captions_configure => 'Распознавание и перевод';
 
   @override
+  String get local_captions_remote => 'Использовать API, совместимый с OpenAI';
+
+  @override
+  String get local_captions_remote_help =>
+      'Отправляет звук и текст субтитров на указанный сервер вместо использования загруженных моделей.';
+
+  @override
+  String get local_captions_remote_url => 'Базовый URL API';
+
+  @override
+  String get local_captions_remote_key => 'Ключ API';
+
+  @override
+  String get local_captions_remote_speech_model => 'Модель распознавания';
+
+  @override
+  String get local_captions_remote_translation_model => 'Модель перевода';
+
+  @override
+  String get local_captions_remote_invalid =>
+      'Введите корректный URL http(s) и названия моделей.';
+
+  @override
   String get local_captions_source => 'Исходный язык';
 
   @override

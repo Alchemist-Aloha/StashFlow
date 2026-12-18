@@ -1213,7 +1213,21 @@ of audio opens a new segment. It reuses the active media URL, headers and
 audio-track ID; it never changes audible playback settings. PCM output must
 be accepted before opening media. ASR (sherpa-onnx) and translation
 (CTranslate2/Marian with SentencePiece) run on a worker isolate. No microphone,
-cloud inference, Google ML Kit, or extra FFmpeg distribution is involved.
+Google ML Kit, or extra FFmpeg distribution is involved; cloud inference only
+happens when the user opts into an OpenAI-compatible API.
+
+The dialog's opt-in "OpenAI-compatible API" switch replaces both local models
+with a user-supplied base URL (http or https, no URL credentials), a
+transcription model (default `whisper-1`, called through
+`/audio/transcriptions` with `verbose_json` segments) and a translation model
+(default `gpt-4o-mini`, called through `/chat/completions` returning a JSON
+array per window). The same decoder, windows, languages, delay and bilingual
+options apply; local thread, acceleration and VAD settings do not. Each window
+is uploaded as 16 kHz mono WAV, near-silent windows are skipped, and segments
+with a high no-speech probability are dropped. The API key lives in secure
+storage, is sent only as a bearer token to the configured host, never follows
+redirects, and is not backed up; the endpoint settings are. Applying a local
+model configuration disables the API switch without losing its settings.
 Initial generation and uncached seeks show preparation status; real-time
 throughput and accuracy depend on hardware and models, not guaranteed latency.
 

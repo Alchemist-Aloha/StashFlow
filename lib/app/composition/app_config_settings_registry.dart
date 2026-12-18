@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/scenes/data/repositories/stream_resolver.dart';
 import '../../features/playback/presentation/providers/player_controls_layout.dart';
+import '../../features/playback/data/local_captions/openai_caption_client.dart';
 import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
@@ -192,6 +193,11 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       'local_caption_options',
       _SettingType.string,
       (value) => CaptionOptions.parse(value as String) != null,
+    ),
+    _Setting(
+      'local_caption_remote',
+      _SettingType.string,
+      (value) => OpenAiCaptionConfig.parse(value as String) != null,
     ),
     _double('subtitle_font_size', min: 8, max: 96),
     _double('subtitle_position_bottom_ratio', min: 0, max: 1),

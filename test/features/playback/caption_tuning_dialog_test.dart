@@ -425,4 +425,51 @@ void main() {
       });
     }
   }
+
+  testWidgets('OpenAI-compatible API replaces local models in the draft', (
+    tester,
+  ) async {
+    CaptionConfiguration? result;
+    await pumpTestWidget(
+      tester,
+      overrides: [
+        localCaptionSettingsProvider.overrideWith(_Models.new),
+        localCaptionsProvider.overrideWith(_Idle.new),
+      ],
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async =>
+                result = await showCaptionTuningDialog(context),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use OpenAI-compatible API'));
+    await tester.pumpAndSettle();
+    expect(find.text('Download speech models'), findsNothing);
+    final apply = find.widgetWithText(FilledButton, 'Apply');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'API base URL'),
+      'ftp://bad',
+    );
+    await tester.pump();
+    expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'API base URL'),
+      'http://localhost:8000/v1',
+    );
+    await tester.enterText(find.widgetWithText(TextField, 'API key'), 'sk-1');
+    await tester.pump();
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(result!.remote!.baseUrl, 'http://localhost:8000/v1');
+    expect(result!.remote!.speechModel, 'whisper-1');
+    expect(result!.apiKey, 'sk-1');
+    expect(result!.speechId, isNull);
+  });
 }

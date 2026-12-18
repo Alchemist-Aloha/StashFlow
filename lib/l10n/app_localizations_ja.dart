@@ -44,6 +44,28 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_configure => '文字起こしと翻訳';
 
   @override
+  String get local_captions_remote => 'OpenAI 互換 API を使用';
+
+  @override
+  String get local_captions_remote_help =>
+      'ダウンロード済みモデルの代わりに、音声と字幕テキストを下記のサーバーに送信します。';
+
+  @override
+  String get local_captions_remote_url => 'API ベース URL';
+
+  @override
+  String get local_captions_remote_key => 'API キー';
+
+  @override
+  String get local_captions_remote_speech_model => '文字起こしモデル';
+
+  @override
+  String get local_captions_remote_translation_model => '翻訳モデル';
+
+  @override
+  String get local_captions_remote_invalid => '有効な http(s) URL とモデル名を入力してください。';
+
+  @override
   String get local_captions_source => '入力言語';
 
   @override
