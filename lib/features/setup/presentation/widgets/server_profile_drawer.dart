@@ -7,12 +7,12 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import '../../../../core/data/auth/auth_mode.dart';
 import '../../../../core/data/auth/auth_provider.dart';
 import '../../../../core/data/preferences/secure_storage_provider.dart';
-import '../../domain/models/server_profile.dart';
+import '../../../../core/domain/entities/server_profile.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/tv/tv_focus_widgets.dart';
 import '../providers/connection_provider.dart';
-import '../providers/server_profiles_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 

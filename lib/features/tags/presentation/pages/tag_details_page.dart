@@ -17,9 +17,9 @@ import '../../../images/presentation/widgets/entity_images_section.dart';
 
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
-import '../../../related_entities/presentation/providers/related_entities_provider.dart';
+import '../../../../app/presentation/providers/related_entities_provider.dart';
 import '../../../../core/presentation/widgets/meta_row.dart';
-import '../../../related_entities/presentation/widgets/related_entities.dart';
+import '../../../../app/presentation/widgets/related_entities.dart';
 import '../../../../core/presentation/widgets/frosted_app_bar.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';

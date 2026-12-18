@@ -26,8 +26,8 @@ import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 final Map<String, String> _env = Platform.environment;
 final String? skipReason = (_env['STASH_URL'] ?? '').isEmpty

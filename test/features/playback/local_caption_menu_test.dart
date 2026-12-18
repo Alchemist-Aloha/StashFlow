@@ -10,7 +10,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/local
 import 'package:stash_app_flutter/features/playback/presentation/providers/local_captions_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/local_caption_overlay.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/subtitle_presentation.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/subtitle_presentation.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/scene_subtitle_menu.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 

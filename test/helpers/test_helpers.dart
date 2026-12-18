@@ -29,10 +29,10 @@ import 'package:stash_app_flutter/features/studios/domain/entities/studio_filter
 import 'package:stash_app_flutter/features/tags/domain/entities/tag_filter.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image_filter.dart';
 import 'package:stash_app_flutter/features/groups/domain/entities/group_filter.dart';
-import 'package:stash_app_flutter/features/scenes/domain/models/scraper.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scraper.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_studio.dart';
 
 abstract class MockRepositoryState<T> extends Fake {

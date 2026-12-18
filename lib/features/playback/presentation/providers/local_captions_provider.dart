@@ -6,8 +6,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
-import '../../../setup/presentation/providers/server_profiles_provider.dart';
-import '../../../scenes/data/local_captions/caption_audio_decoder.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
+import '../../data/local_captions/caption_audio_decoder.dart';
 
 import 'package:offline_video_captions/caption_session.dart';
 import 'package:offline_video_captions/caption_worker.dart';

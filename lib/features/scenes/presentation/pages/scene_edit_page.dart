@@ -19,7 +19,7 @@ import '../widgets/scrape_query_dialog.dart';
 import '../widgets/enhanced_scrape_dialog.dart';
 
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_tag.dart';
 
 import '../../../../core/utils/app_log_store.dart';

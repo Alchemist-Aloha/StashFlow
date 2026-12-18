@@ -36,7 +36,7 @@ import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_activity_tracker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 import 'package:stash_app_flutter/features/studios/data/repositories/graphql_studio_repository.dart';
 import 'package:stash_app_flutter/features/tags/data/repositories/graphql_tag_repository.dart';
 

@@ -9,9 +9,9 @@ import '../../../../core/utils/l10n_extensions.dart';
 
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
-import '../../domain/models/server_profile.dart';
+import '../../../../core/domain/entities/server_profile.dart';
 import '../providers/connection_provider.dart';
-import '../providers/server_profiles_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 
 class ServerProfileCard extends ConsumerWidget {
   final ServerProfile profile;

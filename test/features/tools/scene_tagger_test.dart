@@ -14,7 +14,7 @@ import '../../support/preferences_fixture.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
-import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_studio.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_tag.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -22,7 +22,7 @@ import 'package:stash_app_flutter/core/presentation/widgets/stash_image.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_tagger_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/stashbox_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/stashbox_provider.dart';
 import 'package:stash_app_flutter/features/tools/presentation/pages/tools_page.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 

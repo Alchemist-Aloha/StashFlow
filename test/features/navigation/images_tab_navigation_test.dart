@@ -16,7 +16,7 @@ import 'package:stash_app_flutter/features/galleries/presentation/pages/gallery_
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_details_provider.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_filter_panel.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_details_bottom_sheet.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart'
     as entity;

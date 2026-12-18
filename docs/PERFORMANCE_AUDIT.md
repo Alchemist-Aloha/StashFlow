@@ -564,7 +564,7 @@ Both platforms ran the identical 13-scenario end-to-end profile suite via `flutt
   - Isolated the progress slider inside a `RepaintBoundary`.
 - **`lib/features/scenes/presentation/widgets/player_surface.dart`:**
   - Switched `playerStateProvider` and `castServiceProvider` watches to focused `.select(...)` tuples.
-- **`lib/features/navigation/presentation/shell_page.dart` & `lib/core/presentation/widgets/list_page_scaffold.dart`:**
+- **`lib/features/navigation/presentation/pages/shell_page.dart` & `lib/core/presentation/widgets/list_page_scaffold.dart`:**
   - Wrapped `ShellPage`'s `bodyContent` `Stack` in `BackdropGroup` and made `ListPageScaffold` join an ancestor `BackdropGroup` when present so the non-overlapping top app bar, floating action pill, and `MiniPlayer` share one backdrop readback per frame.
 
 ### 11.5 Before vs after benchmark results

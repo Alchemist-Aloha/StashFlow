@@ -5,7 +5,7 @@ import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_position_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

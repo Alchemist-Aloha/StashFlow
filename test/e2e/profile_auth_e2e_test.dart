@@ -21,9 +21,9 @@ import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart'
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/profile_credentials_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/profile_credentials_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 import 'support/stash_e2e.dart';
 

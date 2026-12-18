@@ -5,7 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../features/setup/domain/models/server_profile.dart';
+import '../../domain/entities/server_profile.dart';
 import '../../utils/app_log_store.dart';
 
 bool acceptsServerCertificate(ServerProfile? profile, String host, int port) {

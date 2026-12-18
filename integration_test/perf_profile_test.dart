@@ -35,7 +35,7 @@ import '../test/support/preferences_fixture.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_card.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_card.dart';
-import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/features/performers/presentation/widgets/performer_card.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';

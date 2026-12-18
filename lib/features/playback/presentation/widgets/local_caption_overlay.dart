@@ -7,7 +7,7 @@ import '../../../../core/utils/l10n_extensions.dart';
 import '../providers/local_captions_provider.dart';
 import '../providers/video_player_provider.dart';
 import 'local_caption_labels.dart';
-import '../../../scenes/presentation/widgets/subtitle_presentation.dart';
+import 'subtitle_presentation.dart';
 
 /// Renders the same generated cue in inline, feed, fullscreen and PiP surfaces.
 class GeneratedCaptionOverlay extends ConsumerWidget {

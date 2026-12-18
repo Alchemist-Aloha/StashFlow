@@ -10,7 +10,7 @@ import '../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/navigation/presentation/shell_page.dart';
+import 'package:stash_app_flutter/features/navigation/presentation/pages/shell_page.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/list_page_scaffold.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/grid_utils.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_card.dart';
@@ -21,7 +21,7 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
-import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/filter_bottom_sheet_scaffold.dart';

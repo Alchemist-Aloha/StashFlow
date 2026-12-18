@@ -29,8 +29,8 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
-import 'package:stash_app_flutter/core/utils/media_handler.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/stream_prewarmer.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/media_handler.dart';
 import 'package:stash_app_flutter/main.dart' as app;
 
 import 'playend_behavior_test.mocks.dart';

@@ -22,7 +22,7 @@ import 'package:stash_app_flutter/core/utils/root_app_runner.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 final _log = File('pip_smoke.log');

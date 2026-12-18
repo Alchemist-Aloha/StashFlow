@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/meta_row.dart';
-import '../../../related_entities/presentation/widgets/related_entities.dart';
+import '../../../../app/presentation/widgets/related_entities.dart';
 import '../../../galleries/presentation/gallery_location.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';

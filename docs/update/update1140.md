@@ -33,5 +33,5 @@
 - **Profiles / Setup:** `lib/features/setup/` (ServerProfile models and providers, auth refactors)
 - **Settings UI:** `lib/features/setup/presentation/pages/settings/interface_settings_page.dart` (Language fix, removal of shake gesture)
 - **Video Player / Playback:** `lib/features/scenes/` (Activity tracking, play duration additions, background playback enablement)
-- **Navigation:** `lib/features/navigation/presentation/shell_page.dart` (Removal of ShakeGesture functionality)
+- **Navigation:** `lib/features/navigation/presentation/pages/shell_page.dart` (Removal of ShakeGesture functionality)
 - **Documentation:** `docs/` (Server profiles design spec, Material 3 UI design specs, Server URL simplification plans)

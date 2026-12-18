@@ -14,10 +14,10 @@ import 'package:stash_app_flutter/core/domain/entities/criterion.dart'
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_deduplication.dart';
 import '../../domain/entities/scene_filter.dart';
-import '../../domain/models/scraper.dart';
+import '../../domain/entities/scraper.dart';
 import '../graphql/scenes.graphql.dart';
 
-import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
+import 'package:stash_app_flutter/features/scenes/domain/entities/scraped_scene.dart';
 
 import '../utils/scrape_normalizer.dart';
 

@@ -11,11 +11,11 @@ import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_video_player.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
+import 'package:stash_app_flutter/features/playback/data/repositories/stream_prewarmer.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';

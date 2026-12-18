@@ -20,7 +20,7 @@ import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_d
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/connection_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
 import 'package:stash_app_flutter/features/studios/presentation/providers/studio_details_provider.dart';
@@ -30,7 +30,7 @@ import 'package:stash_app_flutter/features/tags/presentation/providers/tag_list_
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../widgets/settings_page_shell.dart';
-import '../../../domain/models/server_profile.dart';
+import '../../../../../core/domain/entities/server_profile.dart';
 
 class ServerSettingsPage extends ConsumerStatefulWidget {
   const ServerSettingsPage({super.key});

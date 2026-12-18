@@ -9,7 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:http/http.dart' as http;
 
 import '../graphql/server_endpoint.dart';
-import '../../../features/setup/domain/models/server_profile.dart';
+import '../../domain/entities/server_profile.dart';
 import 'server_certificate_policy.dart';
 import '../../utils/app_log_store.dart';
 

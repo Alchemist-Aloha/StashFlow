@@ -1,6 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../setup/presentation/providers/server_profiles_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 
 part 'scene_playback_position_provider.g.dart';
 

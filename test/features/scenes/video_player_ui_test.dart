@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/middle_ellipsis_text.dart';
-import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
+import 'package:stash_app_flutter/app/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;

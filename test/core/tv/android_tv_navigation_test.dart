@@ -19,7 +19,7 @@ import 'package:stash_app_flutter/features/navigation/presentation/widgets/tv_na
 import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_tabs_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 
 Widget _wrapTestApp({

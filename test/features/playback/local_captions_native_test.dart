@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:marian_native/marian_native.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_audio_decoder.dart';
+import 'package:stash_app_flutter/features/playback/data/local_captions/caption_audio_decoder.dart';
 import 'package:offline_video_captions/caption_options.dart';
 import 'package:offline_video_captions/caption_worker.dart';
 import 'package:offline_video_captions/local_caption_model.dart';

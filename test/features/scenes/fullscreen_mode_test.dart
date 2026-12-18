@@ -17,7 +17,7 @@ import 'package:stash_app_flutter/core/utils/app_log_store.dart';
 import 'package:stash_app_flutter/core/utils/pip_mode.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
@@ -180,7 +180,7 @@ void main() {
 
   test('uses the runner for Windows fullscreen transitions', () {
     final overlaySource = File(
-      'lib/features/scenes/presentation/widgets/global_fullscreen_overlay.dart',
+      'lib/features/playback/presentation/widgets/global_fullscreen_overlay.dart',
     ).readAsStringSync();
     final imageSource = File(
       'lib/features/images/presentation/pages/image_fullscreen_page.dart',

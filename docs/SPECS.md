@@ -37,7 +37,13 @@ StashFlow uses feature-oriented layers under `lib/features/`:
 - `data/` owns GraphQL documents, response mapping, and repositories.
 - `presentation/` owns Riverpod state, pages, and widgets.
 - `lib/core/` contains only cross-feature infrastructure with multiple proven
-  consumers.
+  consumers, including the active server profile (`core/data/server_profiles/`,
+  `core/domain/entities/server_profile.dart`). Core never imports from
+  `lib/app/`, and a file used by a single feature belongs in that feature.
+- `lib/app/` composes several features (cross-entity filter inputs, related
+  entities, the app lock gate). Features may use it; core may not.
+- Tests mirror `lib/` paths under `test/`; only app-wide tests (`main_test`,
+  `widget_test`, global UI states) stay at the top level.
 
 Repositories validate GraphQL results consistently and expose domain objects.
 Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
@@ -284,7 +290,7 @@ image browsing keeps its existing navigation.
 Canonical implementation:
 
 - `lib/features/navigation/presentation/router.dart`
-- `lib/features/navigation/presentation/shell_page.dart`
+- `lib/features/navigation/presentation/pages/shell_page.dart`
 - `lib/features/setup/presentation/providers/navigation_tabs_provider.dart`
 
 ### Random navigation
@@ -399,7 +405,7 @@ Canonical implementation:
 Canonical desktop keybind implementation:
 
 - `lib/core/presentation/providers/desktop_capabilities_provider.dart`
-- `lib/core/presentation/providers/desktop_settings_provider.dart`
+- `lib/features/playback/presentation/providers/desktop_settings_provider.dart`
 - `lib/core/presentation/providers/keybinds_provider.dart`
 - `lib/features/setup/presentation/pages/settings/keybind_settings_page.dart`
 
@@ -969,7 +975,8 @@ widgets must never compete for ownership.
 Responsibilities:
 
 - `lib/features/playback/` owns the media engine, queue, playback settings,
-  controls, offline captions, PiP, notification artwork, and shared player
+  controls, offline captions, PiP, notification artwork, the system media
+  session, the mini player, the root fullscreen overlay, and the shared player
   surface. Scene pages, scene cards, sprites, and inline acquisition stay in
   `features/scenes/`. Playback may use scenes' domain entities, repositories,
   and list/detail providers to resolve what to play; scenes presentation embeds

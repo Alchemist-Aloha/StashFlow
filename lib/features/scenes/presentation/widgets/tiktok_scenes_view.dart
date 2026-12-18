@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../navigation/presentation/current_route_provider.dart';
+import '../../../navigation/presentation/providers/current_route_provider.dart';
 
 import 'package:wakelock_plus/wakelock_plus.dart';
 

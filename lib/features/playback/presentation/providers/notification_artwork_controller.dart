@@ -13,7 +13,7 @@ import '../../../../core/utils/app_log_store.dart';
 import '../../../../main.dart' show isTestMode, mediaHandler;
 import '../../../scenes/domain/entities/scene.dart';
 import '../../../scenes/domain/entities/scene_title_utils.dart';
-import '../../../setup/presentation/providers/server_profiles_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 
 /// Owns downloaded notification artwork until the media session ends.
 ///

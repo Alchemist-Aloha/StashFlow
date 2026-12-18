@@ -18,7 +18,7 @@ import 'core/data/preferences/secure_storage_provider.dart';
 import 'core/data/preferences/shared_preferences_provider.dart';
 import 'core/utils/app_log_store.dart';
 import 'core/utils/pip_mode.dart';
-import 'core/utils/media_handler.dart';
+import 'features/playback/data/repositories/media_handler.dart';
 import 'core/utils/root_app_runner.dart' as root_app_runner;
 
 import 'package:audio_service/audio_service.dart';
@@ -33,7 +33,7 @@ import 'core/presentation/theme/theme_color_provider.dart';
 import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
-import 'core/presentation/widgets/app_lock_gate.dart';
+import 'app/presentation/widgets/app_lock_gate.dart';
 import 'features/navigation/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';

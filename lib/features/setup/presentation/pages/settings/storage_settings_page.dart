@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 import '../../../../../core/data/cache/app_cache_service.dart';
-import '../../../../../core/data/cache/cache_state_provider.dart';
-import '../../../../../core/data/app_config/app_config_document_service.dart';
+import '../../providers/cache_state_provider.dart';
+import '../../../data/app_config/app_config_document_service.dart';
 import '../../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../../../core/data/app_config/app_config_providers.dart';
+import '../../../data/app_config/app_config_providers.dart';
 import '../../widgets/settings_page_shell.dart';
 import '../../../../../core/utils/l10n_extensions.dart';
 import '../../../../../core/utils/app_log_store.dart';

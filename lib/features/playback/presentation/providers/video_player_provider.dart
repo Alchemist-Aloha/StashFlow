@@ -25,7 +25,7 @@ import '../../../scenes/data/repositories/graphql_scene_repository.dart';
 import '../../../scenes/data/repositories/stream_resolver.dart';
 import '../../data/repositories/playback_media.dart';
 import '../../data/repositories/stash_player.dart';
-import '../../../scenes/data/repositories/stream_prewarmer.dart';
+import '../../data/repositories/stream_prewarmer.dart';
 import 'playback_activity_tracker.dart';
 import 'playback_session_controller.dart';
 import 'playback_audio_focus.dart';
@@ -42,7 +42,7 @@ import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/utils/app_log_store.dart';
-import '../../../../core/presentation/providers/desktop_settings_provider.dart';
+import 'desktop_settings_provider.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
 
 import 'package:media_kit/media_kit.dart';

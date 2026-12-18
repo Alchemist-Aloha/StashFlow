@@ -47,11 +47,11 @@ import '../../setup/presentation/pages/settings/developer_settings_page.dart';
 import '../../setup/presentation/pages/settings/keybind_settings_page.dart';
 import '../../setup/presentation/pages/settings/storage_settings_page.dart';
 import '../../setup/presentation/pages/settings/security_settings_page.dart';
-import '../../setup/presentation/debug_log_viewer_page.dart';
+import '../../setup/presentation/pages/debug_log_viewer_page.dart';
 import '../../tools/presentation/pages/tools_page.dart';
 import '../../tools/presentation/pages/library_task_page.dart';
 import '../../tools/domain/library_task.dart';
-import 'shell_page.dart';
+import 'pages/shell_page.dart';
 
 part 'router.g.dart';
 

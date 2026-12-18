@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/utils/l10n_extensions.dart';
-import '../../domain/models/scraper.dart';
+import '../../domain/entities/scraper.dart';
 import '../providers/scene_list_provider.dart';
-import '../../../setup/presentation/providers/stashbox_provider.dart';
+import '../providers/stashbox_provider.dart';
 import 'enhanced_scrape_dialog.dart';
 
 final availableScrapersProvider = FutureProvider.family<List<Scraper>, String>((

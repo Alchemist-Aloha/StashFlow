@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
-import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
+import '../server_profiles/server_profiles_provider.dart';
 import 'http_client_factory.dart';
 import 'graphql_client.dart';
 import 'url_resolver.dart';

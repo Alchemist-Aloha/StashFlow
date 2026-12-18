@@ -16,13 +16,13 @@ import '../../../../core/data/repositories/graphql_saved_filter_repository.dart'
 import '../../../playback/data/repositories/playback_media.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../../core/domain/entities/scraped/scraped_scene.dart';
+import '../../domain/entities/scraped_scene.dart';
 import '../../../../core/domain/entities/scraped/scraped_performer.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../performers/presentation/providers/performer_list_provider.dart';
-import '../../../setup/presentation/providers/server_profiles_provider.dart';
-import '../../../setup/presentation/providers/stashbox_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
+import '../providers/stashbox_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';

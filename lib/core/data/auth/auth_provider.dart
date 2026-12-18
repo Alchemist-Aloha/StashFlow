@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../features/setup/domain/models/server_profile.dart';
-import '../../../features/setup/presentation/providers/profile_credentials_provider.dart';
-import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
+import '../../domain/entities/server_profile.dart';
+import '../server_profiles/profile_credentials_provider.dart';
+import '../server_profiles/server_profiles_provider.dart';
 import '../graphql/graphql_exception.dart';
 import '../graphql/server_endpoint.dart';
 import '../preferences/secure_storage_provider.dart';
