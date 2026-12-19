@@ -362,11 +362,11 @@ void main() {
       await tester.pumpAndSettle();
       final store = PlayerSettingsStore(prefs);
       expect(store.loadMpvProperties()['video-sync'], 'display-resample');
-      final editor = find.byType(TextField);
+      final editor = find.byType(TextField).last;
       await tester.ensureVisible(editor);
       await tester.pumpAndSettle();
       await tester.enterText(editor, 'vo=gpu');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save').last;
       await tester.ensureVisible(save);
       await tester.pumpAndSettle();
       await tester.tap(save);
@@ -429,13 +429,13 @@ void main() {
             expect(tester.takeException(), isNull);
             await tester.tap(find.text('Enabled (yes)'));
             await tester.pumpAndSettle();
-            final editor = find.byType(TextField);
+            final editor = find.byType(TextField).last;
             await tester.ensureVisible(editor);
             await tester.pumpAndSettle();
             expect(tester.getRect(editor).left, greaterThanOrEqualTo(0));
             expect(tester.getRect(editor).right, lessThanOrEqualTo(width));
             await tester.ensureVisible(
-              find.widgetWithText(FilledButton, 'Save'),
+              find.widgetWithText(FilledButton, 'Save').last,
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);

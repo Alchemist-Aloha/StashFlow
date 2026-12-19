@@ -96,6 +96,7 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
             s.remote.baseUrl,
             s.remote.speechModel,
             s.remote.translationModel,
+            s.remote.translationBaseUrl,
           ),
         ),
       ),
@@ -189,14 +190,17 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     try {
       await ref.read(playerStateProvider.notifier).setSubtitle('none');
       if (settings.remote.enabled) {
-        final apiKey = await ref
-            .read(secureStorageProvider)
-            .read(key: captionRemoteApiKey);
+        final storage = ref.read(secureStorageProvider);
+        final apiKey = await storage.read(key: captionRemoteApiKey);
+        final translationKey = await storage.read(
+          key: captionRemoteTranslationApiKey,
+        );
         final temporary = await getTemporaryDirectory();
         if (!ref.mounted || generation != _generation) return;
         final remote = _remote = OpenAiCaptionClient(
           settings.remote,
           apiKey ?? '',
+          translationApiKey: translationKey ?? '',
         );
         final decoder = _decoder = CaptionAudioDecoder();
         _startSession(

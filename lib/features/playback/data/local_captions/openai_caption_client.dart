@@ -13,28 +13,42 @@ class OpenAiCaptionConfig {
     this.baseUrl = 'https://api.openai.com/v1',
     this.speechModel = 'whisper-1',
     this.translationModel = 'gpt-4o-mini',
+    this.translationBaseUrl = '',
   });
   final bool enabled;
   final String baseUrl, speechModel, translationModel;
 
-  bool get isValid {
-    final uri = Uri.tryParse(baseUrl.trim());
+  /// Chat server for translation; empty reuses [baseUrl] and its key.
+  final String translationBaseUrl;
+
+  /// The server `/chat/completions` requests go to.
+  String get chatBaseUrl =>
+      translationBaseUrl.trim().isEmpty ? baseUrl : translationBaseUrl;
+
+  static bool validUrl(String url) {
+    final uri = Uri.tryParse(url.trim());
     return uri != null &&
         (uri.scheme == 'https' || uri.scheme == 'http') &&
         uri.host.isNotEmpty &&
         uri.userInfo.isEmpty &&
-        speechModel.trim().isNotEmpty &&
-        translationModel.trim().isNotEmpty &&
-        baseUrl.length <= 512 &&
-        speechModel.length <= 128 &&
-        translationModel.length <= 128;
+        url.length <= 512;
   }
+
+  bool get isValid =>
+      validUrl(baseUrl) &&
+      (translationBaseUrl.trim().isEmpty || validUrl(translationBaseUrl)) &&
+      speechModel.trim().isNotEmpty &&
+      translationModel.trim().isNotEmpty &&
+      speechModel.length <= 128 &&
+      translationModel.length <= 128;
 
   Map<String, Object> toJson() => {
     'enabled': enabled,
     'url': baseUrl,
     'speech': speechModel,
     'translation': translationModel,
+    if (translationBaseUrl.trim().isNotEmpty)
+      'translation_url': translationBaseUrl,
   };
 
   static OpenAiCaptionConfig? parse(String? text) {
@@ -46,6 +60,7 @@ class OpenAiCaptionConfig {
         baseUrl: json['url'] as String,
         speechModel: json['speech'] as String,
         translationModel: json['translation'] as String,
+        translationBaseUrl: json['translation_url'] as String? ?? '',
       );
       return config.isValid ? config : null;
     } on Object {
@@ -58,37 +73,80 @@ class OpenAiCaptionConfig {
     String? baseUrl,
     String? speechModel,
     String? translationModel,
+    String? translationBaseUrl,
   }) => OpenAiCaptionConfig(
     enabled: enabled ?? this.enabled,
     baseUrl: baseUrl ?? this.baseUrl,
     speechModel: speechModel ?? this.speechModel,
     translationModel: translationModel ?? this.translationModel,
+    translationBaseUrl: translationBaseUrl ?? this.translationBaseUrl,
   );
 }
 
 /// Transcribes PCM windows with `/audio/transcriptions` and translates cues
-/// with `/chat/completions` on an OpenAI-compatible server.
+/// with `/chat/completions` on OpenAI-compatible servers. Each key is sent
+/// only to its own server: [translationApiKey] is used only when the config
+/// names a separate translation server.
 class OpenAiCaptionClient {
-  OpenAiCaptionClient(this.config, String apiKey, {Dio? dio})
-    : _dio =
-          dio ??
-          Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              receiveTimeout: const Duration(seconds: 60),
-            ),
-          ) {
-    final base = config.baseUrl.trim();
-    _dio.options
+  OpenAiCaptionClient(
+    this.config,
+    String apiKey, {
+    String translationApiKey = '',
+    Dio? dio,
+  }) : _dio = _configure(dio ?? _newDio(), config.baseUrl, apiKey) {
+    _chat = config.translationBaseUrl.trim().isEmpty
+        ? _dio
+        : _configure(
+            // Tests inject one adapter for both servers.
+            _newDio()..httpClientAdapter = _dio.httpClientAdapter,
+            config.translationBaseUrl,
+            translationApiKey,
+          );
+  }
+
+  static Dio _newDio() => Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 60),
+    ),
+  );
+
+  static Dio _configure(Dio dio, String baseUrl, String apiKey) {
+    final base = baseUrl.trim();
+    final key = apiKey.trim();
+    dio.options
       ..baseUrl = base.endsWith('/') ? base : '$base/'
       // Never forward the API key to a redirect target.
       ..followRedirects = false
-      ..headers = {if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey'};
+      ..headers = {if (key.isNotEmpty) 'Authorization': 'Bearer $key'};
+    return dio;
   }
 
   final OpenAiCaptionConfig config;
   final Dio _dio;
+  late final Dio _chat;
   CancelToken _cancel = CancelToken();
+
+  /// Request downgrades learned from HTTP 400s so later windows skip them:
+  /// auto-detecting models (OpenASR Qwen3-ASR) reject `language`, and
+  /// gpt-4o-transcribe style models accept only `json`/`text`.
+  bool _noLanguage = false, _plainJson = false;
+
+  /// Model ids from `GET /models`, sorted; doubles as the server check.
+  Future<List<String>> models() => _models(_dio);
+
+  Future<List<String>> _models(Dio dio) async {
+    final response = await dio.get<Map<String, dynamic>>(
+      'models',
+      cancelToken: _cancel,
+    );
+    final data = response.data?['data'];
+    if (data is! List) throw const FormatException('No model list');
+    return [
+      for (final model in data)
+        if (model is Map && model['id'] is String) model['id'] as String,
+    ]..sort();
+  }
 
   /// Abort in-flight requests; later requests still run.
   void cancel() {
@@ -99,7 +157,11 @@ class OpenAiCaptionClient {
   void close() {
     _cancel.cancel();
     _dio.close(force: true);
+    if (!identical(_chat, _dio)) _chat.close(force: true);
   }
+
+  /// Model ids of the translation server, which may be the speech server.
+  Future<List<String>> chatModels() => _models(_chat);
 
   /// Returns cues for 16 kHz mono [samples] starting at [start], clipped to [end].
   Future<List<CaptionCue>> process(
@@ -113,9 +175,21 @@ class OpenAiCaptionClient {
     if (samples.every((s) => s.abs() < 0.003)) return [];
     final cues = await transcribe(samples, start, end, options.sourceLanguage);
     if (!translate || cues.isEmpty) return cues;
-    final texts = await translateAll([
-      for (final cue in cues) cue.text,
-    ], options.outputLanguage);
+    List<String> texts;
+    try {
+      texts = await translateAll([
+        for (final cue in cues) cue.text,
+      ], options.outputLanguage);
+    } on Object catch (error) {
+      if (error is DioException && error.type == DioExceptionType.cancel) {
+        rethrow;
+      }
+      // Speech-only servers such as OpenASR have no /chat/completions.
+      throw CaptionTranslationUnavailable(
+        cues.first.language ?? options.sourceLanguage,
+        options.outputLanguage,
+      );
+    }
     return [
       for (var i = 0; i < cues.length; i++)
         CaptionCue(
@@ -133,30 +207,46 @@ class OpenAiCaptionClient {
     Duration end,
     String language,
   ) async {
-    final response = await _dio.post<Map<String, dynamic>>(
+    final wav = encodeWav16(samples);
+    final hint = language != 'auto' && language != 'und';
+    Future<Response<Map<String, dynamic>>> post() => _dio.post(
       'audio/transcriptions',
       cancelToken: _cancel,
       data: FormData.fromMap({
         'model': config.speechModel.trim(),
-        'response_format': 'verbose_json',
-        if (language != 'auto' && language != 'und') 'language': language,
+        'response_format': _plainJson ? 'json' : 'verbose_json',
+        if (hint && !_noLanguage) 'language': language,
         'file': MultipartFile.fromBytes(
-          encodeWav16(samples),
+          wav,
           filename: 'audio.wav',
           contentType: DioMediaType('audio', 'wav'),
         ),
       }),
     );
-    return transcriptionCues(response.data!, start, end, language);
+    while (true) {
+      try {
+        final response = await post();
+        return transcriptionCues(response.data!, start, end, language);
+      } on DioException catch (error) {
+        if (error.response?.statusCode != 400) rethrow;
+        if (hint && !_noLanguage) {
+          _noLanguage = true;
+        } else if (!_plainJson) {
+          _plainJson = true;
+        } else {
+          rethrow;
+        }
+      }
+    }
   }
 
   Future<List<String>> translateAll(List<String> texts, String target) async {
-    final response = await _dio.post<Map<String, dynamic>>(
+    final response = await _chat.post<Map<String, dynamic>>(
       'chat/completions',
       cancelToken: _cancel,
       data: {
+        // No temperature: reasoning models reject anything but the default.
         'model': config.translationModel.trim(),
-        'temperature': 0,
         'messages': [
           {
             'role': 'system',

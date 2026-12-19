@@ -64,7 +64,30 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_remote_translation_model => '번역 모델';
 
   @override
+  String get local_captions_remote_translation_url => '번역 API 기본 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '선택 사항입니다. 비워 두면 전사 서버에서 번역하며, llama.cpp 같은 채팅 서버를 입력할 수도 있습니다.';
+
+  @override
+  String get local_captions_remote_translation_key => '번역 API 키';
+
+  @override
   String get local_captions_remote_invalid => '올바른 http(s) URL과 모델 이름을 입력하세요.';
+
+  @override
+  String get local_captions_remote_check => '서버 확인';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '연결됨 · 모델 $count개';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '서버 확인 실패: $reason';
+  }
 
   @override
   String get local_captions_source => '원본 언어';

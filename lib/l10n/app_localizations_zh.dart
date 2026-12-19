@@ -62,7 +62,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_remote_translation_model => '翻译模型';
 
   @override
+  String get local_captions_remote_translation_url => '翻译 API 基础 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '可选。留空则使用转写服务器翻译，也可填写 llama.cpp 等聊天服务器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻译 API 密钥';
+
+  @override
   String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
+  String get local_captions_remote_check => '检查服务器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已连接 · $count 个模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '服务器检查失败：$reason';
+  }
 
   @override
   String get local_captions_source => '源语言';
@@ -4269,7 +4292,30 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_remote_translation_model => '翻译模型';
 
   @override
+  String get local_captions_remote_translation_url => '翻译 API 基础 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '可选。留空则使用转写服务器翻译，也可填写 llama.cpp 等聊天服务器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻译 API 密钥';
+
+  @override
   String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
+  String get local_captions_remote_check => '检查服务器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已连接 · $count 个模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '服务器检查失败：$reason';
+  }
 
   @override
   String get local_captions_source => '源语言';
@@ -8476,7 +8522,30 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_remote_translation_model => '翻譯模型';
 
   @override
+  String get local_captions_remote_translation_url => '翻譯 API 基礎 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '選填。留空則使用轉寫伺服器翻譯，也可填寫 llama.cpp 等聊天伺服器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻譯 API 金鑰';
+
+  @override
   String get local_captions_remote_invalid => '請輸入有效的 http(s) URL 和模型名稱。';
+
+  @override
+  String get local_captions_remote_check => '檢查伺服器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已連線 · $count 個模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '伺服器檢查失敗：$reason';
+  }
 
   @override
   String get local_captions_source => '來源語言';

@@ -66,8 +66,39 @@ class AppLocalizationsEs extends AppLocalizations {
   String get local_captions_remote_translation_model => 'Modelo de traducción';
 
   @override
+  String get local_captions_remote_translation_url =>
+      'URL base de la API de traducción';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      'Opcional. Déjala vacía para traducir en el servidor de transcripción o introduce un servidor de chat como llama.cpp.';
+
+  @override
+  String get local_captions_remote_translation_key =>
+      'Clave de API de traducción';
+
+  @override
   String get local_captions_remote_invalid =>
       'Introduce una URL http(s) válida y nombres de modelo.';
+
+  @override
+  String get local_captions_remote_check => 'Comprobar servidor';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count modelos',
+      one: '1 modelo',
+    );
+    return 'Conectado · $_temp0';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'Error al comprobar el servidor: $reason';
+  }
 
   @override
   String get local_captions_source => 'Idioma de origen';

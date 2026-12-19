@@ -21,6 +21,9 @@ const captionRemotePreference = 'local_caption_remote';
 
 /// Secure-storage key; never written to preferences or backups.
 const captionRemoteApiKey = 'local_caption_remote_api_key';
+
+/// Secure-storage key for a separate translation server.
+const captionRemoteTranslationApiKey = 'local_caption_remote_translation_key';
 bool get localCaptionsSupported => !kIsWeb;
 
 final captionModelCatalogProvider = Provider<CaptionModelCatalog>((ref) {
@@ -355,23 +358,39 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     OpenAiCaptionConfig remote,
     CaptionOptions options, {
     required String apiKey,
+    String translationApiKey = '',
   }) async {
-    if (!options.isValid || !remote.enabled || !remote.isValid) {
+    if (!options.isValid || !remote.enabled) {
       throw ArgumentError('Invalid caption configuration');
     }
+    await saveRemote(remote, apiKey, translationApiKey: translationApiKey);
+    _update(options: options);
     await ref
-        .read(secureStorageProvider)
-        .write(
-          key: captionRemoteApiKey,
-          value: apiKey.trim().isEmpty ? null : apiKey.trim(),
-        );
-    _update(remote: remote, options: options);
-    final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(captionRemotePreference, jsonEncode(remote.toJson()));
-    await prefs.setString(
-      captionOptionsPreference,
-      jsonEncode(options.toJson()),
+        .read(sharedPreferencesProvider)
+        .setString(captionOptionsPreference, jsonEncode(options.toJson()));
+  }
+
+  /// Saves the endpoint and key, enabled or not, without touching tuning.
+  Future<void> saveRemote(
+    OpenAiCaptionConfig remote,
+    String apiKey, {
+    String translationApiKey = '',
+  }) async {
+    if (!remote.isValid) throw ArgumentError('Invalid caption configuration');
+    final storage = ref.read(secureStorageProvider);
+    String? secret(String key) => key.trim().isEmpty ? null : key.trim();
+    await storage.write(key: captionRemoteApiKey, value: secret(apiKey));
+    // A shared server reuses the speech key; never keep a stale second key.
+    await storage.write(
+      key: captionRemoteTranslationApiKey,
+      value: remote.translationBaseUrl.trim().isEmpty
+          ? null
+          : secret(translationApiKey),
     );
+    _update(remote: remote);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(captionRemotePreference, jsonEncode(remote.toJson()));
   }
 
   Future<void> delete(LocalCaptionModel model) async {

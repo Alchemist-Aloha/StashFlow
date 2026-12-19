@@ -63,7 +63,30 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_remote_translation_model => '翻訳モデル';
 
   @override
+  String get local_captions_remote_translation_url => '翻訳 API のベース URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '任意。空欄にすると文字起こしサーバーで翻訳します。llama.cpp などのチャットサーバーも指定できます。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻訳 API キー';
+
+  @override
   String get local_captions_remote_invalid => '有効な http(s) URL とモデル名を入力してください。';
+
+  @override
+  String get local_captions_remote_check => 'サーバーを確認';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '接続済み · $count 個のモデル';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'サーバーの確認に失敗しました: $reason';
+  }
 
   @override
   String get local_captions_source => '入力言語';

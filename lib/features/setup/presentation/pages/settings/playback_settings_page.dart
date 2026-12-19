@@ -15,6 +15,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/playe
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
 import '../../widgets/settings_page_shell.dart';
+import '../../../../playback/presentation/providers/local_caption_settings.dart';
 import '../../widgets/local_caption_settings_section.dart';
 
 /// Persistent playback preferences, including native mpv output and decoding.
@@ -440,6 +441,10 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
                   ),
                   SizedBox(height: context.dimensions.spacingLarge),
                   const LocalCaptionSettingsSection(),
+                  if (localCaptionsSupported) ...[
+                    SizedBox(height: context.dimensions.spacingLarge),
+                    const OpenAiCaptionSettingsSection(),
+                  ],
                   if (!kIsWeb) ...[
                     SizedBox(height: context.dimensions.spacingLarge),
                     _buildMpvSettings(),

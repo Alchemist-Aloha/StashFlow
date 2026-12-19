@@ -17,7 +17,27 @@
   "local_captions_remote_key": "API key",
   "local_captions_remote_speech_model": "Transcription model",
   "local_captions_remote_translation_model": "Translation model",
+  "local_captions_remote_translation_url": "Translation API base URL",
+  "local_captions_remote_translation_url_help": "Optional. Leave empty to translate on the transcription server, or enter a chat server such as llama.cpp.",
+  "local_captions_remote_translation_key": "Translation API key",
   "local_captions_remote_invalid": "Enter a valid http(s) URL and model names.",
+  "local_captions_remote_check": "Check server",
+  "local_captions_remote_check_ok": "Connected · {count, plural, =1{1 model} other{{count} models}}",
+  "local_captions_remote_check_failed": "Server check failed: {reason}",
+  "@local_captions_remote_check_ok": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@local_captions_remote_check_failed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "local_captions_source": "Source language",
   "local_captions_output": "Output language",
   "local_captions_automatic": "Detect automatically",

@@ -15,6 +15,7 @@ import '../../../data/local_captions/openai_caption_client.dart';
 import '../../providers/local_caption_settings.dart';
 import '../../providers/local_captions_provider.dart';
 import '../local_caption_labels.dart';
+import '../openai_caption_fields.dart';
 import '../../../../setup/presentation/widgets/caption_model_picker.dart';
 
 /// A modal draft; cancelling keeps installed downloads but discards configuration.
@@ -26,6 +27,7 @@ class CaptionConfiguration {
     this.translationId,
   ]) : remote = null,
        apiKey = '',
+       translationApiKey = '',
        manageModels = false;
 
   /// Transcription through an OpenAI-compatible server instead of local models.
@@ -33,10 +35,11 @@ class CaptionConfiguration {
     this.mode,
     this.options,
     OpenAiCaptionConfig this.remote,
-    this.apiKey,
-  ) : speechId = null,
-      translationId = null,
-      manageModels = false;
+    this.apiKey, [
+    this.translationApiKey = '',
+  ]) : speechId = null,
+       translationId = null,
+       manageModels = false;
   const CaptionConfiguration.settings()
     : mode = LocalCaptionMode.off,
       speechId = null,
@@ -44,12 +47,16 @@ class CaptionConfiguration {
       translationId = null,
       remote = null,
       apiKey = '',
+      translationApiKey = '',
       manageModels = true;
   final LocalCaptionMode mode;
   final String? speechId, translationId;
   final CaptionOptions options;
   final OpenAiCaptionConfig? remote;
   final String apiKey;
+
+  /// Used only when [remote] names a separate translation server.
+  final String translationApiKey;
   final bool manageModels;
 }
 
@@ -71,7 +78,12 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
   LocalCaptionModel? _speech;
   String? _translationId;
   late bool _useRemote;
-  late final TextEditingController _url, _apiKey, _speechModel, _chatModel;
+  late final TextEditingController _url,
+      _apiKey,
+      _speechModel,
+      _chatModel,
+      _chatUrl,
+      _chatKey;
   @override
   void initState() {
     super.initState();
@@ -81,13 +93,24 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     _apiKey = TextEditingController();
     _speechModel = TextEditingController(text: settings.remote.speechModel);
     _chatModel = TextEditingController(text: settings.remote.translationModel);
-    unawaited(
-      ref.read(secureStorageProvider).read(key: captionRemoteApiKey).then((
-        key,
-      ) {
-        if (mounted && _apiKey.text.isEmpty && key != null) _apiKey.text = key;
-      }, onError: (Object _) {}),
-    );
+    _chatUrl = TextEditingController(text: settings.remote.translationBaseUrl);
+    _chatKey = TextEditingController();
+    for (final c in [_url, _speechModel, _chatModel, _chatUrl]) {
+      c.addListener(() => setState(() {}));
+    }
+    final storage = ref.read(secureStorageProvider);
+    for (final (key, controller) in [
+      (captionRemoteApiKey, _apiKey),
+      (captionRemoteTranslationApiKey, _chatKey),
+    ]) {
+      unawaited(
+        storage.read(key: key).then((value) {
+          if (mounted && controller.text.isEmpty && value != null) {
+            controller.text = value;
+          }
+        }, onError: (Object _) {}),
+      );
+    }
     _options = settings.options;
     _speech = settings.canTranscribe
         ? settings.model
@@ -102,6 +125,8 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     _apiKey.dispose();
     _speechModel.dispose();
     _chatModel.dispose();
+    _chatUrl.dispose();
+    _chatKey.dispose();
     super.dispose();
   }
 
@@ -110,24 +135,7 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     baseUrl: _url.text.trim(),
     speechModel: _speechModel.text.trim(),
     translationModel: _chatModel.text.trim(),
-  );
-
-  Widget _field(
-    TextEditingController controller,
-    String label, {
-    bool secret = false,
-    TextInputType? keyboard,
-  }) => Padding(
-    padding: EdgeInsets.only(top: context.dimensions.spacingMedium),
-    child: TextField(
-      controller: controller,
-      obscureText: secret,
-      autocorrect: false,
-      enableSuggestions: false,
-      keyboardType: keyboard,
-      decoration: InputDecoration(labelText: label),
-      onChanged: (_) => setState(() {}),
-    ),
+    translationBaseUrl: _chatUrl.text.trim(),
   );
 
   void _normalizeSource() {
@@ -206,13 +214,18 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
           }),
         ),
         if (_useRemote) ...[
-          _field(
-            _url,
-            context.l10n.local_captions_remote_url,
-            keyboard: TextInputType.url,
+          OpenAiCaptionFields(
+            url: _url,
+            apiKey: _apiKey,
+            speechModel: _speechModel,
+            translation: _options.translate
+                ? OpenAiTranslationControllers(
+                    url: _chatUrl,
+                    apiKey: _chatKey,
+                    model: _chatModel,
+                  )
+                : null,
           ),
-          _field(_apiKey, context.l10n.local_captions_remote_key, secret: true),
-          _field(_speechModel, context.l10n.local_captions_remote_speech_model),
           if (remote != null && !remote.isValid)
             Padding(
               padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
@@ -358,11 +371,6 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
               () => _options = _options.copyWith(outputLanguage: value),
             ),
           ),
-          if (_useRemote)
-            _field(
-              _chatModel,
-              context.l10n.local_captions_remote_translation_model,
-            ),
           if (!_useRemote && translations.isNotEmpty) ...[
             SizedBox(height: space),
             DropdownButtonFormField<String>(
@@ -542,6 +550,7 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
                           _options,
                           remote,
                           _apiKey.text,
+                          _chatKey.text,
                         )
                       : CaptionConfiguration(
                           _options.translate

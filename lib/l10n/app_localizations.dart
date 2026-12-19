@@ -213,11 +213,47 @@ abstract class AppLocalizations {
   /// **'Translation model'**
   String get local_captions_remote_translation_model;
 
+  /// No description provided for @local_captions_remote_translation_url.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation API base URL'**
+  String get local_captions_remote_translation_url;
+
+  /// No description provided for @local_captions_remote_translation_url_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Leave empty to translate on the transcription server, or enter a chat server such as llama.cpp.'**
+  String get local_captions_remote_translation_url_help;
+
+  /// No description provided for @local_captions_remote_translation_key.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation API key'**
+  String get local_captions_remote_translation_key;
+
   /// No description provided for @local_captions_remote_invalid.
   ///
   /// In en, this message translates to:
   /// **'Enter a valid http(s) URL and model names.'**
   String get local_captions_remote_invalid;
+
+  /// No description provided for @local_captions_remote_check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check server'**
+  String get local_captions_remote_check;
+
+  /// No description provided for @local_captions_remote_check_ok.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · {count, plural, =1{1 model} other{{count} models}}'**
+  String local_captions_remote_check_ok(int count);
+
+  /// No description provided for @local_captions_remote_check_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Server check failed: {reason}'**
+  String local_captions_remote_check_failed(String reason);
 
   /// No description provided for @local_captions_source.
   ///

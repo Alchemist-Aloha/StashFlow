@@ -119,4 +119,140 @@ void main() {
       config.baseUrl,
     );
   });
+
+  test('separate translation server gets only its own key', () async {
+    final adapter = _Adapter();
+    final client = OpenAiCaptionClient(
+      const OpenAiCaptionConfig(
+        enabled: true,
+        baseUrl: 'http://asr.test/v1',
+        translationBaseUrl: 'http://llm.test:8081/v1',
+      ),
+      'speech-key',
+      translationApiKey: 'chat-key',
+      dio: Dio()..httpClientAdapter = adapter,
+    );
+    await client.process(
+      Float32List(16000)..[10] = 0.5,
+      Duration.zero,
+      const Duration(seconds: 8),
+      const CaptionOptions(outputLanguage: 'es'),
+      translate: true,
+    );
+    final [speech, chat] = adapter.requests;
+    expect(speech.uri.toString(), 'http://asr.test/v1/audio/transcriptions');
+    expect(speech.headers['Authorization'], 'Bearer speech-key');
+    expect(chat.uri.toString(), 'http://llm.test:8081/v1/chat/completions');
+    expect(chat.headers['Authorization'], 'Bearer chat-key');
+    expect(chat.followRedirects, isFalse);
+    client.close();
+  });
+
+  test('translation URL round-trips and is validated', () {
+    const config = OpenAiCaptionConfig(
+      enabled: true,
+      translationBaseUrl: 'http://lan:8081/v1',
+    );
+    final parsed = OpenAiCaptionConfig.parse(jsonEncode(config.toJson()))!;
+    expect(parsed.translationBaseUrl, 'http://lan:8081/v1');
+    expect(parsed.chatBaseUrl, 'http://lan:8081/v1');
+    expect(
+      const OpenAiCaptionConfig().toJson(),
+      isNot(contains('translation_url')),
+    );
+    expect(
+      const OpenAiCaptionConfig().chatBaseUrl,
+      'https://api.openai.com/v1',
+    );
+    expect(
+      const OpenAiCaptionConfig(translationBaseUrl: 'ftp://x').isValid,
+      isFalse,
+    );
+  });
+
+  test('lists models, drops language then verbose_json on HTTP 400', () async {
+    final adapter = _FormatAdapter();
+    final client = OpenAiCaptionClient(
+      const OpenAiCaptionConfig(enabled: true, baseUrl: 'https://x.test/v1'),
+      'k',
+      dio: Dio()..httpClientAdapter = adapter,
+    );
+    expect(await client.models(), ['gpt-4o-transcribe', 'whisper-1']);
+    final samples = Float32List(16000)..[0] = 0.5;
+    for (var i = 0; i < 2; i++) {
+      final cues = await client.transcribe(
+        samples,
+        Duration.zero,
+        const Duration(seconds: 8),
+        'en',
+      );
+      expect(cues.single.text, 'hi');
+    }
+    // Two rejected requests teach the client; later windows go straight through.
+    expect(adapter.formats, [
+      'verbose_json+en',
+      'verbose_json',
+      'json',
+      'json',
+    ]);
+  });
+
+  test('missing chat endpoint reports translation unavailable', () async {
+    final client = OpenAiCaptionClient(
+      const OpenAiCaptionConfig(enabled: true, baseUrl: 'https://x.test/v1'),
+      '',
+      dio: Dio()..httpClientAdapter = _FormatAdapter(),
+    );
+    await expectLater(
+      client.process(
+        Float32List(16000)..[0] = 0.5,
+        Duration.zero,
+        const Duration(seconds: 8),
+        const CaptionOptions(outputLanguage: 'de'),
+        translate: true,
+      ),
+      throwsA(isA<CaptionTranslationUnavailable>()),
+    );
+  });
+}
+
+class _FormatAdapter implements HttpClientAdapter {
+  final formats = <String>[];
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    ResponseBody json(Object body, int status) => ResponseBody.fromString(
+      jsonEncode(body),
+      status,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
+    if (options.path.endsWith('models')) {
+      return json({
+        'data': [
+          {'id': 'whisper-1'},
+          {'id': 'gpt-4o-transcribe'},
+        ],
+      }, 200);
+    }
+    if (options.path.endsWith('chat/completions')) return json({}, 404);
+    final fields = {
+      for (final f in (options.data as FormData).fields) f.key: f.value,
+    };
+    final format = fields['response_format']!;
+    final language = fields['language'];
+    formats.add(language == null ? format : '$format+$language');
+    return language != null || format == 'verbose_json'
+        ? json({
+            'error': {'message': 'unsupported option'},
+          }, 400)
+        : json({'text': 'hi'}, 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

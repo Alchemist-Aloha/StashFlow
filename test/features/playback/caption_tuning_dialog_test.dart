@@ -463,13 +463,29 @@ void main() {
       'http://localhost:8000/v1',
     );
     await tester.enterText(find.widgetWithText(TextField, 'API key'), 'sk-1');
+    final translate = find.widgetWithText(SwitchListTile, 'Translate audio');
+    await tester.ensureVisible(translate);
+    await tester.tap(translate);
+    await tester.pumpAndSettle();
+    final chatUrl = find.widgetWithText(TextField, 'Translation API base URL');
+    expect(find.widgetWithText(TextField, 'Translation API key'), findsNothing);
+    await tester.ensureVisible(chatUrl);
+    await tester.enterText(chatUrl, 'http://lan:8081/v1');
+    await tester.pump();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Translation API key'),
+      'chat-1',
+    );
     await tester.pump();
     await tester.ensureVisible(apply);
     await tester.tap(apply);
     await tester.pumpAndSettle();
     expect(result!.remote!.baseUrl, 'http://localhost:8000/v1');
+    expect(result!.remote!.translationBaseUrl, 'http://lan:8081/v1');
     expect(result!.remote!.speechModel, 'whisper-1');
     expect(result!.apiKey, 'sk-1');
+    expect(result!.translationApiKey, 'chat-1');
+    expect(result!.mode, LocalCaptionMode.translate);
     expect(result!.speechId, isNull);
   });
 }

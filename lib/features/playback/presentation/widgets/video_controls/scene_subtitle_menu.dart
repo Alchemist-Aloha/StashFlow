@@ -89,6 +89,7 @@ class SceneSubtitleMenu extends ConsumerWidget {
                     remote,
                     draft.options,
                     apiKey: draft.apiKey,
+                    translationApiKey: draft.translationApiKey,
                   )
                 : settings.configure(
                     draft.speechId!,

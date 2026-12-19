@@ -65,8 +65,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get local_captions_remote_translation_model => 'Модель перевода';
 
   @override
+  String get local_captions_remote_translation_url =>
+      'Базовый URL API перевода';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      'Необязательно. Оставьте пустым, чтобы переводить на сервере транскрипции, или укажите чат-сервер, например llama.cpp.';
+
+  @override
+  String get local_captions_remote_translation_key => 'Ключ API перевода';
+
+  @override
   String get local_captions_remote_invalid =>
       'Введите корректный URL http(s) и названия моделей.';
+
+  @override
+  String get local_captions_remote_check => 'Проверить сервер';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели',
+      many: '$count моделей',
+      few: '$count модели',
+      one: '$count модель',
+    );
+    return 'Подключено · $_temp0';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'Не удалось проверить сервер: $reason';
+  }
 
   @override
   String get local_captions_source => 'Исходный язык';
