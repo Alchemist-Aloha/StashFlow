@@ -1245,7 +1245,12 @@ throughput and accuracy depend on hardware and models, not guaranteed latency.
 
 Seeks invalidate pending results. Scene/controller, audio-track, server/auth or
 model-selection or inference-option changes stop the session and clear cues; inline/fullscreen/PiP
-handoffs of the same controller do not. At most 32 windows of text are kept in
+handoffs of the same controller do not. Generation pauses while the player is
+not focused: in picture-in-picture, with the app in the background (hidden or
+paused, not the transient inactive state), or while the miniplayer stands in
+for the player. Pausing abandons in-flight decoding or API requests, schedules
+no new windows and blanks the caption; refocusing resumes look-ahead from the
+current position with cached windows intact. At most 32 windows of text are kept in
 session memory; each segment's temporary append-only PCM file is removed when
 the segment closes. Native errors
 are replaced with localized recovery messages, never authenticated URLs or

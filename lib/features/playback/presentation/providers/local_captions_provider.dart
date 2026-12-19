@@ -17,6 +17,7 @@ import '../../data/local_captions/caption_backends.dart';
 import '../../data/local_captions/openai_caption_client.dart';
 
 import 'local_caption_settings.dart';
+import 'player_visibility_provider.dart';
 import 'video_player_provider.dart';
 
 export 'package:offline_video_captions/offline_video_captions.dart'
@@ -113,6 +114,12 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     ref.listen(castServiceProvider.select((s) => s.isCasting), (_, casting) {
       if (casting) unawaited(stop());
     });
+    // PiP, background and the miniplayer pause inference to save energy; the
+    // session and its cached windows survive until the player is back.
+    ref.listen(
+      playerFocusedProvider,
+      (_, focused) => _session?.paused = !focused,
+    );
     return const LocalCaptions();
   }
 
@@ -337,6 +344,8 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
         unawaited(stop());
       }
     });
-    session.start();
+    session
+      ..paused = !ref.read(playerFocusedProvider)
+      ..start();
   }
 }

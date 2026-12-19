@@ -1,3 +1,7 @@
+## Unreleased
+
+- Add `CaptionSession.paused` to suspend scheduling and abandon in-flight work while captions are not visible, keeping cached windows for resume.
+
 ## 0.1.0
 
 - Schedule offline captions against a media clock, including look-ahead, seek cancellation and cues that span windows.

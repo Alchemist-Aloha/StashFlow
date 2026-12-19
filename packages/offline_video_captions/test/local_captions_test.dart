@@ -227,6 +227,45 @@ void main() {
     await session.close();
   });
 
+  test('paused sessions abandon work, schedule nothing and resume', () async {
+    var position = const Duration(seconds: 1);
+    final pending = Completer<List<CaptionCue>>();
+    final requested = <Duration>[];
+    final frames = <CaptionFrame>[];
+    var cancels = 0;
+    final session = CaptionSession(
+      position: () => position,
+      duration: () => const Duration(minutes: 5),
+      cancelDecode: () => cancels++,
+      onFrame: frames.add,
+      process: (start, end) async {
+        requested.add(start);
+        if (start == Duration.zero) return pending.future;
+        return [CaptionCue(start, end, 'later')];
+      },
+    );
+    session.tick();
+    session.paused = true;
+    expect(cancels, 1);
+    expect(frames.last.text, isEmpty);
+    pending.complete([
+      const CaptionCue(Duration.zero, Duration(seconds: 6), 'stale'),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    position = const Duration(seconds: 30);
+    session.tick();
+    expect(requested, [Duration.zero]);
+    // Resuming after time passed is not a seek and schedules the playhead.
+    session.paused = false;
+    await Future<void>.delayed(Duration.zero);
+    session.tick();
+    expect(cancels, 1);
+    expect(requested[1], const Duration(seconds: 24));
+    expect(frames.last.text, 'later');
+    expect(frames.any((f) => f.text == 'stale'), isFalse);
+    await session.close();
+  });
+
   test(
     'pause keeps media-timed cues, silence clears text, cache prevents rework',
     () async {

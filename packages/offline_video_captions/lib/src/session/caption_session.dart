@@ -37,15 +37,40 @@ class CaptionSession {
   final _cache = <int, List<CaptionCue>>{};
   Timer? _timer;
   Future<void>? _pending;
-  bool _disposed = false, _failed = false;
+  bool _disposed = false, _failed = false, _paused = false;
   int _generation = 0;
   Duration? _lastPosition;
   CaptionFrame? _lastFrame;
   static const window = Duration(seconds: 8);
 
   void start() {
+    if (_disposed || _paused) return;
+    _timer?.cancel();
     tick();
     _timer = Timer.periodic(const Duration(milliseconds: 250), (_) => tick());
+  }
+
+  /// Whether scheduling is suspended, for example while no visible surface
+  /// shows captions. Pausing stops the clock, abandons in-flight work and
+  /// blanks the caption; cached windows survive, and resuming restarts
+  /// look-ahead from the current position.
+  bool get paused => _paused;
+  set paused(bool value) {
+    if (_disposed || value == _paused) return;
+    _paused = value;
+    if (!value) {
+      // Time spent paused is not a seek; do not cancel what resume schedules.
+      _lastPosition = null;
+      start();
+      return;
+    }
+    _timer?.cancel();
+    _timer = null;
+    if (_pending != null) {
+      ++_generation;
+      cancelDecode();
+    }
+    if (!_failed) _emit(const CaptionFrame(CaptionStatus.ready));
   }
 
   void _emit(CaptionFrame frame) {
@@ -62,7 +87,7 @@ class CaptionSession {
 
   /// Exposed for deterministic tests; production ticks on a timer.
   void tick() {
-    if (_disposed || _failed) return;
+    if (_disposed || _failed || _paused) return;
     final now = position();
     if (_lastPosition != null &&
         (now - _lastPosition!).abs() > const Duration(seconds: 2)) {

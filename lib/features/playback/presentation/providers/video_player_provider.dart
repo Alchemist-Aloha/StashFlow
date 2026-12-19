@@ -42,6 +42,7 @@ import 'playback_queue_provider.dart';
 import 'playback_session_controller.dart';
 import 'player_pip_controller.dart';
 import 'player_settings.dart';
+import 'player_visibility_provider.dart';
 import 'player_view_mode.dart';
 import 'queue_playback_coordinator.dart';
 
@@ -526,6 +527,17 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// details page.
   void setMiniPlayerVisible(bool visible) {
     _isMiniPlayerVisible = visible;
+    // Called from mount/unmount, where providers must not change synchronously;
+    // the latest value wins when mount and unmount race.
+    unawaited(
+      Future.microtask(() {
+        if (ref.mounted) {
+          ref
+              .read(playerVisibilityProvider.notifier)
+              .setMiniPlayer(_isMiniPlayerVisible);
+        }
+      }),
+    );
   }
 
   void setViewMode(PlayerViewMode mode) {
@@ -1110,8 +1122,17 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      _lifecycle.onAppStateChanged(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Inactive is transient (shade, dialogs, Android PiP entry), not background.
+    ref
+        .read(playerVisibilityProvider.notifier)
+        .setBackground(
+          state == AppLifecycleState.hidden ||
+              state == AppLifecycleState.paused ||
+              state == AppLifecycleState.detached,
+        );
+    _lifecycle.onAppStateChanged(state);
+  }
 
   Future<void> _handleMediaPauseCommand() async {
     if (ref.read(castServiceProvider).isCasting) {
