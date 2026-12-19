@@ -105,7 +105,7 @@
   "local_captions_mismatch": "Download a translation model matching the source and output languages.",
   "local_captions_transcribe": "Transcribe audio",
   "local_captions_translate": "Translate audio",
-  "local_captions_preparing": "Preparing on-device subtitles…",
+  "local_captions_preparing": "Generating captions…",
   "local_captions_failed": "Subtitles failed. Retry from the subtitle menu.",
   "local_captions_unsupported": "On-device subtitles require a native player. Web and casting are not supported.",
   "local_captions_manage": "Manage subtitle models",

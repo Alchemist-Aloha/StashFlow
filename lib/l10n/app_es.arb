@@ -60,7 +60,7 @@
   "local_captions_mismatch": "Descarga un modelo de traducción que coincida con los idiomas de origen y salida.",
   "local_captions_transcribe": "Transcribir audio",
   "local_captions_translate": "Traducir audio",
-  "local_captions_preparing": "Preparando subtítulos locales…",
+  "local_captions_preparing": "Generando subtítulos…",
   "local_captions_failed": "Fallaron los subtítulos. Reinténtalo desde el menú de subtítulos.",
   "local_captions_unsupported": "Los subtítulos locales requieren un reproductor nativo. No se admiten web ni transmisión a otros dispositivos.",
   "local_captions_manage": "Gestionar modelos de subtítulos",

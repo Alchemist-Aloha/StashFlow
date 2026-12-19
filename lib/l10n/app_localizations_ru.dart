@@ -339,7 +339,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get local_captions_translate => 'Перевести речь';
 
   @override
-  String get local_captions_preparing => 'Подготовка локальных субтитров…';
+  String get local_captions_preparing => 'Создание субтитров…';
 
   @override
   String get local_captions_failed =>

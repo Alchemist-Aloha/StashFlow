@@ -340,8 +340,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get local_captions_translate => 'Audio übersetzen';
 
   @override
-  String get local_captions_preparing =>
-      'Lokale Untertitel werden vorbereitet…';
+  String get local_captions_preparing => 'Untertitel werden erstellt…';
 
   @override
   String get local_captions_failed =>

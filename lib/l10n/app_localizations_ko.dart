@@ -324,7 +324,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_translate => '오디오 번역';
 
   @override
-  String get local_captions_preparing => '기기 내 자막 준비 중…';
+  String get local_captions_preparing => '자막 생성 중…';
 
   @override
   String get local_captions_failed => '자막 생성에 실패했습니다. 자막 메뉴에서 다시 시도하세요.';

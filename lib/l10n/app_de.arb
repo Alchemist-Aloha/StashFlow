@@ -60,7 +60,7 @@
   "local_captions_mismatch": "Ein Übersetzungsmodell für die Ausgangs- und Zielsprache herunterladen.",
   "local_captions_transcribe": "Audio transkribieren",
   "local_captions_translate": "Audio übersetzen",
-  "local_captions_preparing": "Lokale Untertitel werden vorbereitet…",
+  "local_captions_preparing": "Untertitel werden erstellt…",
   "local_captions_failed": "Untertitel fehlgeschlagen. Im Untertitelmenü erneut versuchen.",
   "local_captions_unsupported": "Lokale Untertitel benötigen einen nativen Player. Web und Casting werden nicht unterstützt.",
   "local_captions_manage": "Untertitelmodelle verwalten",

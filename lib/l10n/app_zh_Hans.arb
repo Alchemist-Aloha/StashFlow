@@ -60,7 +60,7 @@
   "local_captions_mismatch": "请下载匹配源语言和输出语言的翻译模型。",
   "local_captions_transcribe": "转录音频",
   "local_captions_translate": "翻译音频",
-  "local_captions_preparing": "正在准备设备端字幕…",
+  "local_captions_preparing": "正在生成字幕…",
   "local_captions_failed": "字幕生成失败。请从字幕菜单重试。",
   "local_captions_unsupported": "设备端字幕需要原生播放器。不支持网页和投屏。",
   "local_captions_manage": "管理字幕模型",

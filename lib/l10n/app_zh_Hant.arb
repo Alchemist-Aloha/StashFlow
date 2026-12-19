@@ -60,7 +60,7 @@
   "local_captions_mismatch": "請下載符合來源語言與輸出語言的翻譯模型。",
   "local_captions_transcribe": "轉錄音訊",
   "local_captions_translate": "翻譯音訊",
-  "local_captions_preparing": "正在準備裝置端字幕…",
+  "local_captions_preparing": "正在產生字幕…",
   "local_captions_failed": "字幕產生失敗。請從字幕選單重試。",
   "local_captions_unsupported": "裝置端字幕需要原生播放器。不支援網頁與投放。",
   "local_captions_manage": "管理字幕模型",

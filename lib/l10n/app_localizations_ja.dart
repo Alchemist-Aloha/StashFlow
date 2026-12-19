@@ -322,7 +322,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_translate => '音声を翻訳';
 
   @override
-  String get local_captions_preparing => '端末内字幕を準備中…';
+  String get local_captions_preparing => '字幕を生成中…';
 
   @override
   String get local_captions_failed => '字幕の生成に失敗しました。字幕メニューから再試行してください。';

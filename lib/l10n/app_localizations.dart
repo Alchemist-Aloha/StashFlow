@@ -474,7 +474,7 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_preparing.
   ///
   /// In en, this message translates to:
-  /// **'Preparing on-device subtitles…'**
+  /// **'Generating captions…'**
   String get local_captions_preparing;
 
   /// No description provided for @local_captions_failed.

@@ -60,7 +60,7 @@
   "local_captions_mismatch": "Téléchargez un modèle de traduction adapté aux langues source et de sortie.",
   "local_captions_transcribe": "Transcrire le son",
   "local_captions_translate": "Traduire le son",
-  "local_captions_preparing": "Préparation des sous-titres locaux…",
+  "local_captions_preparing": "Génération des sous-titres…",
   "local_captions_failed": "Échec des sous-titres. Réessayez dans le menu des sous-titres.",
   "local_captions_unsupported": "Les sous-titres locaux nécessitent un lecteur natif. Le Web et la diffusion à distance ne sont pas pris en charge.",
   "local_captions_manage": "Gérer les modèles de sous-titres",

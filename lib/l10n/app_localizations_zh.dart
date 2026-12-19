@@ -319,7 +319,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_translate => '翻译音频';
 
   @override
-  String get local_captions_preparing => '正在准备设备端字幕…';
+  String get local_captions_preparing => '正在生成字幕…';
 
   @override
   String get local_captions_failed => '字幕生成失败。请从字幕菜单重试。';
@@ -4566,7 +4566,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_translate => '翻译音频';
 
   @override
-  String get local_captions_preparing => '正在准备设备端字幕…';
+  String get local_captions_preparing => '正在生成字幕…';
 
   @override
   String get local_captions_failed => '字幕生成失败。请从字幕菜单重试。';
@@ -8813,7 +8813,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_translate => '翻譯音訊';
 
   @override
-  String get local_captions_preparing => '正在準備裝置端字幕…';
+  String get local_captions_preparing => '正在產生字幕…';
 
   @override
   String get local_captions_failed => '字幕產生失敗。請從字幕選單重試。';

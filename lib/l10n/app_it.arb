@@ -60,7 +60,7 @@
   "local_captions_mismatch": "Scarica un modello di traduzione compatibile con le lingue di origine e di uscita.",
   "local_captions_transcribe": "Trascrivi audio",
   "local_captions_translate": "Traduci audio",
-  "local_captions_preparing": "Preparazione dei sottotitoli locali…",
+  "local_captions_preparing": "Generazione dei sottotitoli…",
   "local_captions_failed": "Sottotitoli non riusciti. Riprova dal menu dei sottotitoli.",
   "local_captions_unsupported": "I sottotitoli locali richiedono un lettore nativo. Web e trasmissione remota non sono supportati.",
   "local_captions_manage": "Gestisci modelli dei sottotitoli",

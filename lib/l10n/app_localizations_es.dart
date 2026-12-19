@@ -339,7 +339,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get local_captions_translate => 'Traducir audio';
 
   @override
-  String get local_captions_preparing => 'Preparando subtítulos locales…';
+  String get local_captions_preparing => 'Generando subtítulos…';
 
   @override
   String get local_captions_failed =>

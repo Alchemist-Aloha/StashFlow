@@ -60,7 +60,7 @@
   "local_captions_mismatch": "원본 언어와 출력 언어에 맞는 번역 모델을 다운로드하세요.",
   "local_captions_transcribe": "오디오 받아쓰기",
   "local_captions_translate": "오디오 번역",
-  "local_captions_preparing": "기기 내 자막 준비 중…",
+  "local_captions_preparing": "자막 생성 중…",
   "local_captions_failed": "자막 생성에 실패했습니다. 자막 메뉴에서 다시 시도하세요.",
   "local_captions_unsupported": "기기 내 자막에는 네이티브 플레이어가 필요합니다. 웹과 캐스팅은 지원하지 않습니다.",
   "local_captions_manage": "자막 모델 관리",

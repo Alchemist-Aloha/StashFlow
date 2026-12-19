@@ -60,7 +60,7 @@
   "local_captions_mismatch": "入力言語と出力言語に対応する翻訳モデルをダウンロードしてください。",
   "local_captions_transcribe": "音声を書き起こす",
   "local_captions_translate": "音声を翻訳",
-  "local_captions_preparing": "端末内字幕を準備中…",
+  "local_captions_preparing": "字幕を生成中…",
   "local_captions_failed": "字幕の生成に失敗しました。字幕メニューから再試行してください。",
   "local_captions_unsupported": "端末内字幕にはネイティブプレーヤーが必要です。Webとキャストには対応していません。",
   "local_captions_manage": "字幕モデルを管理",

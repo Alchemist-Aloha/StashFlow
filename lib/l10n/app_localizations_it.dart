@@ -339,7 +339,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get local_captions_translate => 'Traduci audio';
 
   @override
-  String get local_captions_preparing => 'Preparazione dei sottotitoli locali…';
+  String get local_captions_preparing => 'Generazione dei sottotitoli…';
 
   @override
   String get local_captions_failed =>
