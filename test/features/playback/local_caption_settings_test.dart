@@ -7,7 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/preferences_fixture.dart';
 
+import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
+import 'package:stash_app_flutter/features/playback/data/local_captions/openai_caption_client.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/caption_model_picker.dart';
@@ -83,6 +85,19 @@ class _Catalog extends CaptionModelCatalog {
   }
 }
 
+class _Secrets extends AppSecureStorage {
+  final values = <String, String>{};
+  @override
+  Future<String?> read({required String key}) async => values[key];
+  @override
+  Future<void> write({required String key, required String? value}) async {
+    value == null ? values.remove(key) : values[key] = value;
+  }
+
+  @override
+  Future<void> delete({required String key}) async => values.remove(key);
+}
+
 class _IdleCaptions extends LocalCaptionsNotifier {
   @override
   LocalCaptions build() => const LocalCaptions();
@@ -129,6 +144,95 @@ void main() {
       store.dio.close();
     },
   );
+
+  test('either stage can use the API while the other stays local', () async {
+    seedPreferences({});
+    final prefs = await openPreferences();
+    final store = _Store();
+    addTearDown(store.dio.close);
+    final secrets = _Secrets();
+    final overrides = [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      captionModelStoreProvider.overrideWith((_) async => store),
+      secureStorageProvider.overrideWithValue(secrets),
+    ];
+    final container = ProviderContainer.test(overrides: overrides);
+    final notifier = container.read(localCaptionSettingsProvider.notifier);
+    await notifier.refresh();
+    await notifier.download(LocalCaptionModel.find('zipformer-en')!);
+    await notifier.download(LocalCaptionModel.find('marian-en-zh')!);
+    const api = OpenAiCaptionConfig(
+      baseUrl: 'http://lan:8080/v1',
+      translationBaseUrl: 'http://lan:8081/v1',
+    );
+    const toChinese = CaptionOptions(
+      sourceLanguage: 'en',
+      outputLanguage: 'zh',
+      translate: true,
+    );
+
+    // Local speech, API translation: the separate server only applies with
+    // API speech, so translation uses the main endpoint and key.
+    await notifier.configure(
+      'zipformer-en',
+      toChinese,
+      remote: api.copyWith(translationEnabled: true),
+      apiKey: 'main',
+      translationApiKey: 'chat',
+    );
+    var settings = container.read(localCaptionSettingsProvider);
+    expect(
+      (settings.remote.enabled, settings.remote.translationEnabled),
+      (false, true),
+    );
+    expect(settings.remote.chatBaseUrl, 'http://lan:8080/v1');
+    expect(settings.canTranslate, isTrue);
+    expect(secrets.values[captionRemoteApiKey], 'main');
+    expect(secrets.values[captionRemoteTranslationApiKey], 'chat');
+
+    // API speech, local translation needs a fixed source language.
+    await notifier.configure(
+      null,
+      toChinese.copyWith(sourceLanguage: 'auto'),
+      remote: api.copyWith(enabled: true),
+    );
+    settings = container.read(localCaptionSettingsProvider);
+    expect(settings.selected, 'zipformer-en');
+    expect(settings.translationsFor(null, settings.options), isEmpty);
+    expect(settings.canTranslate, isFalse);
+    expect(
+      () => notifier.configure(
+        null,
+        toChinese.copyWith(sourceLanguage: 'auto'),
+        remote: api.copyWith(enabled: true),
+        translationId: 'marian-en-zh',
+      ),
+      throwsArgumentError,
+    );
+    await notifier.configure(
+      null,
+      toChinese,
+      remote: api.copyWith(enabled: true),
+      translationId: 'marian-en-zh',
+    );
+    settings = container.read(localCaptionSettingsProvider);
+    expect(settings.canTranslate, isTrue);
+    expect(settings.remote.chatBaseUrl, 'http://lan:8081/v1');
+
+    // Both local again: switches clear, endpoint fields survive a restart.
+    await notifier.configure('zipformer-en', toChinese);
+    final restored = ProviderContainer.test(overrides: overrides);
+    final remote = restored.read(localCaptionSettingsProvider).remote;
+    expect((remote.enabled, remote.translationEnabled), (false, false));
+    expect(remote.translationBaseUrl, 'http://lan:8081/v1');
+  });
+
+  test('saved single API switch keeps both stages remote', () {
+    final legacy = OpenAiCaptionConfig.parse(
+      '{"enabled":true,"url":"http://x/v1","speech":"a","translation":"b"}',
+    )!;
+    expect((legacy.enabled, legacy.translationEnabled), (true, true));
+  });
 
   test(
     'applied options and translation choice survive transcription and restart',

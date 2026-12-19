@@ -54,6 +54,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sends audio and subtitle text to the server below instead of using downloaded models.';
 
   @override
+  String get local_captions_remote_speech =>
+      'Transcribe with OpenAI-compatible API';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      'Sends audio to the server instead of using a downloaded speech model.';
+
+  @override
+  String get local_captions_remote_translate =>
+      'Translate with OpenAI-compatible API';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      'Sends subtitle text to a chat server instead of using downloaded translation models.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      'Choose the spoken language: downloaded translation models need it when the API transcribes.';
+
+  @override
   String get local_captions_remote_url => 'API base URL';
 
   @override

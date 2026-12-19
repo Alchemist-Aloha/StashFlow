@@ -53,6 +53,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Отправляет звук и текст субтитров на указанный сервер вместо использования загруженных моделей.';
 
   @override
+  String get local_captions_remote_speech =>
+      'Транскрибировать через OpenAI-совместимый API';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      'Отправляет аудио на сервер вместо загруженной речевой модели.';
+
+  @override
+  String get local_captions_remote_translate =>
+      'Переводить через OpenAI-совместимый API';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      'Отправляет текст субтитров на чат-сервер вместо загруженных моделей перевода.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      'Выберите язык речи: он нужен загруженным моделям перевода, когда транскрибирует API.';
+
+  @override
   String get local_captions_remote_url => 'Базовый URL API';
 
   @override

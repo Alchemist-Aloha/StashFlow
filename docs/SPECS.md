@@ -1216,30 +1216,42 @@ be accepted before opening media. ASR (sherpa-onnx) and translation
 Google ML Kit, or extra FFmpeg distribution is involved; cloud inference only
 happens when the user opts into an OpenAI-compatible API.
 
-The dialog's opt-in "OpenAI-compatible API" switch replaces both local models
-with a user-supplied base URL (http or https, no URL credentials), a
+Two independent opt-in switches move transcription ("Transcribe with
+OpenAI-compatible API") and translation ("Translate with OpenAI-compatible
+API") from downloaded models to a user-supplied base URL (http or https, no URL credentials), a
 transcription model (default `whisper-1`, called through
 `/audio/transcriptions` with `verbose_json` segments; each HTTP 400 first drops
 the `language` hint, for auto-detecting models such as OpenASR's Qwen3-ASR, then
 switches to plain `json`, one cue per window, for models such as
 `gpt-4o-transcribe`, and the session keeps that downgrade) and a translation model (default `gpt-4o-mini`, called
 through `/chat/completions` at the default temperature, returning a JSON array
-per window; a failed translation request, such as a speech-only server's 404,
+per window; requests ask thinking models to skip reasoning with
+`reasoning_effort: "none"` and `chat_template_kwargs.enable_thinking: false`,
+drop both for the session after an HTTP 400, and ignore inline `<think>`
+blocks; a failed translation request, such as a speech-only server's 404,
 reports translation unavailable). "Check server" calls `GET /models` with the entered key and
 offers the returned ids in both model fields, which still accept free text.
-An optional translation base URL and key send `/chat/completions` to a
-separate server, such as llama.cpp's `llama-server`, while transcription stays
-on the speech server (for example OpenASR); left empty, translation uses the
-speech server and its key. Each key is sent only to its own host, and the
-translation key is stored only while a separate URL is set.
-The same endpoint form, with its own switch and Save button, is in Playback
+Any pairing works: API speech with API or downloaded translation, or a
+downloaded speech model with API translation. Downloaded translation after API
+transcription runs on a translation-only worker and needs a fixed source
+language, because API cues carry no detected language; the dialog says so and
+blocks Apply under `auto`. A downloaded speech model with API translation sends
+recognized cues to `/chat/completions` on the main endpoint. When both stages
+use the API, an optional translation base URL and key send `/chat/completions`
+to a separate server, such as llama.cpp's `llama-server`, while transcription
+stays on the speech server (for example OpenASR); left empty, translation uses
+the speech server and its key. Each key is sent only to its own host, and the
+translation key is stored only while a separate URL is set. Settings saved
+before the split, with one switch, keep both stages on the API.
+The same endpoint form, with both switches and a Save button, is in Playback
 settings. The same decoder, windows, languages, delay and bilingual
 options apply; local thread, acceleration and VAD settings do not. Each window
 is uploaded as 16 kHz mono WAV, near-silent windows are skipped, and segments
 with a high no-speech probability are dropped. The API key lives in secure
 storage, is sent only as a bearer token to the configured host, never follows
-redirects, and is not backed up; the endpoint settings are. Applying a local
-model configuration disables the API switch without losing its settings.
+redirects, and is not backed up; the endpoint settings are. Applying a
+configuration with both stages local turns both switches off without losing
+the endpoint fields.
 Initial generation and uncached seeks show preparation status; real-time
 throughput and accuracy depend on hardware and models, not guaranteed latency.
 

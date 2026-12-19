@@ -30,16 +30,17 @@ class CaptionConfiguration {
        translationApiKey = '',
        manageModels = false;
 
-  /// Transcription through an OpenAI-compatible server instead of local models.
+  /// A draft where the API transcribes, translates, or both: [speechId] is
+  /// null when it transcribes, and [translationId] picks a downloaded pair.
   const CaptionConfiguration.remote(
     this.mode,
     this.options,
     OpenAiCaptionConfig this.remote,
-    this.apiKey, [
+    this.apiKey, {
     this.translationApiKey = '',
-  ]) : speechId = null,
-       translationId = null,
-       manageModels = false;
+    this.speechId,
+    this.translationId,
+  }) : manageModels = false;
   const CaptionConfiguration.settings()
     : mode = LocalCaptionMode.off,
       speechId = null,
@@ -77,7 +78,7 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
   late CaptionOptions _options;
   LocalCaptionModel? _speech;
   String? _translationId;
-  late bool _useRemote;
+  late bool _useRemote, _remoteTranslate;
   late final TextEditingController _url,
       _apiKey,
       _speechModel,
@@ -89,6 +90,7 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
     super.initState();
     final settings = ref.read(localCaptionSettingsProvider);
     _useRemote = settings.remote.enabled;
+    _remoteTranslate = settings.remote.translationEnabled;
     _url = TextEditingController(text: settings.remote.baseUrl);
     _apiKey = TextEditingController();
     _speechModel = TextEditingController(text: settings.remote.speechModel);
@@ -131,11 +133,27 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
   }
 
   OpenAiCaptionConfig get _remote => OpenAiCaptionConfig(
-    enabled: true,
+    enabled: _useRemote,
+    translationEnabled: _options.translate && _remoteTranslate,
     baseUrl: _url.text.trim(),
     speechModel: _speechModel.text.trim(),
     translationModel: _chatModel.text.trim(),
     translationBaseUrl: _chatUrl.text.trim(),
+  );
+
+  OpenAiTranslationControllers get _translationControllers =>
+      OpenAiTranslationControllers(
+        url: _chatUrl,
+        apiKey: _chatKey,
+        model: _chatModel,
+      );
+
+  Widget _invalidRemote(BuildContext context) => Padding(
+    padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
+    child: Text(
+      context.l10n.local_captions_remote_invalid,
+      style: TextStyle(color: Theme.of(context).colorScheme.error),
+    ),
   );
 
   void _normalizeSource() {
@@ -170,23 +188,29 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
           ];
     final validSpeech =
         _speech != null && settings.installed.contains(_speech!.id);
+    // Local translation pairs start from the local model, or from the fixed
+    // source language when the API transcribes (null speech).
+    final pairSpeech = _useRemote ? null : _speech;
+    final speechReady = _useRemote || validSpeech;
+    final localTranslation = _options.translate && !_remoteTranslate;
+    final translations = speechReady
+        ? settings.translationsFor(pairSpeech, _options)
+        : <LocalCaptionModel>[];
     final validPair =
-        validSpeech &&
-        (settings.sourceFor(_speech!, _options) == _options.outputLanguage ||
-            settings.translationsFor(_speech!, _options).isNotEmpty);
-    final translations = _speech == null
-        ? <LocalCaptionModel>[]
-        : settings.translationsFor(_speech!, _options);
+        speechReady &&
+        (settings.sourceFor(pairSpeech, _options) == _options.outputLanguage ||
+            translations.isNotEmpty);
     final preferred = translations.any((m) => m.id == _translationId)
         ? _translationId
         : null;
-    final remote = _useRemote ? _remote : null;
-    final canStart = remote != null
-        ? remote.isValid
-        : validSpeech &&
-              (!_options.translate || validPair) &&
-              !settings.loading &&
-              settings.downloading == null;
+    final remoteDraft = _remote;
+    final remote = remoteDraft.anyEnabled ? remoteDraft : null;
+    final usesLocalModels = !_useRemote || localTranslation;
+    final canStart =
+        (remote == null || remote.isValid) &&
+        speechReady &&
+        (!localTranslation || validPair) &&
+        (!usesLocalModels || !settings.loading && settings.downloading == null);
     final downloading = settings.find(settings.downloading);
     final detected = ref.watch(localCaptionsProvider).frame.language;
     final space = context.dimensions.spacingMedium;
@@ -206,11 +230,11 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
           key: const ValueKey('caption-remote'),
           contentPadding: EdgeInsets.zero,
           value: _useRemote,
-          title: Text(context.l10n.local_captions_remote),
-          subtitle: Text(context.l10n.local_captions_remote_help),
+          title: Text(context.l10n.local_captions_remote_speech),
+          subtitle: Text(context.l10n.local_captions_remote_speech_help),
           onChanged: (value) => setState(() {
             _useRemote = value;
-            _normalizeSource();
+            if (!value) _normalizeSource();
           }),
         ),
         if (_useRemote) ...[
@@ -218,22 +242,11 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
             url: _url,
             apiKey: _apiKey,
             speechModel: _speechModel,
-            translation: _options.translate
-                ? OpenAiTranslationControllers(
-                    url: _chatUrl,
-                    apiKey: _chatKey,
-                    model: _chatModel,
-                  )
+            translation: _options.translate && _remoteTranslate
+                ? _translationControllers
                 : null,
           ),
-          if (remote != null && !remote.isValid)
-            Padding(
-              padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
-              child: Text(
-                context.l10n.local_captions_remote_invalid,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
+          if (!remoteDraft.isValid) _invalidRemote(context),
           SizedBox(height: space),
           _language(
             context.l10n.local_captions_source,
@@ -371,7 +384,33 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
               () => _options = _options.copyWith(outputLanguage: value),
             ),
           ),
-          if (!_useRemote && translations.isNotEmpty) ...[
+          SwitchListTile.adaptive(
+            key: const ValueKey('caption-remote-translation'),
+            contentPadding: EdgeInsets.zero,
+            value: _remoteTranslate,
+            title: Text(context.l10n.local_captions_remote_translate),
+            subtitle: Text(context.l10n.local_captions_remote_translate_help),
+            onChanged: (value) => setState(() => _remoteTranslate = value),
+          ),
+          // With API transcription, the endpoint fields above cover this.
+          if (_remoteTranslate && !_useRemote) ...[
+            OpenAiCaptionFields(
+              url: _url,
+              apiKey: _apiKey,
+              translation: _translationControllers,
+            ),
+            if (!remoteDraft.isValid) _invalidRemote(context),
+          ],
+          if (localTranslation &&
+              _useRemote &&
+              _options.sourceLanguage == 'auto') ...[
+            SizedBox(height: space),
+            Text(
+              context.l10n.local_captions_remote_source_required,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (localTranslation && translations.isNotEmpty) ...[
             SizedBox(height: space),
             DropdownButtonFormField<String>(
               key: ValueKey(
@@ -410,7 +449,7 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
                   setState(() => _translationId = id == 'auto' ? null : id),
             ),
           ],
-          if (!_useRemote) ...[
+          if (localTranslation) ...[
             ExpansionTile(
               key: const ValueKey('translation-downloads'),
               tilePadding: EdgeInsets.zero,
@@ -550,7 +589,9 @@ class _CaptionTuningDialogState extends ConsumerState<_CaptionTuningDialog> {
                           _options,
                           remote,
                           _apiKey.text,
-                          _chatKey.text,
+                          translationApiKey: _chatKey.text,
+                          speechId: _useRemote ? null : _speech!.id,
+                          translationId: localTranslation ? preferred : null,
                         )
                       : CaptionConfiguration(
                           _options.translate

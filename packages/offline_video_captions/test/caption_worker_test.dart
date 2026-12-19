@@ -103,6 +103,26 @@ void main() {
     expect(await log, ['speech closed']);
   });
 
+  test('translation-only workers translate external cues', () async {
+    final backends = _Backends(const [], events.sendPort);
+    final worker = await CaptionWorker.startTranslator(
+      translator: backends.translate,
+      translations: [(_english, 'en-zh')],
+      options: const CaptionOptions(sourceLanguage: 'en', outputLanguage: 'zh'),
+    );
+    expect(worker.speechProvider, isEmpty);
+    expect(await worker.translate(const []), isEmpty);
+    final cues = await worker.translate(const [
+      CaptionCue(Duration.zero, _end, 'Hello'),
+    ]);
+    expect((cues.single.text, cues.single.language), ('en-zh: Hello', 'en'));
+    // Without a recognizer, audio is rejected without leaking details.
+    await expectLater(_process(worker), throwsStateError);
+    await worker.close();
+    events.close();
+    expect((await log).whereType<String>(), ['open en-zh', 'close en-zh']);
+  });
+
   test(
     'translation batches by pair without reordering or retiming bilingual cues',
     () async {

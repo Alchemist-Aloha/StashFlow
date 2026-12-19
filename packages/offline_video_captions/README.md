@@ -74,6 +74,11 @@ Future<void> transcribe({
 }
 ```
 
+To translate cues recognized elsewhere, such as by a speech API, start a
+translation-only worker with `CaptionWorker.startTranslator(translator: …,
+translations: …, options: …)` and call `worker.translate(cues)`. Give a fixed
+`sourceLanguage` unless every cue carries its language.
+
 Supply 16 kHz mono `Float32List` PCM. The first duration passed to `process`
 is the timestamp of sample zero; the next two define the half-open display
 window. Keep stream state across contiguous windows and flush at end of media.

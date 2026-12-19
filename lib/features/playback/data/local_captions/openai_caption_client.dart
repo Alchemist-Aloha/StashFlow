@@ -10,20 +10,34 @@ import 'package:offline_video_captions/offline_video_captions.dart';
 class OpenAiCaptionConfig {
   const OpenAiCaptionConfig({
     this.enabled = false,
+    this.translationEnabled = false,
     this.baseUrl = 'https://api.openai.com/v1',
     this.speechModel = 'whisper-1',
     this.translationModel = 'gpt-4o-mini',
     this.translationBaseUrl = '',
   });
+
+  /// Transcribe through the API instead of a downloaded speech model.
   final bool enabled;
+
+  /// Translate through the API instead of downloaded translation models.
+  /// Independent of [enabled], so either side can stay on the device.
+  final bool translationEnabled;
+
+  bool get anyEnabled => enabled || translationEnabled;
   final String baseUrl, speechModel, translationModel;
 
-  /// Chat server for translation; empty reuses [baseUrl] and its key.
+  /// Chat server for translation while speech also uses the API; empty, or
+  /// with on-device speech, translation uses [baseUrl] and its key.
   final String translationBaseUrl;
+
+  /// Whether translation goes to [translationBaseUrl] with its own key.
+  bool get separateTranslationServer =>
+      enabled && translationBaseUrl.trim().isNotEmpty;
 
   /// The server `/chat/completions` requests go to.
   String get chatBaseUrl =>
-      translationBaseUrl.trim().isEmpty ? baseUrl : translationBaseUrl;
+      separateTranslationServer ? translationBaseUrl : baseUrl;
 
   static bool validUrl(String url) {
     final uri = Uri.tryParse(url.trim());
@@ -44,6 +58,7 @@ class OpenAiCaptionConfig {
 
   Map<String, Object> toJson() => {
     'enabled': enabled,
+    'translation_enabled': translationEnabled,
     'url': baseUrl,
     'speech': speechModel,
     'translation': translationModel,
@@ -55,8 +70,11 @@ class OpenAiCaptionConfig {
     if (text == null || text.length > 2048) return null;
     try {
       final json = jsonDecode(text) as Map<String, dynamic>;
+      final enabled = json['enabled'] as bool;
       final config = OpenAiCaptionConfig(
-        enabled: json['enabled'] as bool,
+        enabled: enabled,
+        // Before the split, one switch moved both stages to the API.
+        translationEnabled: json['translation_enabled'] as bool? ?? enabled,
         baseUrl: json['url'] as String,
         speechModel: json['speech'] as String,
         translationModel: json['translation'] as String,
@@ -70,12 +88,14 @@ class OpenAiCaptionConfig {
 
   OpenAiCaptionConfig copyWith({
     bool? enabled,
+    bool? translationEnabled,
     String? baseUrl,
     String? speechModel,
     String? translationModel,
     String? translationBaseUrl,
   }) => OpenAiCaptionConfig(
     enabled: enabled ?? this.enabled,
+    translationEnabled: translationEnabled ?? this.translationEnabled,
     baseUrl: baseUrl ?? this.baseUrl,
     speechModel: speechModel ?? this.speechModel,
     translationModel: translationModel ?? this.translationModel,
@@ -94,7 +114,7 @@ class OpenAiCaptionClient {
     String translationApiKey = '',
     Dio? dio,
   }) : _dio = _configure(dio ?? _newDio(), config.baseUrl, apiKey) {
-    _chat = config.translationBaseUrl.trim().isEmpty
+    _chat = !config.separateTranslationServer
         ? _dio
         : _configure(
             // Tests inject one adapter for both servers.
@@ -131,6 +151,10 @@ class OpenAiCaptionClient {
   /// auto-detecting models (OpenASR Qwen3-ASR) reject `language`, and
   /// gpt-4o-transcribe style models accept only `json`/`text`.
   bool _noLanguage = false, _plainJson = false;
+
+  /// Cleared after a 400: OpenAI rejects `chat_template_kwargs`, and
+  /// `reasoning_effort` on non-reasoning models.
+  bool _thinkingControls = true;
 
   /// Model ids from `GET /models`, sorted; doubles as the server check.
   Future<List<String>> models() => _models(_dio);
@@ -174,7 +198,16 @@ class OpenAiCaptionClient {
     // Silent windows cost money and make Whisper hallucinate filler text.
     if (samples.every((s) => s.abs() < 0.003)) return [];
     final cues = await transcribe(samples, start, end, options.sourceLanguage);
-    if (!translate || cues.isEmpty) return cues;
+    return translate ? translateCues(cues, options) : cues;
+  }
+
+  /// Translates cues recognized here or on the device into the output
+  /// language, keeping timing; failures report translation unavailable.
+  Future<List<CaptionCue>> translateCues(
+    List<CaptionCue> cues,
+    CaptionOptions options,
+  ) async {
+    if (cues.isEmpty) return cues;
     List<String> texts;
     try {
       texts = await translateAll([
@@ -241,12 +274,18 @@ class OpenAiCaptionClient {
   }
 
   Future<List<String>> translateAll(List<String> texts, String target) async {
-    final response = await _chat.post<Map<String, dynamic>>(
+    Future<Response<Map<String, dynamic>>> post() => _chat.post(
       'chat/completions',
       cancelToken: _cancel,
       data: {
         // No temperature: reasoning models reject anything but the default.
         'model': config.translationModel.trim(),
+        // Thinking models (Qwen3 on llama.cpp, Ollama, vLLM) otherwise spend
+        // tens of seconds per window and fall behind playback.
+        if (_thinkingControls) ...{
+          'reasoning_effort': 'none',
+          'chat_template_kwargs': {'enable_thinking': false},
+        },
         'messages': [
           {
             'role': 'system',
@@ -260,6 +299,14 @@ class OpenAiCaptionClient {
         ],
       },
     );
+    Response<Map<String, dynamic>> response;
+    try {
+      response = await post();
+    } on DioException catch (error) {
+      if (!_thinkingControls || error.response?.statusCode != 400) rethrow;
+      _thinkingControls = false;
+      response = await post();
+    }
     final result = parseTranslations(response.data!);
     if (result.length != texts.length) {
       throw StateError('Translation batch size mismatch');
@@ -302,8 +349,10 @@ List<CaptionCue> transcriptionCues(
 /// Reads a JSON string array from a chat completion, tolerating code fences.
 List<String> parseTranslations(Map<String, dynamic> json) {
   final choice = (json['choices'] as List).first as Map<String, dynamic>;
+  // Servers without a reasoning parser leave thinking inline in the content.
   final content =
-      (choice['message'] as Map<String, dynamic>)['content'] as String;
+      ((choice['message'] as Map<String, dynamic>)['content'] as String)
+          .replaceAll(RegExp(r'<think>[\s\S]*?</think>'), '');
   final first = content.indexOf('[');
   final last = content.lastIndexOf(']');
   if (first < 0 || last < first) throw const FormatException('No JSON array');

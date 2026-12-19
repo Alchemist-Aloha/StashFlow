@@ -1,5 +1,6 @@
 ## Unreleased
 
+- Add `CaptionWorker.startTranslator` and `CaptionWorker.translate` to translate cues recognized elsewhere, such as by a remote speech service.
 - Add `CaptionSession.paused` to suspend scheduling and abandon in-flight work while captions are not visible, keeping cached windows for resume.
 
 ## 0.1.0

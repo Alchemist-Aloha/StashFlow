@@ -52,6 +52,24 @@ class AppLocalizationsKo extends AppLocalizations {
       '다운로드한 모델 대신 오디오와 자막 텍스트를 아래 서버로 보냅니다.';
 
   @override
+  String get local_captions_remote_speech => 'OpenAI 호환 API로 전사';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      '다운로드한 음성 모델 대신 오디오를 서버로 보냅니다.';
+
+  @override
+  String get local_captions_remote_translate => 'OpenAI 호환 API로 번역';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '다운로드한 번역 모델 대신 자막 텍스트를 채팅 서버로 보냅니다.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '말하는 언어를 선택하세요. API로 전사할 때 다운로드한 번역 모델에 필요합니다.';
+
+  @override
   String get local_captions_remote_url => 'API 기본 URL';
 
   @override

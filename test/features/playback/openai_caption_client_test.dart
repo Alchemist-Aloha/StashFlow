@@ -197,6 +197,38 @@ void main() {
     ]);
   });
 
+  test('disables thinking, and drops the controls after HTTP 400', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final adapter = _ChatAdapter(bodies);
+    final client = OpenAiCaptionClient(
+      const OpenAiCaptionConfig(enabled: true, baseUrl: 'https://x.test/v1'),
+      '',
+      dio: Dio()..httpClientAdapter = adapter,
+    );
+    expect(await client.translateAll(['hi'], 'de'), ['hallo']);
+    expect(await client.translateAll(['hi'], 'de'), ['hallo']);
+    expect(bodies.first['reasoning_effort'], 'none');
+    expect(bodies.first['chat_template_kwargs'], {'enable_thinking': false});
+    // One rejection teaches the client; later windows skip the controls.
+    expect(bodies.skip(1).map((b) => b.containsKey('reasoning_effort')), [
+      false,
+      false,
+    ]);
+  });
+
+  test('inline think blocks do not hide the translation array', () {
+    expect(
+      parseTranslations({
+        'choices': [
+          {
+            'message': {'content': '<think>maybe ["x"]?</think>\n["hallo"]'},
+          },
+        ],
+      }),
+      ['hallo'],
+    );
+  });
+
   test('missing chat endpoint reports translation unavailable', () async {
     final client = OpenAiCaptionClient(
       const OpenAiCaptionConfig(enabled: true, baseUrl: 'https://x.test/v1'),
@@ -251,6 +283,44 @@ class _FormatAdapter implements HttpClientAdapter {
             'error': {'message': 'unsupported option'},
           }, 400)
         : json({'text': 'hi'}, 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
+}
+
+/// Rejects thinking controls like OpenAI does for non-reasoning models.
+class _ChatAdapter implements HttpClientAdapter {
+  _ChatAdapter(this.bodies);
+  final List<Map<String, dynamic>> bodies;
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    final body = options.data as Map<String, dynamic>;
+    bodies.add(body);
+    final rejected = body.containsKey('chat_template_kwargs');
+    return ResponseBody.fromString(
+      jsonEncode(
+        rejected
+            ? {
+                'error': {'message': 'Unrecognized request argument'},
+              }
+            : {
+                'choices': [
+                  {
+                    'message': {'content': '["hallo"]'},
+                  },
+                ],
+              },
+      ),
+      rejected ? 400 : 200,
+      headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType],
+      },
+    );
   }
 
   @override

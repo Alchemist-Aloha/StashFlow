@@ -189,6 +189,36 @@ abstract class AppLocalizations {
   /// **'Sends audio and subtitle text to the server below instead of using downloaded models.'**
   String get local_captions_remote_help;
 
+  /// No description provided for @local_captions_remote_speech.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe with OpenAI-compatible API'**
+  String get local_captions_remote_speech;
+
+  /// No description provided for @local_captions_remote_speech_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends audio to the server instead of using a downloaded speech model.'**
+  String get local_captions_remote_speech_help;
+
+  /// No description provided for @local_captions_remote_translate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate with OpenAI-compatible API'**
+  String get local_captions_remote_translate;
+
+  /// No description provided for @local_captions_remote_translate_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends subtitle text to a chat server instead of using downloaded translation models.'**
+  String get local_captions_remote_translate_help;
+
+  /// No description provided for @local_captions_remote_source_required.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the spoken language: downloaded translation models need it when the API transcribes.'**
+  String get local_captions_remote_source_required;
+
   /// No description provided for @local_captions_remote_url.
   ///
   /// In en, this message translates to:

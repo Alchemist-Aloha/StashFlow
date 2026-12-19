@@ -129,7 +129,7 @@ class OpenAiCaptionSettingsSection extends ConsumerStatefulWidget {
 
 class _OpenAiCaptionSettingsSectionState
     extends ConsumerState<OpenAiCaptionSettingsSection> {
-  late bool _enabled;
+  late bool _enabled, _translationEnabled;
   late final TextEditingController _url,
       _apiKey,
       _speechModel,
@@ -144,6 +144,7 @@ class _OpenAiCaptionSettingsSectionState
     super.initState();
     final remote = ref.read(localCaptionSettingsProvider).remote;
     _enabled = remote.enabled;
+    _translationEnabled = remote.translationEnabled;
     _url = TextEditingController(text: remote.baseUrl);
     _apiKey = TextEditingController();
     _speechModel = TextEditingController(text: remote.speechModel);
@@ -192,6 +193,7 @@ class _OpenAiCaptionSettingsSectionState
 
   OpenAiCaptionConfig get _draft => OpenAiCaptionConfig(
     enabled: _enabled,
+    translationEnabled: _translationEnabled,
     baseUrl: _url.text.trim(),
     speechModel: _speechModel.text.trim(),
     translationModel: _chatModel.text.trim(),
@@ -236,8 +238,17 @@ class _OpenAiCaptionSettingsSectionState
             key: const ValueKey('settings-caption-remote'),
             contentPadding: EdgeInsets.zero,
             value: _enabled,
-            title: Text(context.l10n.local_captions_remote),
+            title: Text(context.l10n.local_captions_remote_speech),
+            subtitle: Text(context.l10n.local_captions_remote_speech_help),
             onChanged: (value) => setState(() => _enabled = value),
+          ),
+          SwitchListTile.adaptive(
+            key: const ValueKey('settings-caption-remote-translation'),
+            contentPadding: EdgeInsets.zero,
+            value: _translationEnabled,
+            title: Text(context.l10n.local_captions_remote_translate),
+            subtitle: Text(context.l10n.local_captions_remote_translate_help),
+            onChanged: (value) => setState(() => _translationEnabled = value),
           ),
           OpenAiCaptionFields(
             url: _url,

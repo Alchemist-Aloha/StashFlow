@@ -448,7 +448,7 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Use OpenAI-compatible API'));
+    await tester.tap(find.text('Transcribe with OpenAI-compatible API'));
     await tester.pumpAndSettle();
     expect(find.text('Download speech models'), findsNothing);
     final apply = find.widgetWithText(FilledButton, 'Apply');
@@ -467,6 +467,10 @@ void main() {
     await tester.ensureVisible(translate);
     await tester.tap(translate);
     await tester.pumpAndSettle();
+    final remoteTranslate = find.text('Translate with OpenAI-compatible API');
+    await tester.ensureVisible(remoteTranslate);
+    await tester.tap(remoteTranslate);
+    await tester.pumpAndSettle();
     final chatUrl = find.widgetWithText(TextField, 'Translation API base URL');
     expect(find.widgetWithText(TextField, 'Translation API key'), findsNothing);
     await tester.ensureVisible(chatUrl);
@@ -483,9 +487,100 @@ void main() {
     expect(result!.remote!.baseUrl, 'http://localhost:8000/v1');
     expect(result!.remote!.translationBaseUrl, 'http://lan:8081/v1');
     expect(result!.remote!.speechModel, 'whisper-1');
+    expect(result!.remote!.enabled, isTrue);
+    expect(result!.remote!.translationEnabled, isTrue);
     expect(result!.apiKey, 'sk-1');
     expect(result!.translationApiKey, 'chat-1');
     expect(result!.mode, LocalCaptionMode.translate);
     expect(result!.speechId, isNull);
+  });
+
+  Future<CaptionConfiguration?> openAndApply(
+    WidgetTester tester,
+    Future<void> Function() edit,
+  ) async {
+    CaptionConfiguration? result;
+    await pumpTestWidget(
+      tester,
+      overrides: [
+        localCaptionSettingsProvider.overrideWith(_Models.new),
+        localCaptionsProvider.overrideWith(_Idle.new),
+      ],
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async =>
+                result = await showCaptionTuningDialog(context),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await edit();
+    final apply = find.widgetWithText(FilledButton, 'Apply');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    return result;
+  }
+
+  Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.tap(finder);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('local transcription pairs with API translation', (tester) async {
+    final result = await openAndApply(tester, () async {
+      await tapVisible(tester, find.text('Translate audio'));
+      await tapVisible(
+        tester,
+        find.text('Translate with OpenAI-compatible API'),
+      );
+      // Only the shared endpoint and chat model: no speech model or override.
+      expect(find.text('Transcription model'), findsNothing);
+      expect(find.text('Translation API base URL'), findsNothing);
+      expect(find.text('Download translation models'), findsNothing);
+    });
+    expect(result!.speechId, 'whisper-ja');
+    expect(result.translationId, isNull);
+    expect(result.mode, LocalCaptionMode.translate);
+    expect(result.remote!.enabled, isFalse);
+    expect(result.remote!.translationEnabled, isTrue);
+  });
+
+  testWidgets('API transcription pairs with a downloaded translation', (
+    tester,
+  ) async {
+    final apply = find.widgetWithText(FilledButton, 'Apply');
+    final result = await openAndApply(tester, () async {
+      await tapVisible(
+        tester,
+        find.text('Transcribe with OpenAI-compatible API'),
+      );
+      await tapVisible(tester, find.text('Translate audio'));
+      // Auto-detected API transcripts carry no language for local pairs.
+      expect(find.textContaining('Choose the spoken language'), findsOneWidget);
+      expect(tester.widget<FilledButton>(apply).onPressed, isNull);
+      final source = find.byWidgetPredicate(
+        (w) => w is DropdownMenu<String> && w.initialSelection == 'auto',
+      );
+      await tapVisible(tester, source.first);
+      await tester.enterText(
+        find.descendant(of: source.first, matching: find.byType(TextField)),
+        'en',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('English').last);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Choose the spoken language'), findsNothing);
+    });
+    expect(result!.speechId, isNull);
+    expect(result.remote!.enabled, isTrue);
+    expect(result.remote!.translationEnabled, isFalse);
+    expect(result.options.sourceLanguage, 'en');
+    expect(result.translationId, 'marian-en-zh');
   });
 }

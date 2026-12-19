@@ -69,7 +69,8 @@ class LocalCaptionSettings {
   final String? selected, translation, downloading;
   final CaptionOptions options;
 
-  /// When enabled, an OpenAI-compatible server replaces on-device models.
+  /// OpenAI-compatible endpoint; its switches move transcription and
+  /// translation off the device independently.
   final OpenAiCaptionConfig remote;
   final double progress;
   final bool loading, error;
@@ -89,23 +90,33 @@ class LocalCaptionSettings {
   bool get canTranscribe => remote.enabled
       ? remote.isValid
       : model != null && !model!.isTranslation && installed.contains(selected);
-  String sourceFor(LocalCaptionModel speech, CaptionOptions tuning) =>
-      tuning.sourceLanguage == 'auto' && !speech.canDetectLanguage
+
+  /// The language local translation starts from; [speech] is null when the
+  /// API transcribes, which reports no language under `auto`.
+  String sourceFor(LocalCaptionModel? speech, CaptionOptions tuning) =>
+      speech != null &&
+          tuning.sourceLanguage == 'auto' &&
+          !speech.canDetectLanguage
       ? speech.sourceLanguages.first
       : tuning.sourceLanguage;
 
+  /// Downloaded pairs for [speech], or for API transcription when null.
   List<LocalCaptionModel> translationsFor(
-    LocalCaptionModel speech,
+    LocalCaptionModel? speech,
     CaptionOptions tuning,
   ) {
     final source = sourceFor(speech, tuning);
+    // shortcut: API cues carry no detected language, so local translation
+    // after API transcription needs a fixed source; map verbose_json's
+    // language name if auto-detection is wanted here.
+    if (speech == null && source == 'auto') return [];
     final candidates = downloaded
         .where(
           (m) =>
               m.isTranslation &&
               m.supportsOutput(tuning.outputLanguage) &&
               (source == 'auto'
-                  ? speech.supportsSource(m.source)
+                  ? speech!.supportsSource(m.source)
                   : m.source == source),
         )
         .toList();
@@ -121,11 +132,13 @@ class LocalCaptionSettings {
     return candidates;
   }
 
-  bool get canTranslate =>
-      canTranscribe &&
-      (remote.enabled ||
-          sourceFor(model!, options) == options.outputLanguage ||
-          translationsFor(model!, options).isNotEmpty);
+  bool get canTranslate {
+    if (!canTranscribe) return false;
+    if (remote.translationEnabled) return remote.isValid;
+    final speech = remote.enabled ? null : model;
+    return sourceFor(speech, options) == options.outputLanguage ||
+        translationsFor(speech, options).isNotEmpty;
+  }
 }
 
 final localCaptionSettingsProvider =
@@ -307,22 +320,35 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     );
   }
 
-  /// Applies a dialog draft atomically, so active sessions cannot use half a pair.
+  /// Applies a dialog draft atomically, so active sessions cannot use half a
+  /// pair. A null [speechId] transcribes through [remote]; otherwise the
+  /// downloaded model transcribes. [remote]'s translation switch picks API or
+  /// downloaded translation independently. Without [remote], neither stage
+  /// uses the API and saved endpoint fields and keys stay as they are.
   Future<void> configure(
-    String speechId,
+    String? speechId,
     CaptionOptions options, {
     String? translationId,
     bool automaticTranslation = false,
+    OpenAiCaptionConfig? remote,
+    String apiKey = '',
+    String translationApiKey = '',
   }) async {
-    final speech = state.find(speechId);
+    final endpoint = (remote ?? state.remote).copyWith(
+      enabled: speechId == null,
+      translationEnabled: remote?.translationEnabled ?? false,
+    );
+    final speech = speechId == null ? null : state.find(speechId);
     if (!options.isValid ||
-        speech == null ||
-        speech.isTranslation ||
-        !state.installed.contains(speechId) ||
-        !(options.sourceLanguage == 'auto' &&
-                (speech.canDetectLanguage ||
-                    speech.sourceLanguages.length == 1)) &&
-            !speech.supportsSource(options.sourceLanguage)) {
+        (endpoint.anyEnabled && (remote == null || !endpoint.isValid)) ||
+        speechId != null &&
+            (speech == null ||
+                speech.isTranslation ||
+                !state.installed.contains(speechId) ||
+                !(options.sourceLanguage == 'auto' &&
+                        (speech.canDetectLanguage ||
+                            speech.sourceLanguages.length == 1)) &&
+                    !speech.supportsSource(options.sourceLanguage))) {
       throw ArgumentError('Invalid caption configuration');
     }
     if (translationId != null &&
@@ -331,17 +357,24 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
             .any((m) => m.id == translationId)) {
       throw ArgumentError('Incompatible translation selection');
     }
-    final remote = state.remote.copyWith(enabled: false);
+    if (remote != null) {
+      await _saveRemoteKeys(endpoint, apiKey, translationApiKey);
+    }
     _update(
       selected: speechId,
       options: options,
       translation: translationId,
       clearTranslation: automaticTranslation,
-      remote: remote,
+      remote: endpoint,
     );
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setString(captionRemotePreference, jsonEncode(remote.toJson()));
-    await prefs.setString(captionModelPreference, speechId);
+    await prefs.setString(
+      captionRemotePreference,
+      jsonEncode(endpoint.toJson()),
+    );
+    if (speechId != null) {
+      await prefs.setString(captionModelPreference, speechId);
+    }
     if (automaticTranslation) {
       await prefs.remove(captionTranslationPreference);
     } else if (translationId != null) {
@@ -353,23 +386,6 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     );
   }
 
-  /// Applies an OpenAI-compatible endpoint draft; local model selections stay.
-  Future<void> configureRemote(
-    OpenAiCaptionConfig remote,
-    CaptionOptions options, {
-    required String apiKey,
-    String translationApiKey = '',
-  }) async {
-    if (!options.isValid || !remote.enabled) {
-      throw ArgumentError('Invalid caption configuration');
-    }
-    await saveRemote(remote, apiKey, translationApiKey: translationApiKey);
-    _update(options: options);
-    await ref
-        .read(sharedPreferencesProvider)
-        .setString(captionOptionsPreference, jsonEncode(options.toJson()));
-  }
-
   /// Saves the endpoint and key, enabled or not, without touching tuning.
   Future<void> saveRemote(
     OpenAiCaptionConfig remote,
@@ -377,20 +393,29 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     String translationApiKey = '',
   }) async {
     if (!remote.isValid) throw ArgumentError('Invalid caption configuration');
+    await _saveRemoteKeys(remote, apiKey, translationApiKey);
+    _update(remote: remote);
+    await ref
+        .read(sharedPreferencesProvider)
+        .setString(captionRemotePreference, jsonEncode(remote.toJson()));
+  }
+
+  Future<void> _saveRemoteKeys(
+    OpenAiCaptionConfig remote,
+    String apiKey,
+    String translationApiKey,
+  ) async {
     final storage = ref.read(secureStorageProvider);
     String? secret(String key) => key.trim().isEmpty ? null : key.trim();
     await storage.write(key: captionRemoteApiKey, value: secret(apiKey));
     // A shared server reuses the speech key; never keep a stale second key.
+    // The key survives while its URL is saved, even if speech runs locally.
     await storage.write(
       key: captionRemoteTranslationApiKey,
       value: remote.translationBaseUrl.trim().isEmpty
           ? null
           : secret(translationApiKey),
     );
-    _update(remote: remote);
-    await ref
-        .read(sharedPreferencesProvider)
-        .setString(captionRemotePreference, jsonEncode(remote.toJson()));
   }
 
   Future<void> delete(LocalCaptionModel model) async {

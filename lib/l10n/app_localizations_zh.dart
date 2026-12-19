@@ -50,6 +50,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
 
   @override
+  String get local_captions_remote_speech => '使用 OpenAI 兼容 API 转写';
+
+  @override
+  String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
+
+  @override
+  String get local_captions_remote_translate => '使用 OpenAI 兼容 API 翻译';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '请选择语音语言：由 API 转写时，已下载的翻译模型需要它。';
+
+  @override
   String get local_captions_remote_url => 'API 基础 URL';
 
   @override
@@ -4280,6 +4297,23 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
 
   @override
+  String get local_captions_remote_speech => '使用 OpenAI 兼容 API 转写';
+
+  @override
+  String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
+
+  @override
+  String get local_captions_remote_translate => '使用 OpenAI 兼容 API 翻译';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '请选择语音语言：由 API 转写时，已下载的翻译模型需要它。';
+
+  @override
   String get local_captions_remote_url => 'API 基础 URL';
 
   @override
@@ -8508,6 +8542,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get local_captions_remote_help => '將音訊和字幕文字傳送到下方伺服器，而不使用已下載的模型。';
+
+  @override
+  String get local_captions_remote_speech => '使用 OpenAI 相容 API 轉寫';
+
+  @override
+  String get local_captions_remote_speech_help => '將音訊傳送到伺服器，而不使用已下載的語音模型。';
+
+  @override
+  String get local_captions_remote_translate => '使用 OpenAI 相容 API 翻譯';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '將字幕文字傳送到聊天伺服器，而不使用已下載的翻譯模型。';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '請選擇語音語言：由 API 轉寫時，已下載的翻譯模型需要它。';
 
   @override
   String get local_captions_remote_url => 'API 基礎 URL';

@@ -5,8 +5,8 @@ import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../data/local_captions/openai_caption_client.dart';
 
-/// Controllers of an optional separate translation server; an empty [url]
-/// sends translation to the transcription server with its key.
+/// Translation model and an optional separate server; an empty [url] sends
+/// translation to the main server with its key.
 class OpenAiTranslationControllers {
   const OpenAiTranslationControllers({
     required this.url,
@@ -23,13 +23,18 @@ class OpenAiCaptionFields extends StatefulWidget {
   const OpenAiCaptionFields({
     required this.url,
     required this.apiKey,
-    required this.speechModel,
+    this.speechModel,
     this.translation,
     super.key,
-  });
-  final TextEditingController url, apiKey, speechModel;
+  }) : assert(speechModel != null || translation != null);
+  final TextEditingController url, apiKey;
 
-  /// Hidden when null.
+  /// Null when a downloaded model transcribes.
+  final TextEditingController? speechModel;
+
+  /// Null when translation stays on the device. A separate translation server
+  /// is offered only alongside API transcription, matching
+  /// [OpenAiCaptionConfig.separateTranslationServer].
   final OpenAiTranslationControllers? translation;
 
   @override
@@ -47,7 +52,10 @@ class _OpenAiCaptionFieldsState extends State<OpenAiCaptionFields> {
 
   Future<void> _check(_Check check) async {
     final translation = check == _chat ? widget.translation : null;
-    final separate = translation != null && translation.url.text.trim() != '';
+    final separate =
+        widget.speechModel != null &&
+        translation != null &&
+        translation.url.text.trim() != '';
     final url = separate ? translation.url.text : widget.url.text;
     final key = separate ? translation.apiKey.text : widget.apiKey.text;
     if (!OpenAiCaptionConfig.validUrl(url)) {
@@ -180,25 +188,29 @@ class _OpenAiCaptionFieldsState extends State<OpenAiCaptionFields> {
           keyboard: TextInputType.url,
         ),
         _text(widget.apiKey, l10n.local_captions_remote_key, secret: true),
-        _checkRow(_speech, const ValueKey('caption-remote-check')),
-        _model(
-          widget.speechModel,
-          l10n.local_captions_remote_speech_model,
-          _speech.models,
-        ),
-        if (translation != null) ...[
-          _text(
-            translation.url,
-            l10n.local_captions_remote_translation_url,
-            keyboard: TextInputType.url,
-            helper: l10n.local_captions_remote_translation_url_help,
+        if (widget.speechModel case final speechModel?) ...[
+          _checkRow(_speech, const ValueKey('caption-remote-check')),
+          _model(
+            speechModel,
+            l10n.local_captions_remote_speech_model,
+            _speech.models,
           ),
-          if (translation.url.text.trim().isNotEmpty)
+        ],
+        if (translation != null) ...[
+          if (widget.speechModel != null) ...[
             _text(
-              translation.apiKey,
-              l10n.local_captions_remote_translation_key,
-              secret: true,
+              translation.url,
+              l10n.local_captions_remote_translation_url,
+              keyboard: TextInputType.url,
+              helper: l10n.local_captions_remote_translation_url_help,
             ),
+            if (translation.url.text.trim().isNotEmpty)
+              _text(
+                translation.apiKey,
+                l10n.local_captions_remote_translation_key,
+                secret: true,
+              ),
+          ],
           _checkRow(_chat, const ValueKey('caption-remote-translation-check')),
           _model(
             translation.model,

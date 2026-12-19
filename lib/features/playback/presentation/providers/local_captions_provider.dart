@@ -196,86 +196,104 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
     );
     try {
       await ref.read(playerStateProvider.notifier).setSubtitle('none');
-      if (settings.remote.enabled) {
+      final options = settings.options;
+      final translate = mode == LocalCaptionMode.translate;
+      final remoteTranslation = translate && settings.remote.translationEnabled;
+      final speech = settings.remote.enabled ? null : settings.model!;
+      final translations = translate && !remoteTranslation
+          ? settings.translationsFor(speech, options)
+          : <LocalCaptionModel>[];
+      CaptionModelStore? store;
+      if (speech != null || translations.isNotEmpty) {
+        final opened = await ref.read(captionModelStoreProvider.future);
+        store = opened;
+        if (speech != null && !await opened.isInstalled(speech)) {
+          throw StateError('Caption model unavailable');
+        }
+        for (final translation in translations) {
+          if (!await opened.isInstalled(translation)) {
+            throw StateError('Translation model unavailable');
+          }
+        }
+      }
+      OpenAiCaptionClient? remote;
+      if (speech == null || remoteTranslation) {
         final storage = ref.read(secureStorageProvider);
         final apiKey = await storage.read(key: captionRemoteApiKey);
         final translationKey = await storage.read(
           key: captionRemoteTranslationApiKey,
         );
-        final temporary = await getTemporaryDirectory();
         if (!ref.mounted || generation != _generation) return;
-        final remote = _remote = OpenAiCaptionClient(
+        remote = _remote = OpenAiCaptionClient(
           settings.remote,
           apiKey ?? '',
           translationApiKey: translationKey ?? '',
         );
-        final decoder = _decoder = CaptionAudioDecoder();
-        _startSession(
-          mode,
-          player,
-          media,
-          generation,
-          settings.options,
-          decoder,
-          cancel: () {
-            decoder.cancel();
-            remote.cancel();
-          },
-          infer: (samples, start, end, isEnd) => remote.process(
-            samples,
-            start,
-            end,
-            settings.options,
-            translate: mode == LocalCaptionMode.translate,
-          ),
-          temporary: temporary,
-        );
-        return;
-      }
-      final model = settings.model!;
-      final translations = mode == LocalCaptionMode.translate
-          ? settings.translationsFor(model, settings.options)
-          : <LocalCaptionModel>[];
-      final store = await ref.read(captionModelStoreProvider.future);
-      if (!await store.isInstalled(model)) {
-        throw StateError('Caption model unavailable');
-      }
-      for (final translation in translations) {
-        if (!await store.isInstalled(translation)) {
-          throw StateError('Translation model unavailable');
-        }
       }
       final temporary = await getTemporaryDirectory();
       if (!ref.mounted || generation != _generation) return;
-      final opening = _opening = CaptionWorker.start(
-        model,
-        store.directory(model).path,
-        translations: [
+      // A local speech worker also runs local translation; after API
+      // transcription, a translation-only worker does.
+      CaptionWorker? worker;
+      if (speech != null || translations.isNotEmpty) {
+        final pairs = [
           for (final translation in translations)
-            (translation, store.directory(translation).path),
-        ],
-        options: settings.options,
-        recognizer: createSherpaRecognizer,
-        translator: mode == LocalCaptionMode.translate
-            ? createMarianTranslator
-            : null,
-      );
-      final worker = await opening;
-      // A stop during initialization transfers cleanup ownership to _release.
-      if (!ref.mounted || generation != _generation) return;
-      _opening = null;
-      _worker = worker;
+            (translation, store!.directory(translation).path),
+        ];
+        final opening = _opening = speech != null
+            ? CaptionWorker.start(
+                speech,
+                store!.directory(speech).path,
+                translations: pairs,
+                options: options,
+                recognizer: createSherpaRecognizer,
+                translator: pairs.isEmpty ? null : createMarianTranslator,
+              )
+            : CaptionWorker.startTranslator(
+                translations: pairs,
+                options: options,
+                translator: createMarianTranslator,
+              );
+        worker = await opening;
+        // A stop during initialization transfers cleanup ownership to _release.
+        if (!ref.mounted || generation != _generation) return;
+        _opening = null;
+        _worker = worker;
+      }
       final decoder = _decoder = CaptionAudioDecoder();
       _startSession(
         mode,
         player,
         media,
         generation,
-        settings.options,
+        options,
         decoder,
-        cancel: decoder.cancel,
-        infer: (samples, start, end, isEnd) =>
-            worker.process(samples, start, start, end, flush: isEnd),
+        cancel: () {
+          decoder.cancel();
+          remote?.cancel();
+        },
+        infer: (samples, start, end, isEnd) async {
+          if (speech == null) {
+            final cues = await remote!.process(
+              samples,
+              start,
+              end,
+              options,
+              translate: remoteTranslation,
+            );
+            return worker == null ? cues : worker.translate(cues);
+          }
+          final cues = await worker!.process(
+            samples,
+            start,
+            start,
+            end,
+            flush: isEnd,
+          );
+          return remoteTranslation
+              ? remote!.translateCues(cues, options)
+              : cues;
+        },
         temporary: temporary,
       );
     } on Object catch (_) {
