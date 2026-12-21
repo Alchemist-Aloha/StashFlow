@@ -1376,7 +1376,9 @@ Queue invariants:
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
 - Best-effort prewarming probes the scene after the active video, not the queue
-  index before a navigation transaction commits. Feed decoder preloading does
+  index before a navigation transaction commits. A fresh start waits for its
+  first frame before probing, and a slow startup never re-fetches the current
+  stream, so probes do not compete with an opening scene. Feed decoder preloading does
   not also require a network probe. Stale resolutions and stopped sessions must
   not restart probes. Requests are cancellable during connection/header/body
   phases, limited to a 2 MB body budget even when Range is ignored, and bounded

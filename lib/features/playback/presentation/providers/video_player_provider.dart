@@ -68,6 +68,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Tracking ID to avoid redundant logging of the first frame for the same scene.
   String? _firstFrameLoggedSceneId;
 
+  /// Set by a fresh start so the next-scene prefetch waits for the first
+  /// frame instead of taking bandwidth from the scene that is opening.
+  bool _prewarmAfterFirstFrame = false;
+
   /// Identity of the in-flight queue transition. Deletion can supersede it.
   Object? _queueTransition;
 
@@ -649,6 +653,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   void _prewarmQueue() {
+    _prewarmAfterFirstFrame = false;
     _prewarmer.schedule(
       ref.read(playbackQueueProvider).activeQueue,
       activeId: state.completionHandledByFeed ? null : state.activeScene?.id,
@@ -838,17 +843,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     try {
       await _startupRecovery.run<void>(
         start: openStartupAttempt,
-        onSlowStartup: (attempt) async {
-          AppLogStore.instance.add(
-            'provider slow startup scene=${scene.id} attempt=${attempt + 1}; prewarming current stream',
-            source: 'player_provider',
-          );
-          await _sources.prewarm(
-            scene,
-            effectiveStreamUrl,
-            headers: httpHeaders,
-          );
-        },
         onRetry: (attempt, error) async {
           AppLogStore.instance.add(
             'provider startup retry scene=${scene.id} attempt=${attempt + 1} error=$error',
@@ -941,8 +935,13 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         }
       }
 
-      // Prepare for the next scene in the queue
-      _prewarmQueue();
+      // Prepare for the next scene once this one shows its first frame. Test
+      // mode has no player ticks and already reports playback as started.
+      if (isTestMode) {
+        _prewarmQueue();
+      } else {
+        _prewarmAfterFirstFrame = true;
+      }
     } on Object catch (e) {
       // Playback recovery must also handle non-Exception plugin failures.
       debugPrint('Error initializing video player: $e');
@@ -1321,6 +1320,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           'provider first-frame scene=$activeSceneId position=${player.state.position.inMilliseconds}ms buffered=${player.state.buffer.inMilliseconds}ms',
           source: 'player_provider',
         );
+        if (_prewarmAfterFirstFrame) _prewarmQueue();
       }
 
       final isPlayingNow = player.state.playing;

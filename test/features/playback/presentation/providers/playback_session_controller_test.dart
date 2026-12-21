@@ -217,10 +217,9 @@ void main() {
       },
     );
 
-    test('startup recovery warms the stream and retries once', () async {
+    test('startup recovery retries once', () async {
       final recovery = PlaybackStartupRecovery();
       final starts = <int>[];
-      final slowStarts = <int>[];
       final retries = <int>[];
 
       final result = await recovery.run<String>(
@@ -229,16 +228,13 @@ void main() {
           if (attempt == 0) return Completer<String>().future;
           return Future.value('ready');
         },
-        onSlowStartup: (attempt) async => slowStarts.add(attempt),
         onRetry: (attempt, error) async => retries.add(attempt),
         isCurrent: () => true,
-        slowStartupDelay: const Duration(milliseconds: 1),
         retryTimeout: const Duration(milliseconds: 10),
       );
 
       expect(result, 'ready');
       expect(starts, [0, 1]);
-      expect(slowStarts, [0]);
       expect(retries, [0]);
     });
   });
