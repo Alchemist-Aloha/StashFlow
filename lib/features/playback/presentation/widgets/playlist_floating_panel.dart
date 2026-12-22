@@ -108,7 +108,7 @@ class _PlaylistFloatingPanelState extends ConsumerState<PlaylistFloatingPanel> {
     setState(() => _isPaging = true);
     try {
       await loadNextPageWithFeedback(context, () async {
-        await maybeLoadNextPlaylistPage(ref, queueId);
+        await ref.read(playlistPageLoaderProvider)(queueId);
       });
     } finally {
       if (mounted) setState(() => _isPaging = false);

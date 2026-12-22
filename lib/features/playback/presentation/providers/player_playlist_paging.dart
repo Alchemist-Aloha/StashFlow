@@ -55,53 +55,55 @@ PlaylistPagingTarget playlistPagingTargetForQueueId(String queueId) {
   };
 }
 
-Future<bool> maybeLoadNextPlaylistPage(WidgetRef ref, String queueId) async {
-  final target = playlistPagingTargetForQueueId(queueId);
-  if (!target.supportsPaging) return false;
+/// Loads the next page of the list behind a queue, which extends the queue.
+/// Completes with whether the list grew; failures propagate to the caller.
+final playlistPageLoaderProvider =
+    Provider<Future<bool> Function(String queueId)>(
+      (ref) => (queueId) {
+        final target = playlistPagingTargetForQueueId(queueId);
+        final entityId = target.entityId ?? '';
+        return switch (target.kind) {
+          PlaylistPagingKind.none => Future.value(false),
+          PlaylistPagingKind.main => _loadMainNextPage(ref),
+          PlaylistPagingKind.performerMedia => _loadEntityNextPage(
+            ref,
+            EntityMediaFilterKind.performer,
+            entityId,
+          ),
+          PlaylistPagingKind.studioMedia => _loadEntityNextPage(
+            ref,
+            EntityMediaFilterKind.studio,
+            entityId,
+          ),
+          PlaylistPagingKind.tagMedia => _loadEntityNextPage(
+            ref,
+            EntityMediaFilterKind.tag,
+            entityId,
+          ),
+          PlaylistPagingKind.groupMedia => _loadEntityNextPage(
+            ref,
+            EntityMediaFilterKind.group,
+            entityId,
+          ),
+        };
+      },
+    );
 
-  switch (target.kind) {
-    case PlaylistPagingKind.none:
-      return false;
-    case PlaylistPagingKind.main:
-      final notifier = ref.read(sceneListProvider.notifier);
-      if (!notifier.hasMore || notifier.isLoadingMore) return false;
-      await notifier.fetchNextPage();
-      return true;
-    case PlaylistPagingKind.performerMedia:
-      return _loadEntityNextPage(
-        ref,
-        EntityMediaFilterKind.performer,
-        target.entityId,
-      );
-    case PlaylistPagingKind.studioMedia:
-      return _loadEntityNextPage(
-        ref,
-        EntityMediaFilterKind.studio,
-        target.entityId,
-      );
-    case PlaylistPagingKind.tagMedia:
-      return _loadEntityNextPage(
-        ref,
-        EntityMediaFilterKind.tag,
-        target.entityId,
-      );
-    case PlaylistPagingKind.groupMedia:
-      return _loadEntityNextPage(
-        ref,
-        EntityMediaFilterKind.group,
-        target.entityId,
-      );
-  }
+Future<bool> _loadMainNextPage(Ref ref) async {
+  final before = ref.read(sceneListProvider).value?.length ?? 0;
+  await ref.read(sceneListProvider.notifier).fetchNextPage();
+  return ref.mounted &&
+      (ref.read(sceneListProvider).value?.length ?? 0) > before;
 }
 
 Future<bool> _loadEntityNextPage(
-  WidgetRef ref,
+  Ref ref,
   EntityMediaFilterKind kind,
-  String? entityId,
+  String entityId,
 ) async {
-  if (entityId == null || entityId.isEmpty) return false;
-  final notifier = ref.read(entityMediaGridProvider(kind, entityId).notifier);
-  if (!notifier.hasMore || notifier.isLoadingMore) return false;
-  await notifier.fetchNextPage();
-  return true;
+  final grid = entityMediaGridProvider(kind, entityId);
+  if (entityId.isEmpty) return false;
+  final before = ref.read(grid).value?.length ?? 0;
+  await ref.read(grid.notifier).fetchNextPage();
+  return ref.mounted && (ref.read(grid).value?.length ?? 0) > before;
 }

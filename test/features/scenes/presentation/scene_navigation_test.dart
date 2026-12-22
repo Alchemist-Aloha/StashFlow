@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_playlist_paging.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
@@ -172,10 +173,12 @@ void main() {
         .read(playbackQueueProvider.notifier)
         .setSequenceForScene(queueId, firstPage, '29');
 
-    await container.read(grid.notifier).fetchNextPage();
+    final loadPage = container.read(playlistPageLoaderProvider);
+    expect(await loadPage(queueId), isTrue);
 
     final queue = container.read(playbackQueueProvider).activeQueue;
     expect(queue.sequence, hasLength(40));
     expect(queue.adjacent('29', 1)?.id, '30');
+    expect(await loadPage(queueId), isFalse);
   });
 }

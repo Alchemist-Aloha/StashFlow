@@ -14,6 +14,9 @@ abstract interface class PlaybackSources<T extends PlaybackItem> {
   String? subtitleUrl(T item, String languageCode, String? captionType);
   String displayTitle(T item);
 
+  /// Where [item] was last left, or null when it should start over.
+  Duration? resumePosition(T item);
+
   /// Original file length when the selected stream cannot report its duration.
   Duration? duration(T item);
   Future<void> prewarm(T item, String url, {Map<String, String>? headers});

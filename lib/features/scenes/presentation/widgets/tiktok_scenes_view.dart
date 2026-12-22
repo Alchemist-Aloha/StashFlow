@@ -417,8 +417,10 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
           final randomOffset = Random().nextDouble() * 0.9 * durationSeconds;
           startPosition = Duration(milliseconds: (randomOffset * 1000).toInt());
         }
-      } else if (ref.read(playerStateProvider).resumePlayPosition) {
-        startPosition = sceneResumePosition(scene);
+      } else {
+        startPosition = ref
+            .read(playerStateProvider.notifier)
+            .savedPositionOf(scene);
       }
 
       await PlayerSettingsStore(ref.read(sharedPreferencesProvider))

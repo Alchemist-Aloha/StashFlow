@@ -68,5 +68,40 @@ void main() {
         tracker.dispose();
       },
     );
+
+    test(
+      'loading time at zero does not overwrite the saved position',
+      () async {
+        var now = DateTime(2026);
+        final saved = <double>[];
+        var position = Duration.zero;
+        final tracker = PlaybackActivityTracker(
+          now: () => now,
+          isMounted: () => true,
+          incrementPlayCount: (_) async {},
+          saveSceneActivity: (_, resume, _) async => saved.add(resume),
+          log: (_) {},
+        );
+        addTearDown(tracker.dispose);
+        void start() => tracker.start(
+          sceneId: 'scene',
+          resumePositionProvider: () => position,
+        );
+
+        start();
+        now = now.add(const Duration(seconds: 3));
+        await tracker.stop();
+        expect(saved, isEmpty);
+
+        // A seek back to zero after playing is still saved.
+        start();
+        now = now.add(const Duration(seconds: 3));
+        position = const Duration(seconds: 20);
+        await tracker.stop();
+        position = Duration.zero;
+        await tracker.stop();
+        expect(saved, [20, 0]);
+      },
+    );
   });
 }

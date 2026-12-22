@@ -40,6 +40,7 @@ import 'notification_artwork_controller.dart';
 import 'playback_activity_tracker.dart';
 import 'playback_audio_focus.dart';
 import 'playback_queue_provider.dart';
+import 'player_playlist_paging.dart';
 import 'playback_session_controller.dart';
 import 'player_pip_controller.dart';
 import 'player_settings.dart';
@@ -68,12 +69,18 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Tracking ID to avoid redundant logging of the first frame for the same scene.
   String? _firstFrameLoggedSceneId;
 
+  /// The scene whose playback has moved past zero since it was opened.
+  String? _progressedSceneId;
+
   /// Set by a fresh start so the next-scene prefetch waits for the first
   /// frame instead of taking bandwidth from the scene that is opening.
   bool _prewarmAfterFirstFrame = false;
 
   /// Identity of the in-flight queue transition. Deletion can supersede it.
   Object? _queueTransition;
+
+  /// The in-flight load of the page after the last loaded scene.
+  Future<void>? _queuePaging;
 
   /// Whether the mini player is the surface currently hosting playback.
   /// Kept out of [GlobalPlayerState] because it changes during widget build and
@@ -726,13 +733,70 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   void _prewarmQueue() {
     _prewarmAfterFirstFrame = false;
+    final activeId = state.completionHandledByFeed
+        ? null
+        : state.activeScene?.id;
     _prewarmer.schedule(
       ref.read(playbackQueueProvider).activeQueue,
-      activeId: state.completionHandledByFeed ? null : state.activeScene?.id,
+      activeId: activeId,
+    );
+    if (activeId != null) unawaited(_pageAheadOf(activeId));
+  }
+
+  /// Loads the next page while the last loaded scene plays, so Next stays
+  /// available there, then probes the scene that follows.
+  Future<void> _pageAheadOf(String activeId) async {
+    if (!_isLastInQueue(activeId)) return;
+    await _loadQueuePast(activeId);
+    if (!ref.mounted ||
+        state.completionHandledByFeed ||
+        state.activeScene?.id != activeId ||
+        _isLastInQueue(activeId)) {
+      return;
+    }
+    _prewarmer.schedule(
+      ref.read(playbackQueueProvider).activeQueue,
+      activeId: activeId,
     );
   }
 
-  /// Resolves [scene]'s stream and plays it for a page.
+  bool _isLastInQueue(String sceneId) {
+    final queue = ref.read(playbackQueueProvider).activeQueue;
+    return queue.adjacent(sceneId, 0) != null &&
+        queue.adjacent(sceneId, 1) == null;
+  }
+
+  /// Pages the list behind the active queue until a scene follows [sceneId] or
+  /// the list ends. Failures only leave the queue as it was.
+  Future<void> _loadQueuePast(String sceneId) =>
+      _queuePaging ??= _pageQueuePast(sceneId)
+          .whenComplete(() => _queuePaging = null);
+
+  Future<void> _pageQueuePast(String sceneId) async {
+    final queueId = ref.read(playbackQueueProvider).activeQueueId;
+    try {
+      // A reloaded list restarts at page one below a longer retained queue, so
+      // one page may not be enough.
+      while (ref.mounted &&
+          ref.read(playbackQueueProvider).activeQueueId == queueId &&
+          _isLastInQueue(sceneId) &&
+          await ref.read(playlistPageLoaderProvider)(queueId)) {}
+    } on Object catch (error, stackTrace) {
+      AppLogStore.instance.addError(
+        'pageQueue',
+        error,
+        stackTrace,
+        source: 'player_provider',
+      );
+    }
+  }
+
+  /// Where [scene] resumes under the current settings; null starts it over.
+  Duration? savedPositionOf(Scene scene) =>
+      state.resumePlayPosition ? _sources.resumePosition(scene) : null;
+
+  /// Resolves [scene]'s stream and plays it for a page, from [initialPosition]
+  /// or else its saved position.
   ///
   /// Only the newest request starts, so a slow resolution cannot replace a
   /// scene picked later. [isWanted] is checked after resolving; return false
@@ -761,7 +825,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       streamLabel: choice.label,
       streamSource: source,
       httpHeaders: ref.read(mediaHeadersProvider),
-      initialPosition: initialPosition,
+      initialPosition: initialPosition ?? savedPositionOf(scene),
     );
     return ref.mounted && state.activeScene?.id == scene.id;
   }
@@ -863,6 +927,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       startupPlayToken = _focus.playToken;
       _activeSceneRef = scene;
       _firstFrameLoggedSceneId = null;
+      _progressedSceneId = null;
       _lastIsPlaying = null;
 
       AppLogStore.instance.add(
@@ -1122,6 +1187,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
     _activeSceneRef = scene;
     _firstFrameLoggedSceneId = null;
+    _progressedSceneId = null;
     _lastIsPlaying = null;
     _sessionController.adoptBorrowedSession(player, controller);
 
@@ -1450,8 +1516,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       final currentSpeed = player.state.rate;
       final currentBuffered = player.state.buffer;
 
+      if (currentPosition > Duration.zero) _progressedSceneId = activeSceneId;
+      // Zero until then is loading, not a restart: keep the saved position in
+      // case the viewer skips on.
       if (activeSceneId != null &&
           currentDuration > Duration.zero &&
+          _progressedSceneId == activeSceneId &&
           !ref.read(castServiceProvider).isCasting) {
         _activity.updatePosition(activeSceneId, currentPosition);
       }
@@ -1615,11 +1685,22 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   Future<bool> _stepInQueue(int delta, {String? fromSceneId}) async {
     if (!ref.mounted || _queueTransition != null) return false;
-    final queue = ref.read(playbackQueueProvider);
-    final target = queue.activeQueue.adjacent(
-      fromSceneId ?? state.activeScene?.id,
-      delta,
-    );
+    final activeId = state.activeScene?.id;
+    final fromId = fromSceneId ?? activeId;
+    var queue = ref.read(playbackQueueProvider);
+    if (delta > 0 && fromId != null && _isLastInQueue(fromId)) {
+      final queueId = queue.activeQueueId;
+      await _loadQueuePast(fromId);
+      // Another pick, step or stop during the request wins.
+      if (!ref.mounted ||
+          _queueTransition != null ||
+          state.activeScene?.id != activeId) {
+        return false;
+      }
+      queue = ref.read(playbackQueueProvider);
+      if (queue.activeQueueId != queueId) return false;
+    }
+    final target = queue.activeQueue.adjacent(fromId, delta);
     if (target == null) return false;
 
     // Capture the surface before startup can briefly mount the mini player.
@@ -1712,6 +1793,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         streamLabel: choice.label,
         streamSource: source,
         httpHeaders: ref.read(mediaHeadersProvider),
+        initialPosition: savedPositionOf(scene),
       );
       if (!ownsTransition() || state.activeScene?.id != scene.id) return false;
 

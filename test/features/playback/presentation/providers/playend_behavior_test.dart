@@ -23,6 +23,7 @@ import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_playlist_paging.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_position_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -48,6 +49,7 @@ void main() {
   late StreamController<bool> completedStream;
   StreamChoice? resolvedChoice;
   Completer<StreamChoice?>? pendingResolution;
+  late Future<bool> Function() loadPlaylistPage;
   late _FakeAudioFocus audioFocus;
 
   setUp(() async {
@@ -64,6 +66,7 @@ void main() {
     completedStream = StreamController<bool>.broadcast();
     resolvedChoice = null;
     pendingResolution = null;
+    loadPlaylistPage = () async => false;
     mediaHandler = StashMediaHandler();
     audioFocus = _FakeAudioFocus();
 
@@ -87,7 +90,9 @@ void main() {
           (scene) => pendingResolution?.future ?? Future.value(resolvedChoice),
         ),
         castServiceProvider.overrideWith(_FakeAppCastService.new),
+        playerStateProvider.overrideWith(_RecordingPlayerState.new),
         streamPrewarmerProvider.overrideWith(_RecordingPrewarmer.new),
+        playlistPageLoaderProvider.overrideWithValue((_) => loadPlaylistPage()),
       ],
     );
   });
@@ -547,6 +552,147 @@ void main() {
       },
     );
   }
+
+  test('stepping resumes where each scene was last left', () async {
+    final scenes = [
+      for (final (id, resume) in [('1', 0.0), ('2', 60.0), ('3', 95.0)])
+        createTestScene(id).copyWith(
+          resumeTime: resume,
+          files: [
+            const SceneFile(
+              format: null,
+              width: null,
+              height: null,
+              videoCodec: null,
+              audioCodec: null,
+              bitRate: null,
+              duration: 100,
+              frameRate: null,
+            ),
+          ],
+        ),
+    ];
+    resolvedChoice = const StreamChoice(
+      url: 'https://example.test/stream.mp4',
+      mimeType: 'video/mp4',
+    );
+    container.read(playbackQueueProvider.notifier).setSequence(scenes, 0);
+    final notifier =
+        container.read(playerStateProvider.notifier) as _RecordingPlayerState;
+    Future<void> tick(int seconds) async {
+      when(mockPlayer.state).thenReturn(
+        PlayerStateData(
+          position: Duration(seconds: seconds),
+          duration: const Duration(seconds: 100),
+        ),
+      );
+      positionStream.add(Duration(seconds: seconds));
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await tick(0);
+    await notifier.attachController(scenes[0], mockPlayer, mockVideoController);
+    await tick(0);
+    // Loading at zero must not count as a position.
+    expect(container.read(scenePlaybackPositionProvider('1')), isNull);
+    await tick(40);
+
+    await notifier.playNext();
+    await notifier.playNext();
+    // Too close to the end: starts over instead of finishing at once.
+    expect(notifier.starts, [('2', const Duration(seconds: 60)), ('3', null)]);
+
+    // The queue's copies are stale by now; this session's position wins.
+    notifier.starts.clear();
+    await notifier.playPrevious();
+    await notifier.playPrevious();
+    expect(notifier.starts, [
+      ('2', const Duration(seconds: 60)),
+      ('1', const Duration(seconds: 40)),
+    ]);
+
+    notifier.starts.clear();
+    notifier.setResumePlayPosition(false);
+    await notifier.playNext();
+    expect(notifier.starts, [('2', null)]);
+  });
+
+  group('past the last loaded scene', () {
+    late List<Completer<bool>> pages;
+    late PlaybackQueue queue;
+    late PlayerState player;
+
+    void extendTo(int count) => queue.setSequence([
+      for (var i = 1; i <= count; i++) createTestScene('$i'),
+    ], -1);
+
+    Future<void> playLast() async {
+      pages = [];
+      loadPlaylistPage = () {
+        pages.add(Completer<bool>());
+        return pages.last.future;
+      };
+      resolvedChoice = const StreamChoice(
+        url: 'https://example.com/next.mp4',
+        mimeType: 'video/mp4',
+        label: 'Direct',
+      );
+      queue = container.read(playbackQueueProvider.notifier);
+      queue.setSequence([createTestScene('1')], 0);
+      player = container.read(playerStateProvider.notifier);
+      await player.attachController(
+        createTestScene('1'),
+        mockPlayer,
+        mockVideoController,
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(pages, hasLength(1));
+    }
+
+    test('the next page loads ahead, so Next needs no request', () async {
+      await playLast();
+      // One reload of a longer retained queue may add nothing yet.
+      pages.last.complete(true);
+      await Future<void>.delayed(Duration.zero);
+      expect(pages, hasLength(2));
+      extendTo(3);
+      pages.last.complete(true);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await player.playNext(), isTrue);
+      expect(container.read(playerStateProvider).activeScene?.id, '2');
+      expect(pages, hasLength(2));
+    });
+
+    test('stepping retries a failed page, then stops at the end', () async {
+      await playLast();
+      pages.last.completeError(Exception('offline'));
+      await Future<void>.delayed(Duration.zero);
+
+      final next = player.playNext();
+      await Future<void>.delayed(Duration.zero);
+      expect(pages, hasLength(2));
+      pages.last.complete(false);
+      expect(await next, isFalse);
+      expect(container.read(playerStateProvider).activeScene?.id, '1');
+    });
+
+    test('steps share one request and a newer pick wins', () async {
+      await playLast();
+      final steps = [player.playNext(), player.playNext()];
+      await Future<void>.delayed(Duration.zero);
+      expect(pages, hasLength(1));
+      await player.attachController(
+        createTestScene('picked'),
+        mockPlayer,
+        mockVideoController,
+      );
+      extendTo(3);
+      pages.last.complete(true);
+      expect(await Future.wait(steps), [false, false]);
+      expect(container.read(playerStateProvider).activeScene?.id, 'picked');
+    });
+  });
 
   test('only the newest startScene request plays', () async {
     final scenes = [createTestScene('1'), createTestScene('2')];
@@ -1825,6 +1971,40 @@ class _FakeAudioFocus extends PlaybackAudioFocus {
 }
 
 // Minimal mock for PlayerState (media_kit)
+class _RecordingPlayerState extends PlayerState {
+  final starts = <(String, Duration?)>[];
+
+  @override
+  Future<void> playScene(
+    Scene scene,
+    String streamUrl, {
+    String? mimeType,
+    String? streamLabel,
+    String? streamSource,
+    Map<String, String>? httpHeaders,
+    bool? prewarmAttempted,
+    bool? prewarmSucceeded,
+    int? prewarmLatencyMs,
+    Duration? initialPosition,
+    bool force = false,
+  }) {
+    starts.add((scene.id, initialPosition));
+    return super.playScene(
+      scene,
+      streamUrl,
+      mimeType: mimeType,
+      streamLabel: streamLabel,
+      streamSource: streamSource,
+      httpHeaders: httpHeaders,
+      prewarmAttempted: prewarmAttempted,
+      prewarmSucceeded: prewarmSucceeded,
+      prewarmLatencyMs: prewarmLatencyMs,
+      initialPosition: initialPosition,
+      force: force,
+    );
+  }
+}
+
 class PlayerStateData extends Mock implements mk.PlayerState {
   @override
   mk.Track get track => const mk.Track();

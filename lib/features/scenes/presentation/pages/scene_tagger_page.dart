@@ -214,7 +214,11 @@ class _SceneTaggerPageState extends ConsumerState<SceneTaggerPage> {
           result: _tagger.resultFor(scene.id),
           saving: _tagger.isSaving(scene.id),
           isPreviewActive: _tagger.activePreviewSceneId == scene.id,
-          onOpen: () => context.go('/scene/${scene.id}'),
+          onOpen: () {
+            // This page stays below the scene; its preview must not play on.
+            _tagger.stopPreview();
+            unawaited(context.push('/scene/${scene.id}'));
+          },
           openFocus: _tagger.nextSceneId == scene.id ? _nextSceneFocus : null,
           onApply: (card) => _applySelected(scene, card),
           onSkip: (card) {

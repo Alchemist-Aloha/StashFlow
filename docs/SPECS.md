@@ -102,6 +102,8 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   unmatched scenes and configuration expansion per server profile. Reopening
   clears the search and starts on page one or an idle random scan. If the
   saved scraper is unavailable, the first available scraper is selected.
+  Opening a scene stops the inline preview and keeps the tagger below it, so
+  Back returns to the same results.
 - Scene Tagger's Random unorganized mode uses one random order per run,
   disables page size, sort and direction, and leaves Current page preferences intact.
   Hide unmatched scenes is on by default. Turning it off reveals checked
@@ -258,6 +260,11 @@ example, a gallery and image viewer opened from performer details). Returning
 to that branch restores its own details page and scroll state, not the borrowed
 pages. Re-selecting the active destination after unwinding stops at its own top
 page; re-selecting again resets it to the primary list and scrolls to the top.
+
+Pages opened above the shell, such as a scene from Tools, stay above it:
+`AppRouter` sends their pushes to the matching top-level route, because a second
+copy of the shell cannot share its keys. Every details page a tab can open
+therefore needs a top-level route with the same children.
 Unwinding uses normal guarded pops, completes pushed-route futures, and lets
 nested navigators reconcile between pops. A vetoed pop or superseding navigation
 cancels the tab change; rapid repeated selections must not race the unwind.
@@ -1008,6 +1015,10 @@ Responsibilities:
   audio-focus, background lifecycle and queue prewarming controllers.
   Playback domain contracts keep scene persistence and navigation out of
   those controllers.
+  Every start without an explicit position, including next, previous, auto-next
+  and the feed, uses `PlayerState.savedPositionOf`: the position from this
+  session, then the server's, and none when resuming is off or the position is
+  too close to either end. Loading at zero is not a position and is not saved.
   Closing or leaving a paused scene saves a changed resume position, including
   a seek back to zero. Checkpoints for the same scene are written in order so
   a slow save cannot replace a newer position or drop elapsed play time.
@@ -1394,6 +1405,10 @@ Queue invariants:
   playing. A scene from outside the queue, such as a random one, continues from
   the queue's selection. Replaying an earlier scene reactivates the queue whose
   selection it is. Title swipes start from the scene the page shows.
+- While the last loaded scene of a paged list plays, the next page loads ahead
+  so Next stays available and playback continues past it. A failed page is
+  retried when that scene ends or the user steps; playback stops only when the
+  list has ended or that retry fails.
 - Page starts go through `PlayerState.startScene`: only the newest request may
   start, and never after its page closed or changed scenes.
 - Playlist selection keeps one scene-details destination above the scene list

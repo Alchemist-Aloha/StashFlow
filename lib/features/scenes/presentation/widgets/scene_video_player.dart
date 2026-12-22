@@ -184,11 +184,7 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
             source: force ? 'manual-start' : 'auto-start',
             // This player may have been given another scene while resolving.
             isWanted: () => mounted && widget.scene.id == scene.id,
-            initialPosition:
-                _pendingStart ??
-                (playerState.resumePlayPosition
-                    ? sceneResumePosition(scene)
-                    : null),
+            initialPosition: _pendingStart,
           );
       if (started && mounted && widget.scene.id == scene.id) {
         _pendingStart = null;

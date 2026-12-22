@@ -131,8 +131,9 @@ class PlaybackActivityTracker {
     }
 
     final resumePosition = effectiveResumeProvider();
-    if (durationToSave < 0.1 &&
-        resumePosition == (_lastCheckpoint ?? Duration.zero)) {
+    // Time spent at zero is loading: it must not erase the saved position.
+    if (resumePosition == (_lastCheckpoint ?? Duration.zero) &&
+        (durationToSave < 0.1 || resumePosition == Duration.zero)) {
       return;
     }
 

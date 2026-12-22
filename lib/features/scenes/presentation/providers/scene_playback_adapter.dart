@@ -102,6 +102,15 @@ final class ScenePlaybackSources implements PlaybackSources<Scene> {
   @override
   String displayTitle(Scene item) => item.displayTitle;
 
+  /// A list's copy of the scene predates anything played in this session.
+  @override
+  Duration? resumePosition(Scene item) => sceneResumePosition(
+    item.copyWith(
+      resumeTime:
+          _ref.read(scenePlaybackPositionProvider(item.id)) ?? item.resumeTime,
+    ),
+  );
+
   @override
   Duration? duration(Scene item) => sceneFileDuration(item);
 

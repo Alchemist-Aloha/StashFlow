@@ -92,6 +92,84 @@ RouteBase _scopedImageBrowserRoute({
   ],
 );
 
+GoRoute _sceneEditRoute() => GoRoute(
+  path: 'edit',
+  builder: (context, state) {
+    final extra = state.extra;
+    if (extra is Scene) {
+      return SceneEditPage(scene: extra);
+    }
+    return SceneDetailsPage(
+      sceneId: state.pathParameters['id']!,
+      autoPlayOnMount: state.extra is bool ? state.extra as bool : false,
+    );
+  },
+);
+
+GoRoute _performerEditRoute() => GoRoute(
+  path: 'edit',
+  builder: (context, state) {
+    final extra = state.extra;
+    if (extra is Performer) {
+      return PerformerEditPage(performer: extra);
+    }
+    return PerformerDetailsPage(performerId: state.pathParameters['id']!);
+  },
+);
+
+GoRoute _studioEditRoute() => GoRoute(
+  path: 'edit',
+  builder: (context, state) {
+    final extra = state.extra;
+    if (extra is Studio) {
+      return StudioEditPage(studio: extra);
+    }
+    return StudioDetailsPage(studioId: state.pathParameters['id']!);
+  },
+);
+
+/// Keeps pages opened above the tab shell, such as a scene from Tools, there.
+///
+/// Pushing a tab route from such a page would add the shell a second time and
+/// break on its duplicate keys, so pushes use the page's top-level route.
+class AppRouter extends GoRouter {
+  AppRouter({required List<RouteBase> routes, super.initialLocation})
+    : super.routingConfig(
+        routingConfig: ValueNotifier(RoutingConfig(routes: routes)),
+      );
+
+  static final _tabPage = RegExp(
+    '^/(?:scenes/(?=scene/)|performers/(?=performer/)|studios/(?=studio/)'
+    '|tags/(?=tag/)|groups/(?=group/)|galleries/(?=gallery/))',
+  );
+  static final _borrowedGallery = RegExp('^/galleries/from/[^/]+/');
+  static final _tabImage = RegExp('^/galleries/images/');
+
+  String _aboveShell(String location) {
+    final matches = routerDelegate.currentConfiguration.matches;
+    bool isTabShell(RouteMatchBase match) => match.route is StatefulShellRoute;
+    if (matches.isEmpty ||
+        isTabShell(matches.last) ||
+        !matches.any(isTabShell)) {
+      return location;
+    }
+    return location
+        .replaceFirst(_tabPage, '/')
+        .replaceFirst(_borrowedGallery, '/gallery/')
+        .replaceFirst(_tabImage, '/image/');
+  }
+
+  @override
+  Future<T?> push<T extends Object?>(String location, {Object? extra}) =>
+      super.push<T>(_aboveShell(location), extra: extra);
+
+  @override
+  Future<T?> pushReplacement<T extends Object?>(
+    String location, {
+    Object? extra,
+  }) => super.pushReplacement<T>(_aboveShell(location), extra: extra);
+}
+
 /// Central application router defined using GoRouter and Riverpod.
 ///
 /// This provider creates a [GoRouter] instance that handles:
@@ -102,7 +180,7 @@ RouteBase _scopedImageBrowserRoute({
 /// The provider owns the router's lifetime; preference changes must not recreate it.
 @riverpod
 GoRouter router(Ref ref) {
-  final router = GoRouter(
+  final router = AppRouter(
     initialLocation: '/scenes',
     routes: [
       StatefulShellRoute.indexedStack(
@@ -136,23 +214,7 @@ GoRouter router(Ref ref) {
                         child,
                       ) => FadeTransition(opacity: animation, child: child),
                     ),
-                    routes: [
-                      GoRoute(
-                        path: 'edit',
-                        builder: (context, state) {
-                          final extra = state.extra;
-                          if (extra is Scene) {
-                            return SceneEditPage(scene: extra);
-                          }
-                          return SceneDetailsPage(
-                            sceneId: state.pathParameters['id']!,
-                            autoPlayOnMount: state.extra is bool
-                                ? state.extra as bool
-                                : false,
-                          );
-                        },
-                      ),
-                    ],
+                    routes: [_sceneEditRoute()],
                   ),
                 ],
               ),
@@ -170,18 +232,7 @@ GoRouter router(Ref ref) {
                       performerId: state.pathParameters['id']!,
                     ),
                     routes: [
-                      GoRoute(
-                        path: 'edit',
-                        builder: (context, state) {
-                          final extra = state.extra;
-                          if (extra is Performer) {
-                            return PerformerEditPage(performer: extra);
-                          }
-                          return PerformerDetailsPage(
-                            performerId: state.pathParameters['id']!,
-                          );
-                        },
-                      ),
+                      _performerEditRoute(),
                       GoRoute(
                         path: 'media',
                         builder: (context, state) => EntityMediaGridPage(
@@ -214,18 +265,7 @@ GoRouter router(Ref ref) {
                       studioId: state.pathParameters['id']!,
                     ),
                     routes: [
-                      GoRoute(
-                        path: 'edit',
-                        builder: (context, state) {
-                          final extra = state.extra;
-                          if (extra is Studio) {
-                            return StudioEditPage(studio: extra);
-                          }
-                          return StudioDetailsPage(
-                            studioId: state.pathParameters['id']!,
-                          );
-                        },
-                      ),
+                      _studioEditRoute(),
                       GoRoute(
                         path: 'media',
                         builder: (context, state) => EntityMediaGridPage(
@@ -372,7 +412,7 @@ GoRouter router(Ref ref) {
           ),
         ],
       ),
-      // Backward-compatible aliases for legacy absolute detail paths.
+      // Details above the tab shell (see [AppRouter]) and legacy absolute paths.
       GoRoute(
         path: '/scene/:id',
         builder: (context, state) => SceneDetailsPage(
@@ -380,12 +420,14 @@ GoRouter router(Ref ref) {
           autoPlayOnMount: state.extra is bool ? state.extra as bool : false,
           startPosition: SceneNavigation.startPositionOf(state.uri),
         ),
+        routes: [_sceneEditRoute()],
       ),
       GoRoute(
         path: '/performer/:id',
         builder: (context, state) =>
             PerformerDetailsPage(performerId: state.pathParameters['id']!),
         routes: [
+          _performerEditRoute(),
           GoRoute(
             path: 'media',
             builder: (context, state) => EntityMediaGridPage(
@@ -407,6 +449,7 @@ GoRouter router(Ref ref) {
         builder: (context, state) =>
             StudioDetailsPage(studioId: state.pathParameters['id']!),
         routes: [
+          _studioEditRoute(),
           GoRoute(
             path: 'media',
             builder: (context, state) => EntityMediaGridPage(

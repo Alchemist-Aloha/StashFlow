@@ -453,9 +453,19 @@ void main() {
     iconButton.onPressed!();
     await tester.pumpAndSettle();
 
-    expect(router.routeInformationProvider.value.uri.path, '/scene/scene-a');
+    expect(router.state.uri.path, '/scene/scene-a');
     expect(find.text('Scene details scene-a'), findsOneWidget);
     expect(find.text('Scene list target'), findsNothing);
+
+    // Back returns to the same page, which keeps its scraped results.
+    final finds = repo.lastFindScenesPage;
+    final page = tester.state(
+      find.byType(SceneTaggerPage, skipOffstage: false),
+    );
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(SceneTaggerPage)), same(page));
+    expect(repo.lastFindScenesPage, finds);
   });
 
   testWidgets(

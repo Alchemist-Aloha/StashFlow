@@ -423,6 +423,12 @@ class SceneTaggerController extends ChangeNotifier {
     }
   }
 
+  void stopPreview() {
+    if (_activePreviewSceneId == null) return;
+    _activePreviewSceneId = null;
+    notifyListeners();
+  }
+
   void activatePreview(String sceneId) {
     _activePreviewSceneId = sceneId;
     notifyListeners();
