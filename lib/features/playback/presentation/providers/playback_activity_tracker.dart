@@ -147,7 +147,7 @@ class PlaybackActivityTracker {
 
     try {
       await _saveSceneActivity(effectiveSceneId, resumeTime, durationToSave);
-    } on Exception catch (e, stackTrace) {
+    } on Object catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'saveActivity',
         e,

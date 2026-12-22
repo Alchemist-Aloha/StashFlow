@@ -54,13 +54,16 @@ class GlobalPlayerState implements LocalPlaybackState {
   /// Latency in milliseconds from initialization start to first frame.
   final int? startupLatencyMs;
 
-  /// Whether a network prewarm was attempted for this scene.
+  /// Time from the request, such as pressing Next, to the first moving frame.
+  final int? firstFrameLatencyMs;
+
+  /// Whether a player was opened ahead for this scene.
   final bool? prewarmAttempted;
 
-  /// Whether the prewarm attempt was successful.
+  /// Whether this scene started from that player.
   final bool? prewarmSucceeded;
 
-  /// Latency of the prewarm attempt in milliseconds.
+  /// How long that player took to load, ahead of time.
   final int? prewarmLatencyMs;
 
   /// User preference: how to behave when current playback ends.
@@ -131,6 +134,7 @@ class GlobalPlayerState implements LocalPlaybackState {
     this.videoWidth,
     this.videoHeight,
     this.startupLatencyMs,
+    this.firstFrameLatencyMs,
     this.prewarmAttempted,
     this.prewarmSucceeded,
     this.prewarmLatencyMs,
@@ -177,6 +181,7 @@ class GlobalPlayerState implements LocalPlaybackState {
     int? videoWidth,
     int? videoHeight,
     int? startupLatencyMs,
+    int? firstFrameLatencyMs,
     bool? prewarmAttempted,
     bool? prewarmSucceeded,
     int? prewarmLatencyMs,
@@ -222,6 +227,9 @@ class GlobalPlayerState implements LocalPlaybackState {
       startupLatencyMs: clearActive
           ? null
           : (startupLatencyMs ?? this.startupLatencyMs),
+      firstFrameLatencyMs: clearActive
+          ? null
+          : (firstFrameLatencyMs ?? this.firstFrameLatencyMs),
       prewarmAttempted: clearActive
           ? null
           : (prewarmAttempted ?? this.prewarmAttempted),

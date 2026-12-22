@@ -15,7 +15,6 @@ import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fu
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
@@ -101,19 +100,6 @@ Future<StreamChoice?> mockStreamResolver(Scene scene) async =>
       label: 'direct',
     );
 
-class MockStreamPrewarmer extends StreamPrewarmer {
-  @override
-  void build() {}
-
-  @override
-  Future<void> prewarm(
-    Scene scene,
-    String url, {
-    Map<String, String>? headers,
-    int rangeBytes = 10 * 1024 * 1024,
-  }) async {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late SharedPreferencesWithCache prefs;
@@ -164,7 +150,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockNullStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp(
@@ -238,7 +223,6 @@ void main() {
                 streamResolverProvider.overrideWithValue(
                   mockNullStreamResolver,
                 ),
-                streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
                 mediaHeadersProvider.overrideWithValue(const {}),
               ],
               child: MaterialApp(
@@ -312,7 +296,6 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             playerStateProvider.overrideWith(MockPlayerState.new),
             streamResolverProvider.overrideWithValue(mockNullStreamResolver),
-            streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
             mediaHeadersProvider.overrideWithValue(const {}),
           ],
           child: MaterialApp.router(
@@ -380,7 +363,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp(
@@ -431,7 +413,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(() => playerState),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(
@@ -492,7 +473,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(
@@ -538,7 +518,6 @@ void main() {
       sharedPreferencesProvider.overrideWithValue(prefs),
       playerStateProvider.overrideWith(MockPlayerState.new),
       streamResolverProvider.overrideWithValue(resolver),
-      streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
       mediaHeadersProvider.overrideWithValue(const {}),
     ],
     child: MaterialApp(
@@ -628,7 +607,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(

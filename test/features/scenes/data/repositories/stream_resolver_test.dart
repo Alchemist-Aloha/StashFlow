@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:graphql/client.dart';
 
 import '../../../../support/preferences_fixture.dart';
 
+import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/playback/domain/playback_source.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
@@ -20,6 +22,8 @@ Future<ProviderContainer> _container(Map<String, Object> prefs) async {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('uses the scene direct stream without querying sceneStreams', () async {
     final container = await _container({});
 
@@ -40,6 +44,57 @@ void main() {
     );
 
     expect(choice?.url, 'https://stash.test/scene/1/stream');
+  });
+
+  test('reuses the last lookup but not a failed one', () async {
+    seedPreferences({
+      defaultStreamSourceKey: 'hls',
+      'server_base_url': 'https://stash.test',
+    });
+    var requests = 0;
+    var fail = true;
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(await openPreferences()),
+        graphqlClientProvider.overrideWithValue(
+          GraphQLClient(
+            cache: GraphQLCache(),
+            link: Link.function((request, [forward]) async* {
+              requests++;
+              if (fail) throw Exception('offline');
+              yield Response(
+                response: const {},
+                data: {
+                  '__typename': 'Query',
+                  'findScene': {
+                    '__typename': 'Scene',
+                    'sceneStreams': [
+                      {
+                        '__typename': 'SceneStreamEndpoint',
+                        'url': 'https://stash.test/scene/1/stream.m3u8',
+                        'mime_type': 'application/vnd.apple.mpegurl',
+                        'label': 'HLS',
+                      },
+                    ],
+                  },
+                },
+              );
+            }),
+          ),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final resolve = container.read(streamResolverProvider);
+    final scene = _scene('https://stash.test/scene/1/stream');
+
+    expect((await resolve(scene))?.label, 'Direct');
+    fail = false;
+    expect((await resolve(scene))?.label, 'HLS');
+    expect((await resolve(scene))?.label, 'HLS');
+    expect(requests, 2);
+    await resolve(scene.copyWith(id: '2'));
+    expect(requests, 3);
   });
 
   test('classifies Stash stream URLs by source kind', () {

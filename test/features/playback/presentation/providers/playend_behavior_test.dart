@@ -30,7 +30,6 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
 import 'package:stash_app_flutter/core/utils/media_handler.dart';
 
 import 'playend_behavior_test.mocks.dart';
@@ -91,7 +90,6 @@ void main() {
         ),
         castServiceProvider.overrideWith(_FakeAppCastService.new),
         playerStateProvider.overrideWith(_RecordingPlayerState.new),
-        streamPrewarmerProvider.overrideWith(_RecordingPrewarmer.new),
         playlistPageLoaderProvider.overrideWithValue((_) => loadPlaylistPage()),
       ],
     );
@@ -358,40 +356,6 @@ void main() {
     );
   }
 
-  for (final next in [true, false]) {
-    test(
-      'queue ${next ? 'next' : 'previous'} prewarms the scene after the new active scene',
-      () async {
-        final scenes = [for (var i = 1; i <= 4; i++) createTestScene('$i')];
-        final queue = container.read(playbackQueueProvider.notifier);
-        queue.setSequence(scenes, next ? 0 : 2);
-        resolvedChoice = const StreamChoice(
-          url: 'https://example.test/stream.mp4',
-          mimeType: 'video/mp4',
-        );
-        final notifier = container.read(playerStateProvider.notifier);
-        await notifier.attachController(
-          scenes[next ? 0 : 2],
-          mockPlayer,
-          mockVideoController,
-        );
-        await Future<void>.delayed(Duration.zero);
-        final prewarmer = container.read(
-          streamPrewarmerProvider.notifier,
-        ) as _RecordingPrewarmer;
-        prewarmer.warmed.clear();
-        if (next) {
-          expect(await notifier.playNext(), isTrue);
-        } else {
-          await notifier.playPrevious();
-        }
-        await Future<void>.delayed(Duration.zero);
-        expect(container.read(playerStateProvider).activeScene?.id, '2');
-        expect(prewarmer.warmed, ['3']);
-      },
-    );
-  }
-
   test('same-controller TikTok handoff transfers completion without restarting playback', () async {
     final scenes = [createTestScene('1'), createTestScene('2')];
     container.read(playbackQueueProvider.notifier).setSequence(scenes, 0);
@@ -480,45 +444,6 @@ void main() {
       },
     );
   }
-
-  test('stale URL resolutions do not restart prewarming after scene change or stop', () async {
-    final scenes = [for (var i = 1; i <= 3; i++) createTestScene('$i')];
-    container.read(playbackQueueProvider.notifier).setSequence(scenes, 0);
-    pendingResolution = Completer<StreamChoice?>();
-    final notifier = container.read(playerStateProvider.notifier);
-    await notifier.attachController(
-      scenes.first,
-      mockPlayer,
-      mockVideoController,
-    );
-    await notifier.attachController(scenes[1], mockPlayer, mockVideoController);
-    pendingResolution!.complete(
-      const StreamChoice(
-        url: 'https://example.test/stream.mp4',
-        mimeType: 'video/mp4',
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    final prewarmer =
-        container.read(streamPrewarmerProvider.notifier) as _RecordingPrewarmer;
-    expect(prewarmer.warmed, ['3']);
-    prewarmer.warmed.clear();
-    pendingResolution = Completer<StreamChoice?>();
-    await notifier.attachController(
-      scenes.first,
-      mockPlayer,
-      mockVideoController,
-    );
-    notifier.stop();
-    pendingResolution!.complete(
-      const StreamChoice(
-        url: 'https://example.test/stream.mp4',
-        mimeType: 'video/mp4',
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    expect(prewarmer.warmed, isEmpty);
-  });
 
   for (final next in [true, false]) {
     test(
@@ -615,6 +540,109 @@ void main() {
     notifier.setResumePlayPosition(false);
     await notifier.playNext();
     expect(notifier.starts, [('2', null)]);
+  });
+
+  test('a slow progress save does not hold up Next', () async {
+    final save = Completer<void>();
+    when(
+      mockRepo.saveSceneActivity(
+        any,
+        resumeTime: anyNamed('resumeTime'),
+        playDuration: anyNamed('playDuration'),
+      ),
+    ).thenAnswer((_) => save.future);
+    when(mockPlayer.state).thenReturn(
+      PlayerStateData(playing: true, position: const Duration(seconds: 30)),
+    );
+    resolvedChoice = const StreamChoice(
+      url: 'https://example.test/stream',
+      mimeType: 'video/mp4',
+    );
+    final scenes = [createTestScene('1'), createTestScene('2')];
+    container.read(playbackQueueProvider.notifier).setSequence(scenes, 0);
+    final notifier = container.read(playerStateProvider.notifier);
+    await notifier.attachController(scenes[0], mockPlayer, mockVideoController);
+
+    expect(await notifier.playNext(), isTrue);
+    expect(container.read(playerStateProvider).activeScene?.id, '2');
+    expect(save.isCompleted, isFalse);
+    verify(
+      mockRepo.saveSceneActivity(
+        '1',
+        resumeTime: 30,
+        playDuration: anyNamed('playDuration'),
+      ),
+    ).called(1);
+  });
+
+  group('preloading', () {
+    late List<Scene> scenes;
+    late PlayerState notifier;
+
+    Future<void> tick({int buffer = 0, bool video = true}) async {
+      final data = PlayerStateData(
+        playing: true,
+        position: const Duration(seconds: 5),
+        duration: const Duration(seconds: 100),
+        buffer: Duration(seconds: buffer),
+        width: video ? 1280 : null,
+      );
+      when(mockPlayer.state).thenReturn(data);
+      positionStream.add(data.position);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    Future<void> open(String url) async {
+      resolvedChoice = StreamChoice(url: url, mimeType: 'video/mp4');
+      scenes = [for (var i = 1; i <= 3; i++) createTestScene('$i')];
+      container.read(playbackQueueProvider.notifier).setSequence(scenes, 0);
+      notifier = container.read(playerStateProvider.notifier);
+      await notifier.attachController(
+        scenes[0],
+        mockPlayer,
+        mockVideoController,
+      );
+    }
+
+    test('waits for a buffer, then Next takes the opened player', () async {
+      await open('https://example.test/scene/stream');
+      await tick(buffer: 60, video: false);
+      expect(notifier.preloader.itemId, isNull, reason: 'no frame yet');
+      await tick(buffer: 8);
+      expect(notifier.preloader.itemId, isNull, reason: 'thin buffer');
+      await tick(buffer: 20);
+      expect(notifier.preloader.itemId, '2');
+
+      expect(await notifier.playNext(), isTrue);
+      final state = container.read(playerStateProvider);
+      expect(state.activeScene?.id, '2');
+      expect(state.prewarmSucceeded, isTrue);
+      expect(notifier.preloader.itemId, isNull);
+    });
+
+    test('drops the player when its scene is no longer next', () async {
+      await open('https://example.test/scene/stream');
+      await tick(buffer: 20);
+      expect(notifier.preloader.itemId, '2');
+      container.read(playbackQueueProvider.notifier).setSequence([
+        scenes[0],
+        scenes[2],
+      ], 0);
+      await tick(buffer: 20);
+      expect(notifier.preloader.itemId, '3');
+      notifier.stop();
+      expect(notifier.preloader.itemId, isNull);
+    });
+
+    test('a transcode is not opened ahead', () async {
+      await open('https://example.test/scene/stream.mp4');
+      await tick(buffer: 20);
+      expect(notifier.preloader.itemId, '2');
+      expect(await notifier.playNext(), isTrue);
+      final state = container.read(playerStateProvider);
+      expect(state.activeScene?.id, '2');
+      expect(state.prewarmAttempted, isNull);
+    });
   });
 
   group('past the last loaded scene', () {
@@ -1843,24 +1871,6 @@ void main() {
   );
 }
 
-class _RecordingPrewarmer extends StreamPrewarmer {
-  final warmed = <String>[];
-
-  @override
-  void build() {}
-
-  @override
-  Future<void> prewarm(
-    Scene scene,
-    String url, {
-    Map<String, String>? headers,
-    int rangeBytes = 2 * 1024 * 1024,
-  }) async => warmed.add(scene.id);
-
-  @override
-  void cancelAllExcept(Set<String> sceneIds) {}
-}
-
 class _FakeAppCastService extends AppCastService {
   final session = _FakeCastSession();
   int restartCalls = 0;
@@ -1982,9 +1992,6 @@ class _RecordingPlayerState extends PlayerState {
     String? streamLabel,
     String? streamSource,
     Map<String, String>? httpHeaders,
-    bool? prewarmAttempted,
-    bool? prewarmSucceeded,
-    int? prewarmLatencyMs,
     Duration? initialPosition,
     bool force = false,
   }) {
@@ -1996,9 +2003,6 @@ class _RecordingPlayerState extends PlayerState {
       streamLabel: streamLabel,
       streamSource: streamSource,
       httpHeaders: httpHeaders,
-      prewarmAttempted: prewarmAttempted,
-      prewarmSucceeded: prewarmSucceeded,
-      prewarmLatencyMs: prewarmLatencyMs,
       initialPosition: initialPosition,
       force: force,
     );
@@ -2021,6 +2025,8 @@ class PlayerStateData extends Mock implements mk.PlayerState {
   @override
   final bool buffering;
   @override
+  final int? width;
+  @override
   final mk.VideoParams videoParams;
 
   PlayerStateData({
@@ -2030,6 +2036,7 @@ class PlayerStateData extends Mock implements mk.PlayerState {
     this.buffer = Duration.zero,
     this.rate = 1.0,
     this.buffering = false,
+    this.width,
     this.videoParams = const mk.VideoParams(),
   });
 }

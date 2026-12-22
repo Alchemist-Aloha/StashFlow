@@ -5,7 +5,6 @@ import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../playback/domain/playback_activity.dart';
 import '../../../playback/domain/playback_source.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
-import '../../data/repositories/stream_prewarmer.dart';
 import '../../data/repositories/stream_resolver.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
@@ -113,19 +112,6 @@ final class ScenePlaybackSources implements PlaybackSources<Scene> {
 
   @override
   Duration? duration(Scene item) => sceneFileDuration(item);
-
-  @override
-  Future<void> prewarm(
-    Scene item,
-    String url, {
-    Map<String, String>? headers,
-  }) => _ref
-      .read(streamPrewarmerProvider.notifier)
-      .prewarm(item, url, headers: headers);
-
-  @override
-  void cancelPrewarmsExcept(Set<String> itemIds) =>
-      _ref.read(streamPrewarmerProvider.notifier).cancelAllExcept(itemIds);
 }
 
 /// Builds the authenticated external subtitle URL for a scene caption.

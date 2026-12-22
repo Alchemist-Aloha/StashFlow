@@ -114,20 +114,29 @@ final sceneStreamsProvider = FutureProvider.autoDispose
 
 /// Resolves the scene stream matching the default source preference, falling
 /// back to Stash's direct stream when that kind is unavailable.
-final streamResolverProvider = Provider<StreamResolver>(
-  (ref) => (scene) async {
+///
+/// The last lookup is kept, so a scene looked up ahead starts without another
+/// request.
+final streamResolverProvider = Provider<StreamResolver>((ref) {
+  ({Object key, Future<List<StreamChoice>> streams})? last;
+  return (scene) async {
     final direct = await resolvePreferredStream(scene);
-    final kind =
-        ref.read(sharedPreferencesProvider).getString(defaultStreamSourceKey) ??
-        'direct';
+    final prefs = ref.read(sharedPreferencesProvider);
+    final kind = prefs.getString(defaultStreamSourceKey) ?? 'direct';
     if (kind == 'direct') return direct;
+    // Stream URLs carry the server and its key.
+    final key = (
+      scene.id,
+      ref.read(serverUrlProvider),
+      ref.read(serverApiKeyProvider),
+    );
+    if (last?.key != key) {
+      last = (key: key, streams: fetchSceneStreams(ref, scene.id));
+    }
     try {
-      final streams = await fetchSceneStreams(ref, scene.id);
+      final streams = await last!.streams;
       final resolution =
-          ref
-              .read(sharedPreferencesProvider)
-              .getString(defaultStreamResolutionKey) ??
-          'ORIGINAL';
+          prefs.getString(defaultStreamResolutionKey) ?? 'ORIGINAL';
       return pickStreamResolution(
             streams.where((s) => streamSourceKind(s.url) == kind).toList(),
             resolution,
@@ -135,14 +144,15 @@ final streamResolverProvider = Provider<StreamResolver>(
           ) ??
           direct;
     } on Object catch (e) {
+      if (last?.key == key) last = null;
       AppLogStore.instance.add(
         'sceneStreams failed scene=${scene.id}: $e',
         source: 'stream_resolver',
       );
       return direct;
     }
-  },
-);
+  };
+});
 
 /// Resolves Stash's direct file stream, or `null` when no path is available.
 Future<StreamChoice?> resolvePreferredStream(Scene scene) async {

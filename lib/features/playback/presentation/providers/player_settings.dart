@@ -276,6 +276,17 @@ class PlayerSettingsStore {
     await applyPlayerMpvProperties(player.platform, options);
   }
 
+  /// Limits how far a paused [player] downloads ahead of being shown.
+  Future<void> limitPreloadCache(Player player) =>
+      applyPlayerMpvProperties(player.platform, const {'cache-secs': '10'});
+
+  /// Restores the configured read-ahead, or mpv's own default of 1000 hours,
+  /// which leaves the byte limit in charge.
+  Future<void> liftPreloadCache(Player player) => applyPlayerMpvProperties(
+    player.platform,
+    {'cache-secs': loadMpvProperties()['cache-secs'] ?? '3600000'},
+  );
+
   /// Supported decoder choices; platform-specific entries are filtered below.
   static const mpvHwdecValues = {
     'default',

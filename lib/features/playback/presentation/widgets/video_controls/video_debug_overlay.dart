@@ -184,9 +184,11 @@ class _VideoDebugOverlayState extends State<VideoDebugOverlay> {
               ),
               row(
                 l10n.video_debug_startup,
-                session.startupLatencyMs == null
-                    ? null
-                    : '${session.startupLatencyMs} ms',
+                switch (session.firstFrameLatencyMs ??
+                    session.startupLatencyMs) {
+                  final ms? => '$ms ms',
+                  null => null,
+                },
               ),
               if (session.prewarmAttempted == true)
                 row(

@@ -1012,7 +1012,7 @@ Responsibilities:
   notification artwork are separate controllers that `PlayerState` drives
   through their public APIs.
 - `video_player_provider.dart` coordinates global player state with dedicated
-  audio-focus, background lifecycle and queue prewarming controllers.
+  audio-focus, background lifecycle and next-scene preloading controllers.
   Playback domain contracts keep scene persistence and navigation out of
   those controllers.
   Every start without an explicit position, including next, previous, auto-next
@@ -1133,8 +1133,10 @@ The optional video debug overlay groups stream, active decoder/output, and
 performance diagnostics in a bounded, scrollable panel. It follows controls
 visibility and samples native mpv properties once per second only while visible.
 It distinguishes source/output frame rates and decoder/output dropped frames;
-unsupported metrics are shown as unavailable, not zero. Startup and prewarm
-latencies retain their existing session meaning. The panel never displays media
+unsupported metrics are shown as unavailable, not zero. Startup is the time from
+the request, such as pressing Next, to the first moving frame. Prewarm appears
+when the scene had been opened ahead: whether that player was used, and how long
+it had taken to load. The `provider first-frame` log line lists each step. The panel never displays media
 URLs or authentication headers.
 
 ### On-device transcription and translation
@@ -1433,15 +1435,20 @@ Queue invariants:
   interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
-- Best-effort prewarming probes the scene after the active video, not the queue
-  index before a navigation transaction commits. A fresh start waits for its
-  first frame before probing, and a slow startup never re-fetches the current
-  stream, so probes do not compete with an opening scene. Feed decoder preloading does
-  not also require a network probe. Stale resolutions and stopped sessions must
-  not restart probes. Requests are cancellable during connection/header/body
-  phases, limited to a 2 MB body budget even when Range is ignored, and bounded
-  to five seconds. Prewarming does not cache video bytes for the decoder or
-  guarantee gapless playback.
+- `PlaybackPreloader` opens the scene after the active one in a single paused
+  player, so next and auto-next take it over instead of opening a stream. It
+  waits for the current scene's first frame and ten seconds of buffer, the rest
+  of the file, or 15 seconds without a stall. It holds at most ten seconds of
+  video until taken. Only direct files are opened ahead: a transcode would run
+  on the server beside the current one.
+- A start takes the preload only when scene, URL, start position and player
+  settings all match; otherwise it is disposed before the other stream opens.
+  It is also dropped when the next scene changes, on stop, casting, entering the
+  feed (which opens its own neighbours) or background without background
+  playback. A failed preload or memory pressure is not retried for that scene.
+  Browsers do not preload.
+- Saving the outgoing scene's progress must not delay the switch. The position
+  is read before the switch and the request runs in the background.
 
 Do not collapse contextual queues into one global sequence or reintroduce the
 removed manual-queue design.

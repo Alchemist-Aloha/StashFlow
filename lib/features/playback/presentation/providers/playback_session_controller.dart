@@ -49,12 +49,24 @@ class PlaybackSessionController {
   VideoController? get controller => _videoControllerRef;
 
   PlaybackSession createOwnedSession() {
+    final session = createSession();
+    adoptOwnedSession(session);
+    return session;
+  }
+
+  /// Creates a player that the caller owns until it is adopted.
+  PlaybackSession createSession() {
     final player = _createPlayer();
-    final controller = _createVideoController(player);
-    _playerRef = player;
-    _videoControllerRef = controller;
+    return PlaybackSession(
+      player: player,
+      controller: _createVideoController(player),
+    );
+  }
+
+  void adoptOwnedSession(PlaybackSession session) {
+    _playerRef = session.player;
+    _videoControllerRef = session.controller;
     _isUsingBorrowedController = false;
-    return PlaybackSession(player: player, controller: controller);
   }
 
   void adoptBorrowedSession(Player player, VideoController controller) {
@@ -99,9 +111,13 @@ class PlaybackSessionController {
 
   /// Releases the current playback session after [beforePlayerDispose] has
   /// detached any widgets that still render its video controller.
+  ///
+  /// With [inBackground], completes before the player itself is gone, so a
+  /// prepared session can take over at once.
   Future<void> disposeSession({
     required bool isTestMode,
     Player? fallbackPlayer,
+    bool inBackground = false,
     Future<void> Function()? beforePlayerDispose,
     required void Function(String message) log,
   }) async {
@@ -123,16 +139,27 @@ class PlaybackSessionController {
         log('provider paused borrowed controller instead of disposing it');
         _isUsingBorrowedController = false;
       } else {
-        await prevPlayer.dispose();
+        final disposal = prevPlayer.dispose();
+        if (inBackground) {
+          unawaited(
+            disposal.catchError(
+              (Object error) => log('provider dispose failed: $error'),
+            ),
+          );
+        } else {
+          await disposal;
+        }
       }
     }
   }
 
   Future<void> _cancelSubscriptions() async {
-    for (final sub in _subscriptions) {
+    // Take them first: a stop and a disposal can overlap.
+    final subscriptions = [..._subscriptions];
+    _subscriptions.clear();
+    for (final sub in subscriptions) {
       await sub.cancel();
     }
-    _subscriptions.clear();
   }
 }
 
