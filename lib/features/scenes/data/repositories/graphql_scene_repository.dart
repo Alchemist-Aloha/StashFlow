@@ -89,101 +89,7 @@ class GraphQLSceneRepository {
     validateGraphQLResult(result);
 
     final data = result.parsedData!.findScenes;
-    final scenes = data.scenes
-        .map(
-          (s) => Scene(
-            id: s.id,
-            title: s.title ?? '',
-            details: null,
-            path: s.files.isNotEmpty ? s.files.first.path : null,
-            date: DateTime.tryParse(s.date ?? ''),
-            rating100: s.rating100,
-            oCounter: s.o_counter ?? 0,
-            organized: s.organized,
-            interactive: s.interactive,
-            resumeTime: s.resume_time,
-            playCount: s.play_count ?? 0,
-            playDuration: s.play_duration,
-            files: s.files
-                .map(
-                  (f) => SceneFile(
-                    format: null,
-                    size: f.size,
-                    width: f.width,
-                    height: f.height,
-                    videoCodec: null,
-                    audioCodec: null,
-                    bitRate: null,
-                    duration: f.duration,
-                    frameRate: null,
-                    fingerprints: f.fingerprints
-                        .map(
-                          (fp) => Fingerprint(type: fp.type, value: fp.value),
-                        )
-                        .toList(),
-                  ),
-                )
-                .toList(),
-            paths: ScenePaths(
-              screenshot: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.screenshot,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-              preview: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.preview,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-              stream: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.stream,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-              caption: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.caption,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-              vtt: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.vtt,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-              sprite: resolveGraphqlMediaUrl(
-                rawUrl: s.paths.sprite,
-                graphqlEndpoint: _graphqlEndpoint,
-              ),
-            ),
-            captions:
-                s.captions
-                    ?.map(
-                      (c) => VideoCaption(
-                        languageCode: c.language_code,
-                        captionType: c.caption_type,
-                      ),
-                    )
-                    .toList() ??
-                [],
-            urls: s.urls,
-            studioId: s.studio?.id,
-            studioName: s.studio?.name,
-            studioImagePath: resolveGraphqlMediaUrl(
-              rawUrl: s.studio?.image_path,
-              graphqlEndpoint: _graphqlEndpoint,
-            ),
-            performerIds: s.performers.map((p) => p.id).toList(),
-            performerNames: s.performers.map((p) => p.name).toList(),
-            performerBirthdates: s.performers.map((p) => p.birthdate).toList(),
-            performerImagePaths: s.performers
-                .map(
-                  (p) => resolveGraphqlMediaUrl(
-                    rawUrl: p.image_path,
-                    graphqlEndpoint: _graphqlEndpoint,
-                  ),
-                )
-                .toList(),
-            tagIds: s.tags.map((t) => t.id).toList(),
-            tagNames: s.tags.map((t) => t.name).toList(),
-            markers: const [],
-          ),
-        )
-        .toList();
+    final scenes = data.scenes.map(_mapScene).toList();
     return (scenes: scenes, totalCount: data.count);
   }
 
@@ -354,98 +260,113 @@ class GraphQLSceneRepository {
     );
   }
 
+  Scene _mapScene(Fragment$SlimSceneData s) => Scene(
+    id: s.id,
+    title: s.title ?? '',
+    details: null,
+    path: s.files.isNotEmpty ? s.files.first.path : null,
+    date: DateTime.tryParse(s.date ?? ''),
+    rating100: s.rating100,
+    oCounter: s.o_counter ?? 0,
+    organized: s.organized,
+    interactive: s.interactive,
+    resumeTime: s.resume_time,
+    playCount: s.play_count ?? 0,
+    playDuration: s.play_duration,
+    files: s.files
+        .map(
+          (f) => SceneFile(
+            format: null,
+            size: f.size,
+            width: f.width,
+            height: f.height,
+            videoCodec: null,
+            audioCodec: null,
+            bitRate: null,
+            duration: f.duration,
+            frameRate: null,
+            fingerprints: f.fingerprints
+                .map((fp) => Fingerprint(type: fp.type, value: fp.value))
+                .toList(),
+          ),
+        )
+        .toList(),
+    paths: ScenePaths(
+      screenshot: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.screenshot,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      preview: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.preview,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      stream: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.stream,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      caption: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.caption,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      vtt: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.vtt,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+      sprite: resolveGraphqlMediaUrl(
+        rawUrl: s.paths.sprite,
+        graphqlEndpoint: _graphqlEndpoint,
+      ),
+    ),
+    captions:
+        s.captions
+            ?.map(
+              (c) => VideoCaption(
+                languageCode: c.language_code,
+                captionType: c.caption_type,
+              ),
+            )
+            .toList() ??
+        [],
+    urls: s.urls,
+    studioId: s.studio?.id,
+    studioName: s.studio?.name,
+    studioImagePath: resolveGraphqlMediaUrl(
+      rawUrl: s.studio?.image_path,
+      graphqlEndpoint: _graphqlEndpoint,
+    ),
+    performerIds: s.performers.map((p) => p.id).toList(),
+    performerNames: s.performers.map((p) => p.name).toList(),
+    performerBirthdates: s.performers.map((p) => p.birthdate).toList(),
+    performerImagePaths: s.performers
+        .map(
+          (p) => resolveGraphqlMediaUrl(
+            rawUrl: p.image_path,
+            graphqlEndpoint: _graphqlEndpoint,
+          ),
+        )
+        .toList(),
+    tagIds: s.tags.map((t) => t.id).toList(),
+    tagNames: s.tags.map((t) => t.name).toList(),
+  );
+
   Scene _mapSceneDetail(
     Fragment$SceneDetailCore s,
     Map<String, dynamic>? rawScene, {
     required Map<String, dynamic> customFields,
   }) {
-    return Scene(
-      id: s.id,
-      title: s.title ?? '',
+    final scene = _mapScene(s);
+    return scene.copyWith(
       details: s.details,
-      path: s.files.isNotEmpty ? s.files.first.path : null,
-      date: DateTime.tryParse(s.date ?? ''),
-      rating100: s.rating100,
-      oCounter: s.o_counter ?? 0,
-      organized: s.organized,
-      interactive: s.interactive,
-      resumeTime: s.resume_time,
-      playCount: s.play_count ?? 0,
-      playDuration: s.play_duration,
-      files: s.files
-          .map(
-            (f) => SceneFile(
-              format: f.format,
-              size: f.size,
-              width: f.width,
-              height: f.height,
-              videoCodec: f.video_codec,
-              audioCodec: f.audio_codec,
-              bitRate: f.bit_rate,
-              duration: f.duration,
-              frameRate: f.frame_rate,
-              fingerprints: f.fingerprints
-                  .map((fp) => Fingerprint(type: fp.type, value: fp.value))
-                  .toList(),
-            ),
-          )
-          .toList(),
-      paths: ScenePaths(
-        screenshot: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.screenshot,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-        preview: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.preview,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-        stream: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.stream,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-        caption: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.caption,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-        vtt: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.vtt,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-        sprite: resolveGraphqlMediaUrl(
-          rawUrl: s.paths.sprite,
-          graphqlEndpoint: _graphqlEndpoint,
-        ),
-      ),
-      captions:
-          s.captions
-              ?.map(
-                (c) => VideoCaption(
-                  languageCode: c.language_code,
-                  captionType: c.caption_type,
-                ),
-              )
-              .toList() ??
-          [],
-      urls: s.urls,
-      studioId: s.studio?.id,
-      studioName: s.studio?.name,
-      studioImagePath: resolveGraphqlMediaUrl(
-        rawUrl: s.studio?.image_path,
-        graphqlEndpoint: _graphqlEndpoint,
-      ),
-      performerIds: s.performers.map((p) => p.id).toList(),
-      performerNames: s.performers.map((p) => p.name).toList(),
-      performerBirthdates: s.performers.map((p) => p.birthdate).toList(),
-      performerImagePaths: s.performers
-          .map(
-            (p) => resolveGraphqlMediaUrl(
-              rawUrl: p.image_path,
-              graphqlEndpoint: _graphqlEndpoint,
-            ),
-          )
-          .toList(),
-      tagIds: s.tags.map((t) => t.id).toList(),
-      tagNames: s.tags.map((t) => t.name).toList(),
+      files: [
+        for (final (index, file) in s.files.indexed)
+          scene.files[index].copyWith(
+            format: file.format,
+            videoCodec: file.video_codec,
+            audioCodec: file.audio_codec,
+            bitRate: file.bit_rate,
+            frameRate: file.frame_rate,
+          ),
+      ],
       markers: _mapSceneMarkers(rawScene?['scene_markers']),
       code: s.code,
       director: s.director,

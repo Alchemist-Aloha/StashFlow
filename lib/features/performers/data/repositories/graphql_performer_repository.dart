@@ -126,49 +126,9 @@ class GraphQLPerformerRepository {
 
     validateGraphQLResult(result);
 
-    final performers = result.parsedData!.findPerformers.performers
-        .map(
-          (p) => Performer(
-            id: p.id,
-            name: p.name,
-            disambiguation: p.disambiguation,
-            urls: p.urls ?? [],
-            gender: p.gender?.name,
-            birthdate: p.birthdate,
-            ethnicity: p.ethnicity,
-            country: p.country,
-            eyeColor: p.eye_color,
-            heightCm: p.height_cm,
-            measurements: p.measurements,
-            fakeTits: p.fake_tits,
-            penisLength: p.penis_length,
-            circumcised: p.circumcised?.name,
-            careerStart: null,
-            careerEnd: null,
-            tattoos: p.tattoos,
-            piercings: p.piercings,
-            aliasList: p.alias_list,
-            favorite: p.favorite,
-            imagePath: resolveGraphqlMediaUrl(
-              rawUrl: p.image_path,
-              graphqlEndpoint: _graphqlEndpoint,
-            ),
-            sceneCount: p.scene_count,
-            imageCount: p.image_count,
-            galleryCount: p.gallery_count,
-            groupCount: p.group_count,
-            rating100: p.rating100,
-            details: p.details,
-            deathDate: p.death_date,
-            hairColor: p.hair_color,
-            weight: p.weight,
-            tagIds: p.tags.map((t) => t.id).toList(),
-            tagNames: p.tags.map((t) => t.name).toList(),
-          ),
-        )
+    return result.parsedData!.findPerformers.performers
+        .map(_mapPerformer)
         .toList();
-
-    return performers;
   }
 
   Future<QueryResult<Query$FindPerformers>> _runFindPerformers({
@@ -291,47 +251,50 @@ class GraphQLPerformerRepository {
     );
   }
 
+  Performer _mapPerformer(Fragment$PerformerData p) => Performer(
+    id: p.id,
+    name: p.name,
+    disambiguation: p.disambiguation,
+    urls: p.urls ?? [],
+    gender: p.gender?.name,
+    birthdate: p.birthdate,
+    ethnicity: p.ethnicity,
+    country: p.country,
+    eyeColor: p.eye_color,
+    heightCm: p.height_cm,
+    measurements: p.measurements,
+    fakeTits: p.fake_tits,
+    penisLength: p.penis_length,
+    circumcised: p.circumcised?.name,
+    tattoos: p.tattoos,
+    piercings: p.piercings,
+    aliasList: p.alias_list,
+    favorite: p.favorite,
+    imagePath: resolveGraphqlMediaUrl(
+      rawUrl: p.image_path,
+      graphqlEndpoint: _graphqlEndpoint,
+    ),
+    sceneCount: p.scene_count,
+    imageCount: p.image_count,
+    galleryCount: p.gallery_count,
+    groupCount: p.group_count,
+    rating100: p.rating100,
+    details: p.details,
+    deathDate: p.death_date,
+    hairColor: p.hair_color,
+    weight: p.weight,
+    tagIds: p.tags.map((t) => t.id).toList(),
+    tagNames: p.tags.map((t) => t.name).toList(),
+  );
+
   Performer _mapPerformerDetail(
     Fragment$PerformerDetailCore p, {
     required String? careerStart,
     required String? careerEnd,
   }) {
-    return Performer(
-      id: p.id,
-      name: p.name,
-      disambiguation: p.disambiguation,
-      urls: p.urls ?? [],
-      gender: p.gender?.name,
-      birthdate: p.birthdate,
-      ethnicity: p.ethnicity,
-      country: p.country,
-      eyeColor: p.eye_color,
-      heightCm: p.height_cm,
-      measurements: p.measurements,
-      fakeTits: p.fake_tits,
-      penisLength: p.penis_length,
-      circumcised: p.circumcised?.name,
+    return _mapPerformer(p).copyWith(
       careerStart: careerStart,
       careerEnd: careerEnd,
-      tattoos: p.tattoos,
-      piercings: p.piercings,
-      aliasList: p.alias_list,
-      favorite: p.favorite,
-      imagePath: resolveGraphqlMediaUrl(
-        rawUrl: p.image_path,
-        graphqlEndpoint: _graphqlEndpoint,
-      ),
-      sceneCount: p.scene_count,
-      imageCount: p.image_count,
-      galleryCount: p.gallery_count,
-      groupCount: p.group_count,
-      rating100: p.rating100,
-      details: p.details,
-      deathDate: p.death_date,
-      hairColor: p.hair_color,
-      weight: p.weight,
-      tagIds: p.tags.map((t) => t.id).toList(),
-      tagNames: p.tags.map((t) => t.name).toList(),
       oCounter: p.o_counter,
       customFields: p.custom_fields,
       stashIds: [

@@ -38,26 +38,7 @@ class GraphQLTagRepository {
 
     validateGraphQLResult(result);
 
-    final tags = result.parsedData!.findTags.tags
-        .map(
-          (t) => Tag(
-            id: t.id,
-            name: t.name,
-            description: t.description,
-            imagePath: resolveGraphqlMediaUrl(
-              rawUrl: t.image_path,
-              graphqlEndpoint: _graphqlEndpoint,
-            ),
-            sceneCount: t.scene_count,
-            imageCount: t.image_count,
-            galleryCount: t.gallery_count,
-            performerCount: t.performer_count,
-            favorite: t.favorite,
-          ),
-        )
-        .toList();
-
-    return tags;
+    return result.parsedData!.findTags.tags.map(_mapTag).toList();
   }
 
   Future<QueryResult<Query$FindTags>> _runFindTags({
@@ -117,6 +98,21 @@ class GraphQLTagRepository {
     );
   }
 
+  Tag _mapTag(Fragment$TagData t) => Tag(
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    imagePath: resolveGraphqlMediaUrl(
+      rawUrl: t.image_path,
+      graphqlEndpoint: _graphqlEndpoint,
+    ),
+    sceneCount: t.scene_count,
+    imageCount: t.image_count,
+    galleryCount: t.gallery_count,
+    performerCount: t.performer_count,
+    favorite: t.favorite,
+  );
+
   Future<Tag> getTagById(String id, {bool refresh = false}) async {
     final result = await _client.query$FindTag(
       Options$Query$FindTag(
@@ -129,19 +125,7 @@ class GraphQLTagRepository {
     final t = result.parsedData!.findTag;
     if (t == null) throw StateError('Tag not found');
 
-    return Tag(
-      id: t.id,
-      name: t.name,
-      description: t.description,
-      imagePath: resolveGraphqlMediaUrl(
-        rawUrl: t.image_path,
-        graphqlEndpoint: _graphqlEndpoint,
-      ),
-      sceneCount: t.scene_count,
-      imageCount: t.image_count,
-      galleryCount: t.gallery_count,
-      performerCount: t.performer_count,
-      favorite: t.favorite,
+    return _mapTag(t).copyWith(
       aliases: t.aliases,
       parents: [
         for (final parent in t.parents)
