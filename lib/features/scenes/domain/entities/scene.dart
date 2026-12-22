@@ -53,6 +53,17 @@ abstract class Scene with _$Scene implements PlaybackItem {
   factory Scene.fromJson(Map<String, dynamic> json) => _$SceneFromJson(json);
 }
 
+/// Saved position to resume [scene] from, or null when it is too close to the
+/// start or end to be worth resuming.
+Duration? sceneResumePosition(Scene scene) {
+  final resume = scene.resumeTime ?? 0;
+  if (resume <= 0) return null;
+  final total = scene.files.firstOrNull?.duration ?? 0;
+  // Without duration metadata, trust the saved position.
+  if (total > 0 && (resume < total * 0.1 || resume > total * 0.9)) return null;
+  return Duration(milliseconds: (resume * 1000).round());
+}
+
 /// The primary file length for players whose stream cannot report a duration.
 Duration? sceneFileDuration(Scene scene) {
   final seconds = scene.files.firstOrNull?.duration;

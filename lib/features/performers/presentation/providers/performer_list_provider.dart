@@ -8,11 +8,11 @@ import '../../domain/entities/performer_filter.dart' as domain;
 import '../../data/repositories/graphql_performer_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'performer_list_provider.g.dart';
 
@@ -25,35 +25,12 @@ final performerRepositoryProvider = Provider<GraphQLPerformerRepository>((ref) {
 final performerRandomSeedProvider = listRandomSeedProvider('performer');
 
 @Riverpod(keepAlive: true)
-class PerformerSort extends _$PerformerSort {
-  static const _sortKey = 'performer_sort_field';
-  static const _descKey = 'performer_sort_descending';
+class PerformerSort extends _$PerformerSort with SavedListSort {
+  @override
+  String get listName => 'performer';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'name';
-    final descending = prefs.getBool(_descKey) ?? false;
-
-    final seed = sort == 'random'
-        ? ref.read(performerRandomSeedProvider)
-        : null;
-
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random'
-        ? ref.read(performerRandomSeedProvider)
-        : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'name', descending: false);
 }
 
 @Riverpod(keepAlive: true)
@@ -71,24 +48,12 @@ class PerformerFilterState extends _$PerformerFilterState {
   @override
   domain.PerformerFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return domain.PerformerFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'performer_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return domain.PerformerFilter.empty();
-      }
-    }
-    return domain.PerformerFilter.empty();
+    return readSavedFilter(
+          prefs,
+          _storageKey,
+          domain.PerformerFilter.fromJson,
+        ) ??
+        domain.PerformerFilter.empty();
   }
 
   void update(domain.PerformerFilter filter) => state = filter;

@@ -212,24 +212,9 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
       if (choice != null && mounted) {
         final mediaHeaders = ref.read(mediaHeadersProvider);
         final currentPlayerState = ref.read(playerStateProvider);
-        final resumeSec = widget.scene.resumeTime;
-        Duration? resumePosition;
-        if (currentPlayerState.resumePlayPosition &&
-            resumeSec != null &&
-            resumeSec > 0) {
-          final totalDuration = widget.scene.files.firstOrNull?.duration ?? 0.0;
-          if (totalDuration > 0) {
-            final percentage = resumeSec / totalDuration;
-            if (percentage >= 0.1 && percentage <= 0.9) {
-              resumePosition = Duration(
-                milliseconds: (resumeSec * 1000).round(),
-              );
-            }
-          } else {
-            // Fallback if no duration metadata is available
-            resumePosition = Duration(milliseconds: (resumeSec * 1000).round());
-          }
-        }
+        final resumePosition = currentPlayerState.resumePlayPosition
+            ? sceneResumePosition(widget.scene)
+            : null;
 
         await ref
             .read(playerStateProvider.notifier)

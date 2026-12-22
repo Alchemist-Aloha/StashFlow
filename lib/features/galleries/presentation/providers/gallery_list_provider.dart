@@ -8,12 +8,12 @@ import '../../domain/entities/gallery_filter.dart';
 import '../../data/repositories/graphql_gallery_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'gallery_list_provider.g.dart';
 
@@ -25,31 +25,12 @@ final galleryRepositoryProvider = Provider<GraphQLGalleryRepository>((ref) {
 final galleryRandomSeedProvider = listRandomSeedProvider('gallery');
 
 @Riverpod(keepAlive: true)
-class GallerySort extends _$GallerySort {
-  static const _sortKey = 'gallery_sort_field';
-  static const _descKey = 'gallery_sort_descending';
+class GallerySort extends _$GallerySort with SavedListSort {
+  @override
+  String get listName => 'gallery';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'path';
-    final descending = prefs.getBool(_descKey) ?? false;
-
-    final seed = sort == 'random' ? ref.read(galleryRandomSeedProvider) : null;
-
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random' ? ref.read(galleryRandomSeedProvider) : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'path', descending: false);
 }
 
 @Riverpod(keepAlive: true)
@@ -67,24 +48,8 @@ class GalleryFilterState extends _$GalleryFilterState {
   @override
   GalleryFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonStr = prefs.getString(_filterKey);
-    if (jsonStr != null) {
-      try {
-        return GalleryFilter.fromJson(
-          jsonDecode(jsonStr) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'gallery_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return GalleryFilter.empty();
-      }
-    }
-    return GalleryFilter.empty();
+    return readSavedFilter(prefs, _filterKey, GalleryFilter.fromJson) ??
+        GalleryFilter.empty();
   }
 
   void update(GalleryFilter filter) => state = filter;
@@ -103,16 +68,7 @@ class GalleryOrganizedOnly extends _$GalleryOrganizedOnly {
   @override
   OrganizedFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final val = prefs.getString(_organizedKey);
-    return OrganizedFilter.values.firstWhere(
-      (e) => e.name == val,
-      orElse: () {
-        // Fallback for migration
-        final oldVal = prefs.getBool('gallery_organized_only');
-        if (oldVal == true) return OrganizedFilter.organized;
-        return OrganizedFilter.all;
-      },
-    );
+    return readSavedOrganized(prefs, 'gallery');
   }
 
   void set(OrganizedFilter value) => state = value;

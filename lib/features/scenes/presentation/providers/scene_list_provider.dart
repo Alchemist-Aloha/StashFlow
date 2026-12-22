@@ -10,6 +10,7 @@ import '../../domain/entities/scene_filter.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
@@ -42,30 +43,12 @@ class SceneListRandomReturn extends Notifier<bool> {
 }
 
 @Riverpod(keepAlive: true)
-class SceneSort extends _$SceneSort {
-  static const _sortKey = 'scene_sort_field';
-  static const _descKey = 'scene_sort_descending';
+class SceneSort extends _$SceneSort with SavedListSort {
+  @override
+  String get listName => 'scene';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'date';
-    final descending = prefs.getBool(_descKey) ?? true;
-
-    final seed = sort == 'random' ? ref.read(sceneRandomSeedProvider) : null;
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random' ? ref.read(sceneRandomSeedProvider) : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'date', descending: true);
 }
 
 @Riverpod(keepAlive: true)
@@ -83,24 +66,8 @@ class SceneFilterState extends _$SceneFilterState {
   @override
   SceneFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return SceneFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'scene_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return SceneFilter.empty();
-      }
-    }
-    return SceneFilter.empty();
+    return readSavedFilter(prefs, _storageKey, SceneFilter.fromJson) ??
+        SceneFilter.empty();
   }
 
   void update(SceneFilter filter) => state = filter;
@@ -119,16 +86,7 @@ class SceneOrganizedOnly extends _$SceneOrganizedOnly {
   @override
   OrganizedFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final val = prefs.getString(_organizedKey);
-    return OrganizedFilter.values.firstWhere(
-      (e) => e.name == val,
-      orElse: () {
-        // Fallback for migration
-        final oldVal = prefs.getBool('scene_organized_only');
-        if (oldVal == true) return OrganizedFilter.organized;
-        return OrganizedFilter.all;
-      },
-    );
+    return readSavedOrganized(prefs, 'scene');
   }
 
   void set(OrganizedFilter value) => state = value;

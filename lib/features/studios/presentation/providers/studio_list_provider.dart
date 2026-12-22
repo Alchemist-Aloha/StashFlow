@@ -8,11 +8,11 @@ import '../../domain/entities/studio_filter.dart' as domain;
 import '../../data/repositories/graphql_studio_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'studio_list_provider.g.dart';
 
@@ -24,31 +24,12 @@ final studioRepositoryProvider = Provider<GraphQLStudioRepository>((ref) {
 final studioRandomSeedProvider = listRandomSeedProvider('studio');
 
 @Riverpod(keepAlive: true)
-class StudioSort extends _$StudioSort {
-  static const _sortKey = 'studio_sort_field';
-  static const _descKey = 'studio_sort_descending';
+class StudioSort extends _$StudioSort with SavedListSort {
+  @override
+  String get listName => 'studio';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'name';
-    final descending = prefs.getBool(_descKey) ?? false;
-
-    final seed = sort == 'random' ? ref.read(studioRandomSeedProvider) : null;
-
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random' ? ref.read(studioRandomSeedProvider) : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'name', descending: false);
 }
 
 @Riverpod(keepAlive: true)
@@ -66,24 +47,8 @@ class StudioFilterState extends _$StudioFilterState {
   @override
   domain.StudioFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return domain.StudioFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'studio_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return domain.StudioFilter.empty();
-      }
-    }
-    return domain.StudioFilter.empty();
+    return readSavedFilter(prefs, _storageKey, domain.StudioFilter.fromJson) ??
+        domain.StudioFilter.empty();
   }
 
   void update(domain.StudioFilter filter) => state = filter;
