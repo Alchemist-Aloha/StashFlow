@@ -125,10 +125,18 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   late final AudioFocusController _focus;
   late final PlaybackActivity _activity;
   late final PlaybackSources<Scene> _sources = ScenePlaybackSources(ref);
-  late final PlaybackPreloader<Scene> _preloader;
+  late final PlaybackPreloader<Scene> _nextPreloader;
+  late final PlaybackPreloader<Scene> _previousPreloader;
 
   @visibleForTesting
-  PlaybackPreloader<Scene> get preloader => _preloader;
+  PlaybackPreloader<Scene> get nextPreloader => _nextPreloader;
+
+  @visibleForTesting
+  PlaybackPreloader<Scene> get previousPreloader => _previousPreloader;
+
+  /// What the active player was opened with, if it can be kept for later. Null
+  /// for transcodes, feed players and players that reported an error.
+  ({String url, String settings})? _reusable;
 
   int _playSceneGeneration = 0;
 
@@ -171,15 +179,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       ),
     );
 
-    _preloader = PlaybackPreloader(
+    PlaybackPreloader<Scene> createPreloader() => PlaybackPreloader(
       _sources,
       createSession: _sessionController.createSession,
       startOf: savedPositionOf,
-      settings: () {
-        final store = PlayerSettingsStore(ref.read(sharedPreferencesProvider));
-        final video = store.loadVideoConfiguration();
-        return '${store.loadMpvProperties()} ${video.vo} ${video.hwdec}';
-      },
+      settings: _playerSettings,
       open: (session, scene, source, start) => _openMedia(
         session.player,
         scene,
@@ -189,6 +193,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         preload: true,
       ),
     );
+    _nextPreloader = createPreloader();
+    _previousPreloader = createPreloader();
 
     _activity = ScenePlaybackActivity(ref);
     _activityTracker = PlaybackActivityTracker(
@@ -202,7 +208,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     );
     ref.onDispose(() {
       WidgetsBinding.instance.removeObserver(this);
-      _preloader.cancel();
+      _cancelPreloads();
       _focus.dispose();
       PipMode.isInPipMode.removeListener(_pip.onPipModeChanged);
       PipMode.clearWindowedHandlers();
@@ -270,7 +276,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     // follow the remote renderer instead of the local player's ticks.
     ref.listen(castServiceProvider, (previous, next) {
       if (!next.isCasting) return;
-      _preloader.cancel();
+      _cancelPreloads();
       if (previous?.isCasting != true) _focus.release();
       final sceneId = state.activeScene?.id;
       if (sceneId != null) {
@@ -765,30 +771,57 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     unawaited(_loadQueuePast(activeId));
   }
 
-  /// Opens the next scene in a paused player once the current one has enough
-  /// buffered not to compete with it. Runs on every playback tick.
+  /// Fingerprint of the settings that only apply to a new player.
+  String _playerSettings() {
+    final video = _settingsStore.loadVideoConfiguration();
+    return '${_settingsStore.loadMpvProperties()} ${video.vo} ${video.hwdec}';
+  }
+
+  void _cancelPreloads() {
+    _nextPreloader.cancel();
+    _previousPreloader.cancel();
+  }
+
+  /// The feed opens its own neighbours; browsers limit media connections.
+  bool get _keepsNeighbours =>
+      !kIsWeb &&
+      !state.completionHandledByFeed &&
+      !ref.read(castServiceProvider).isCasting;
+
+  bool get _isInBackground => const {
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.detached,
+  }.contains(_lifecycle.appState);
+
+  /// Keeps the scenes around the active one in paused players, opening them
+  /// once the current one has enough buffered not to compete with it. The next
+  /// scene goes first. Runs on every playback tick.
   void _syncPreload(Player player) {
     final activeId = state.activeScene?.id;
-    // The feed opens its own neighbours; browsers limit media connections.
-    final next =
-        kIsWeb ||
-            state.completionHandledByFeed ||
-            ref.read(castServiceProvider).isCasting
-        ? null
-        : ref.read(playbackQueueProvider).activeQueue.successor(activeId);
-    if (next == null) {
-      _preloader.cancel();
+    final queue = _keepsNeighbours
+        ? ref.read(playbackQueueProvider).activeQueue
+        : null;
+    final next = queue?.successor(activeId);
+    var previous = queue?.adjacent(activeId, -1);
+    if (previous?.id == next?.id || previous?.id == activeId) previous = null;
+    if (_nextPreloader.itemId != next?.id) _nextPreloader.cancel();
+    if (_previousPreloader.itemId != previous?.id) _previousPreloader.cancel();
+
+    final PlaybackPreloader<Scene> preloader;
+    final Scene target;
+    if (next != null && _nextPreloader.itemId == null) {
+      (preloader, target) = (_nextPreloader, next);
+    } else if (previous != null &&
+        _previousPreloader.itemId == null &&
+        !_nextPreloader.isLoading) {
+      (preloader, target) = (_previousPreloader, previous);
+    } else {
       return;
     }
-    if (_preloader.itemId == next.id) return;
-    _preloader.cancel();
     if (_queueTransition != null ||
         _firstFrameLoggedSceneId != activeId ||
-        const {
-          AppLifecycleState.hidden,
-          AppLifecycleState.paused,
-          AppLifecycleState.detached,
-        }.contains(_lifecycle.appState)) {
+        _isInBackground) {
       return;
     }
     final media = player.state;
@@ -799,8 +832,59 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
             media.buffer >= media.duration - const Duration(seconds: 1)) ||
         (media.playing &&
             _sinceBuffering.elapsed >= const Duration(seconds: 15))) {
-      unawaited(_preloader.start(next));
+      unawaited(preloader.start(target));
     }
+  }
+
+  /// Keeps the active player for the way back when its scene is next to
+  /// [scene], which is about to replace it. Null when it must be disposed.
+  void Function(PlaybackSession session)? _retainFor(Scene scene) {
+    final outgoing = state.activeScene;
+    final reusable = _reusable;
+    if (outgoing == null ||
+        reusable == null ||
+        outgoing.id == scene.id ||
+        _firstFrameLoggedSceneId != outgoing.id ||
+        !_keepsNeighbours ||
+        _isInBackground) {
+      return null;
+    }
+    final queue = ref.read(playbackQueueProvider).activeQueue;
+    final preloader = queue.adjacent(scene.id, -1)?.id == outgoing.id
+        ? _previousPreloader
+        : queue.adjacent(scene.id, 1)?.id == outgoing.id
+        ? _nextPreloader
+        : null;
+    if (preloader == null) return null;
+    return (session) {
+      // A stop or cast can begin while the old surface is being detached.
+      if (!ref.mounted || _reusable != reusable || !_keepsNeighbours) {
+        unawaited(session.player.dispose());
+        return;
+      }
+      unawaited(
+        preloader.keep(
+          outgoing.id,
+          session,
+          url: reusable.url,
+          settings: reusable.settings,
+          start: savedPositionOf(outgoing),
+          park: _park,
+        ),
+      );
+    };
+  }
+
+  /// Pauses a player that just played, ready to play again from [start].
+  Future<void> _park(PlaybackSession session, Duration? start) async {
+    final player = session.player;
+    final settings = _settingsStore;
+    await player.pause();
+    if (isTestMode) return;
+    await settings.limitPreloadCache(player);
+    // A newly opened player has normal speed too.
+    await player.setRate(1);
+    await player.seek(start ?? Duration.zero);
   }
 
   Future<void> _openMedia(
@@ -968,9 +1052,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       );
     }
 
+    final preloader = _previousPreloader.itemId == scene.id
+        ? _previousPreloader
+        : _nextPreloader;
     final preloadAttempted =
-        _preloader.itemId == scene.id &&
-        streamSourceKind(streamUrl) == 'direct';
+        preloader.itemId == scene.id && streamSourceKind(streamUrl) == 'direct';
     final startupToken = ++_playSceneGeneration;
     late Player player;
     late VideoController videoController;
@@ -983,12 +1069,14 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       }
 
       final prepared = attempt == 0
-          ? _preloader.take(
+          ? preloader.take(
               scene.id,
               url: effectiveStreamUrl,
               start: initialPosition,
             )
           : null;
+      // Whatever is left belongs to other neighbours and would only compete.
+      if (attempt == 0) _cancelPreloads();
       final previousPlayer = attempt > 0 ? player : null;
       final previousController = attempt > 0 ? videoController : null;
       if (prepared != null) {
@@ -1004,6 +1092,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         await _disposeControllers(
           keepAudioFocus: true,
           inBackground: prepared != null,
+          retain: _retainFor(scene),
         );
       } else if (attempt > 0) {
         await _disposeControllers(
@@ -1034,6 +1123,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         ..start();
       startupPlayToken = _focus.playToken;
       _activeSceneRef = scene;
+      _reusable = streamSourceKind(effectiveStreamUrl) == 'direct'
+          ? (url: effectiveStreamUrl, settings: _playerSettings())
+          : null;
       _firstFrameLoggedSceneId = null;
       _progressedSceneId = null;
       _lastIsPlaying = null;
@@ -1171,6 +1263,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           onTick: _videoListener,
           onCompleted: _handleVideoFinished,
           onError: (error) {
+            _reusable = null;
             AppLogStore.instance.add(
               'provider player error scene=${scene.id} error=$error',
               source: 'player_provider',
@@ -1291,6 +1384,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     }
 
     _activeSceneRef = scene;
+    _reusable = null;
     _startup = null;
     _sinceBuffering
       ..reset()
@@ -1422,15 +1516,18 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
               state == AppLifecycleState.detached,
         );
     _lifecycle.onAppStateChanged(state);
-    // A paused background app has no use for a second decoder.
+    // A paused background app has no use for more decoders.
     if (state == AppLifecycleState.paused &&
         !this.state.enableBackgroundPlayback) {
-      _preloader.cancel();
+      _cancelPreloads();
     }
   }
 
   @override
-  void didHaveMemoryPressure() => _preloader.giveUp();
+  void didHaveMemoryPressure() {
+    _nextPreloader.giveUp();
+    _previousPreloader.giveUp();
+  }
 
   Future<void> _handleMediaPauseCommand() async {
     if (ref.read(castServiceProvider).isCasting) {
@@ -1501,8 +1598,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   Future<void> _stop({bool dismissNotification = true}) async {
     _queueTransition = null;
+    _reusable = null;
     if (ref.mounted) {
-      _preloader.cancel();
+      _cancelPreloads();
       final castState = ref.read(castServiceProvider);
       if (castState.isCasting) {
         unawaited(ref.read(castServiceProvider.notifier).stopCasting());
@@ -1552,6 +1650,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     VideoController? controller,
     bool keepAudioFocus = false,
     bool inBackground = false,
+    void Function(PlaybackSession session)? retain,
   }) async {
     if (keepAudioFocus) {
       _focus.handoff();
@@ -1578,6 +1677,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
     await _sessionController.disposeSession(
       inBackground: inBackground,
+      retain: retain,
       isTestMode: isTestMode,
       fallbackPlayer: player ?? (ref.mounted ? state.player : null),
       beforePlayerDispose: () async {
@@ -1603,7 +1703,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       },
     );
 
-    if (!isTestMode) {
+    // A handoff plays on at once, or stops and releases it there.
+    if (!isTestMode && !keepAudioFocus) {
       await WakelockPlus.disable();
     }
   }

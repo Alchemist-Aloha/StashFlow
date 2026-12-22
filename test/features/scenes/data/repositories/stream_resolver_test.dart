@@ -93,8 +93,15 @@ void main() {
     expect((await resolve(scene))?.label, 'HLS');
     expect((await resolve(scene))?.label, 'HLS');
     expect(requests, 2);
-    await resolve(scene.copyWith(id: '2'));
-    expect(requests, 3);
+    for (final id in ['2', '3', '1', '2', '3']) {
+      await resolve(scene.copyWith(id: id));
+    }
+    expect(requests, 4, reason: 'three neighbours stay looked up');
+    await resolve(scene.copyWith(id: '4'));
+    await resolve(scene.copyWith(id: '3'));
+    expect(requests, 5);
+    await resolve(scene);
+    expect(requests, 6, reason: 'the oldest one was dropped');
   });
 
   test('classifies Stash stream URLs by source kind', () {

@@ -607,37 +607,37 @@ void main() {
     test('waits for a buffer, then Next takes the opened player', () async {
       await open('https://example.test/scene/stream');
       await tick(buffer: 60, video: false);
-      expect(notifier.preloader.itemId, isNull, reason: 'no frame yet');
+      expect(notifier.nextPreloader.itemId, isNull, reason: 'no frame yet');
       await tick(buffer: 8);
-      expect(notifier.preloader.itemId, isNull, reason: 'thin buffer');
+      expect(notifier.nextPreloader.itemId, isNull, reason: 'thin buffer');
       await tick(buffer: 20);
-      expect(notifier.preloader.itemId, '2');
+      expect(notifier.nextPreloader.itemId, '2');
 
       expect(await notifier.playNext(), isTrue);
       final state = container.read(playerStateProvider);
       expect(state.activeScene?.id, '2');
       expect(state.prewarmSucceeded, isTrue);
-      expect(notifier.preloader.itemId, isNull);
+      expect(notifier.nextPreloader.itemId, isNull);
     });
 
     test('drops the player when its scene is no longer next', () async {
       await open('https://example.test/scene/stream');
       await tick(buffer: 20);
-      expect(notifier.preloader.itemId, '2');
+      expect(notifier.nextPreloader.itemId, '2');
       container.read(playbackQueueProvider.notifier).setSequence([
         scenes[0],
         scenes[2],
       ], 0);
       await tick(buffer: 20);
-      expect(notifier.preloader.itemId, '3');
+      expect(notifier.nextPreloader.itemId, '3');
       notifier.stop();
-      expect(notifier.preloader.itemId, isNull);
+      expect(notifier.nextPreloader.itemId, isNull);
     });
 
     test('a transcode is not opened ahead', () async {
       await open('https://example.test/scene/stream.mp4');
       await tick(buffer: 20);
-      expect(notifier.preloader.itemId, '2');
+      expect(notifier.nextPreloader.itemId, '2');
       expect(await notifier.playNext(), isTrue);
       final state = container.read(playerStateProvider);
       expect(state.activeScene?.id, '2');

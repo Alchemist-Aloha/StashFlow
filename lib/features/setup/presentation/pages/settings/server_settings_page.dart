@@ -18,7 +18,9 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resol
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/scene_navigation.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/connection_provider.dart';
 import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';
@@ -55,6 +57,9 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
     ref.invalidate(sceneListProvider);
     ref.invalidate(sceneDetailsProvider);
     ref.invalidate(streamResolverProvider);
+    // IDs repeat across servers, so no scene of the old one may be reused.
+    ref.invalidate(playbackQueueProvider);
+    ref.invalidate(sceneRandomNavigationProvider);
 
     ref.invalidate(performerListProvider);
     ref.invalidate(performerDetailsProvider);

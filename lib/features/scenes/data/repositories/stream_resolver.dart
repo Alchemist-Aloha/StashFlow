@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:graphql/client.dart';
 
@@ -115,10 +117,10 @@ final sceneStreamsProvider = FutureProvider.autoDispose
 /// Resolves the scene stream matching the default source preference, falling
 /// back to Stash's direct stream when that kind is unavailable.
 ///
-/// The last lookup is kept, so a scene looked up ahead starts without another
-/// request.
+/// The last three lookups are kept, so the scenes looked up on either side of
+/// the current one start without another request.
 final streamResolverProvider = Provider<StreamResolver>((ref) {
-  ({Object key, Future<List<StreamChoice>> streams})? last;
+  final recent = <Object, Future<List<StreamChoice>>>{};
   return (scene) async {
     final direct = await resolvePreferredStream(scene);
     final prefs = ref.read(sharedPreferencesProvider);
@@ -130,11 +132,12 @@ final streamResolverProvider = Provider<StreamResolver>((ref) {
       ref.read(serverUrlProvider),
       ref.read(serverApiKeyProvider),
     );
-    if (last?.key != key) {
-      last = (key: key, streams: fetchSceneStreams(ref, scene.id));
-    }
+    // Reinserting moves a used lookup to the end, away from eviction.
+    final lookup = recent[key] =
+        recent.remove(key) ?? fetchSceneStreams(ref, scene.id);
+    if (recent.length > 3) unawaited(recent.remove(recent.keys.first));
     try {
-      final streams = await last!.streams;
+      final streams = await lookup;
       final resolution =
           prefs.getString(defaultStreamResolutionKey) ?? 'ORIGINAL';
       return pickStreamResolution(
@@ -144,7 +147,7 @@ final streamResolverProvider = Provider<StreamResolver>((ref) {
           ) ??
           direct;
     } on Object catch (e) {
-      if (last?.key == key) last = null;
+      if (identical(recent[key], lookup)) unawaited(recent.remove(key));
       AppLogStore.instance.add(
         'sceneStreams failed scene=${scene.id}: $e',
         source: 'stream_resolver',

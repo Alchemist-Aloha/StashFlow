@@ -182,6 +182,34 @@ void main() {
       expect(events, ['detach', 'dispose']);
     });
 
+    test('disposeSession hands over a retained session it owns', () async {
+      final sessionController = PlaybackSessionController(
+        createPlayer: () => player1,
+        createVideoController: (_) => controller1,
+      )..createOwnedSession();
+      final events = <Object>[];
+
+      await sessionController.disposeSession(
+        isTestMode: false,
+        beforePlayerDispose: () async => events.add('detach'),
+        retain: (session) => events.add(session.player),
+        log: (_) {},
+      );
+      expect(events, ['detach', player1]);
+      expect(sessionController.player, isNull);
+      verifyNever(player1.dispose());
+
+      // A borrowed player still belongs to its feed.
+      sessionController.adoptBorrowedSession(player2, controller2);
+      await sessionController.disposeSession(
+        isTestMode: false,
+        retain: (session) => events.add(session.player),
+        log: (_) {},
+      );
+      expect(events, hasLength(2));
+      verify(player2.pause()).called(1);
+    });
+
     test('disposeSession pauses borrowed controller', () async {
       final sessionController = PlaybackSessionController(
         createPlayer: () => player1,

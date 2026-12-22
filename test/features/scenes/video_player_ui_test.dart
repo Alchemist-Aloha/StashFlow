@@ -600,6 +600,67 @@ void main() {
     expect(tester.getTopLeft(find.byType(SceneVideoPlayer)).dy, equals(24));
   });
 
+  testWidgets('SceneDetailsPage shows the queue copy while details load', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final repo = _SlowDetailsRepository();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        sceneRepositoryProvider.overrideWithValue(repo),
+        desktopCapabilitiesProvider.overrideWithValue(true),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(playbackQueueProvider.notifier).setSequence([testScene], 0);
+    Object? edited;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.lightTheme,
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => SceneDetailsPage(sceneId: testScene.id),
+              ),
+              GoRoute(
+                path: '/scenes/scene/:id/edit',
+                builder: (_, state) {
+                  edited = state.extra;
+                  return const SizedBox();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final player = tester.state(find.byType(SceneVideoPlayer));
+    expect(find.text('Test Scene'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('scene_action_edit')));
+    await tester.tap(find.byKey(const Key('scene_action_edit')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(edited, isNull, reason: 'the copy has no details to edit');
+
+    final loaded = testScene.copyWith(details: 'Loaded details');
+    repo.details.complete(loaded);
+    await tester.pump();
+    expect(find.text('Loaded details', skipOffstage: false), findsOneWidget);
+    expect(tester.state(find.byType(SceneVideoPlayer)), same(player));
+    await tester.pump(const Duration(seconds: 1));
+    expect(edited, loaded);
+  });
+
   testWidgets('SceneDetailsPage two-column panel spans only the left column', (
     tester,
   ) async {
@@ -1746,4 +1807,12 @@ class _TestMediaPlayerState extends Mock implements mk.PlayerState {
 
   @override
   bool get playing => true;
+}
+
+class _SlowDetailsRepository extends MockGraphQLSceneRepository {
+  final details = Completer<Scene>();
+
+  @override
+  Future<Scene> getSceneById(String id, {bool refresh = false}) =>
+      details.future;
 }

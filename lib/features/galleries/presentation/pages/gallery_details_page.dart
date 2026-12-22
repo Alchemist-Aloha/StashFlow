@@ -180,6 +180,8 @@ class _GalleryDetailsPageState extends ConsumerState<GalleryDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final galleryAsync = ref.watch(galleryDetailsProvider(widget.galleryId));
+    // Load the linked scenes beside the details, which render them later.
+    ref.listen(galleryScenesProvider(widget.galleryId), (_, _) {});
 
     final gallery = galleryAsync.value;
 

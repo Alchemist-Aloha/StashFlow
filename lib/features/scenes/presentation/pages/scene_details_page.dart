@@ -112,6 +112,33 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   );
   TvFocusScopeNode? _tvSceneFocusScopeNode;
 
+  /// The copy of this page's scene that was already loaded elsewhere, shown
+  /// until the details arrive. It lacks details, markers and groups.
+  Scene? _listCopy;
+
+  Scene? _findListCopy() {
+    if (_listCopy?.id == widget.sceneId) return _listCopy;
+    final active = ref.read(playerStateProvider).activeScene;
+    return _listCopy = [
+      ?active,
+      for (final queue in ref.read(playbackQueueProvider).queues.values)
+        ...queue.sequence,
+      ?ref.read(sceneRandomNavigationProvider).lastOpened,
+    ].where((scene) => scene.id == widget.sceneId).firstOrNull;
+  }
+
+  /// Edits the loaded scene: saving the list's copy would clear what it lacks.
+  Future<void> _openEditor() async {
+    final Scene scene;
+    try {
+      scene = await ref.read(sceneDetailsProvider(widget.sceneId).future);
+    } on Object {
+      return; // The page itself shows the failed load.
+    }
+    if (!mounted) return;
+    unawaited(context.push('/scenes/scene/${scene.id}/edit', extra: scene));
+  }
+
   void _swipeToScene(String sceneId, int delta) => unawaited(
     ref.read(playerStateProvider.notifier).playAdjacentTo(sceneId, delta),
   );
@@ -240,9 +267,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           TvQuickAction(
             icon: Icons.edit_outlined,
             label: context.l10n.common_edit,
-            onSelected: () => unawaited(
-              context.push('/scenes/scene/${scene.id}/edit', extra: scene),
-            ),
+            onSelected: () => unawaited(_openEditor()),
           ),
         ],
       ),
@@ -265,6 +290,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   Widget build(BuildContext context) {
     final isAndroidTv = ref.watch(androidTvModeProvider);
     final sceneAsync = ref.watch(sceneDetailsProvider(widget.sceneId));
+    final listCopy = sceneAsync.isLoading ? _findListCopy() : null;
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
     if (sceneAsync.hasValue) _maybeShowDetailsTip();
     final isVideoFullScreen = ref.watch(
@@ -286,14 +312,14 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
 
     final page = Scaffold(
-      floatingActionButton: !isAndroidTv && randomNavigationEnabled
-          ? sceneAsync.maybeWhen(
-              data: (_) => FloatingActionButton.small(
-                onPressed: () => _openRandomScene(context),
-                tooltip: context.l10n.random_scene,
-                child: const Icon(Icons.casino_outlined),
-              ),
-              orElse: () => null,
+      floatingActionButton:
+          !isAndroidTv &&
+              randomNavigationEnabled &&
+              (sceneAsync.hasValue || listCopy != null)
+          ? FloatingActionButton.small(
+              onPressed: () => _openRandomScene(context),
+              tooltip: context.l10n.random_scene,
+              child: const Icon(Icons.casino_outlined),
             )
           : null,
       body: SafeArea(
@@ -301,221 +327,220 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            return sceneAsync.when(
-              data: (scene) {
-                // Same 768 breakpoint as the header; portrait tablets stay single-column.
-                final useTwoColumns =
-                    isAndroidTv || constraints.maxWidth >= 768;
-                final relatedSections = [
-                  _buildTagsSection(context, scene),
-                  _buildMarkersSection(context, scene),
-                  _buildPerformersSection(context, scene),
-                  _buildGroupsSection(context, scene),
-                  _buildLinkedGalleriesSection(context, scene),
-                  _buildMoreFromStudioSection(context, scene),
-                  ..._buildMoreFromPerformersSections(context, scene),
-                ];
-                final panelSections = [
-                  _buildMainInfo(context, scene),
-                  if (!useTwoColumns) ...relatedSections,
-                ];
-                final bottomInset = MediaQuery.paddingOf(context).bottom;
+            Widget buildScene(Scene scene) {
+              // Same 768 breakpoint as the header; portrait tablets stay single-column.
+              final useTwoColumns = isAndroidTv || constraints.maxWidth >= 768;
+              final relatedSections = [
+                _buildTagsSection(context, scene),
+                _buildMarkersSection(context, scene),
+                _buildPerformersSection(context, scene),
+                _buildGroupsSection(context, scene),
+                _buildLinkedGalleriesSection(context, scene),
+                _buildMoreFromStudioSection(context, scene),
+                ..._buildMoreFromPerformersSections(context, scene),
+              ];
+              final panelSections = [
+                _buildMainInfo(context, scene),
+                if (!useTwoColumns) ...relatedSections,
+              ];
+              final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-                if (isAndroidTv) {
-                  final tvLeftColumn = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.all(
-                          context.dimensions.spacingSmall,
-                        ),
-                        child: TvFocusHighlight(
-                          key: const Key('tv_inline_video_focus'),
-                          focusNode: _tvInlineVideoFocusNode,
-                          autofocus: true,
-                          scaleOnFocus: 1.01,
-                          onTap: () => _enterFullscreenForScene(scene),
-                          onLongPress: () => _toggleInlinePlayPause(scene),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusMedium,
-                            ),
-                            child: ExcludeFocus(
-                              child: SceneVideoPlayer(
-                                key: _playerKey,
-                                scene: scene,
-                                autoPlayOnMount: widget.autoPlayOnMount,
-                                startPosition: widget.startPosition,
-                                maxHeight: constraints.maxHeight * 0.56,
-                              ),
+              if (isAndroidTv) {
+                final tvLeftColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.all(context.dimensions.spacingSmall),
+                      child: TvFocusHighlight(
+                        key: const Key('tv_inline_video_focus'),
+                        focusNode: _tvInlineVideoFocusNode,
+                        autofocus: true,
+                        scaleOnFocus: 1.01,
+                        onTap: () => _enterFullscreenForScene(scene),
+                        onLongPress: () => _toggleInlinePlayPause(scene),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMedium,
+                          ),
+                          child: ExcludeFocus(
+                            child: SceneVideoPlayer(
+                              key: _playerKey,
+                              scene: scene,
+                              autoPlayOnMount: widget.autoPlayOnMount,
+                              startPosition: widget.startPosition,
+                              maxHeight: constraints.maxHeight * 0.56,
                             ),
                           ),
                         ),
                       ),
-                      Expanded(
-                        child: _showInfoPanel
-                            ? SceneInfoPage(
-                                key: const Key('scene_info_panel'),
-                                scene: scene,
-                                onClose: () =>
-                                    setState(() => _showInfoPanel = false),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Padding(
-                                    key: const Key('scene_header_title'),
-                                    padding: EdgeInsets.fromLTRB(
-                                      context.dimensions.spacingMedium,
-                                      context.dimensions.spacingSmall,
-                                      context.dimensions.spacingMedium,
-                                      0,
-                                    ),
-                                    child: Text(
-                                      scene.displayTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.textTheme.headlineSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: context.colors.onSurface,
-                                          ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: DetailPageScrollView(
-                                      padding: EdgeInsets.only(
-                                        bottom: bottomInset,
-                                      ),
-                                      children: panelSections,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  );
-
-                  return FocusScope(
-                    node: _tvSceneFocusScopeNode ??= TvFocusScopeNode(
-                      debugLabel: 'tv_scene_details',
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 618,
-                          child: FocusTraversalGroup(child: tvLeftColumn),
-                        ),
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: context.colors.outline.withValues(alpha: 0.1),
-                        ),
-                        Expanded(
-                          flex: 382,
-                          child: FocusTraversalGroup(
-                            child: DetailPageScrollView(
-                              children: relatedSections,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                final panelLayout = _ScenePanelLayout(
-                  video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
-                    key: _playerKey,
-                    scene: scene,
-                    autoPlayOnMount: widget.autoPlayOnMount,
-                    startPosition: widget.startPosition,
-                    maxHeight: maxHeight,
-                    onVerticalDrag: onVerticalDrag,
-                  ),
-                  // The layout's handle overlays each panel's top padding.
-                  panel: (onDrag) => _showInfoPanel
-                      ? SceneInfoPage(
-                          key: const Key('scene_info_panel'),
-                          scene: scene,
-                          onClose: () => setState(() => _showInfoPanel = false),
-                          onHeaderVerticalDrag: onDrag,
-                        )
-                      : FrostedPanel(
-                          key: const Key('scene_details_panel'),
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(AppTheme.radiusExtraLarge),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // The title stays put while the rest scrolls and,
-                              // like the handle in its top padding, moves the panel.
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onVerticalDragUpdate: (details) =>
-                                    onDrag(details.delta.dy),
-                                child: Padding(
+                    Expanded(
+                      child: _showInfoPanel
+                          ? SceneInfoPage(
+                              key: const Key('scene_info_panel'),
+                              scene: scene,
+                              onClose: () =>
+                                  setState(() => _showInfoPanel = false),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
                                   key: const Key('scene_header_title'),
                                   padding: EdgeInsets.fromLTRB(
                                     context.dimensions.spacingMedium,
-                                    context.dimensions.spacingLarge,
+                                    context.dimensions.spacingSmall,
                                     context.dimensions.spacingMedium,
                                     0,
                                   ),
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        _buildTitle(
-                                          context,
-                                          scene,
-                                          isWide: constraints.maxWidth >= 768,
+                                  child: Text(
+                                    scene.displayTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.textTheme.headlineSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: context.colors.onSurface,
                                         ),
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: DetailPageScrollView(
-                                  padding: EdgeInsets.only(bottom: bottomInset),
-                                  children: panelSections,
+                                Expanded(
+                                  child: DetailPageScrollView(
+                                    padding: EdgeInsets.only(
+                                      bottom: bottomInset,
+                                    ),
+                                    children: panelSections,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
+                              ],
+                            ),
+                    ),
+                  ],
                 );
 
-                if (useTwoColumns) {
-                  return RefreshIndicator(
-                    onRefresh: _refreshScene,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Column: fixed video under the scene panel (61.8%)
-                        Expanded(flex: 618, child: panelLayout),
-                        // Divider
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: context.colors.outline.withValues(alpha: 0.1),
-                        ),
-                        // Right Column: Tags, Performers, Related Scenes (38.2%)
-                        Expanded(
-                          flex: 382,
+                return FocusScope(
+                  node: _tvSceneFocusScopeNode ??= TvFocusScopeNode(
+                    debugLabel: 'tv_scene_details',
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 618,
+                        child: FocusTraversalGroup(child: tvLeftColumn),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: context.colors.outline.withValues(alpha: 0.1),
+                      ),
+                      Expanded(
+                        flex: 382,
+                        child: FocusTraversalGroup(
                           child: DetailPageScrollView(
                             children: relatedSections,
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                }
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final panelLayout = _ScenePanelLayout(
+                video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
+                  key: _playerKey,
+                  scene: scene,
+                  autoPlayOnMount: widget.autoPlayOnMount,
+                  startPosition: widget.startPosition,
+                  maxHeight: maxHeight,
+                  onVerticalDrag: onVerticalDrag,
+                ),
+                // The layout's handle overlays each panel's top padding.
+                panel: (onDrag) => _showInfoPanel
+                    ? SceneInfoPage(
+                        key: const Key('scene_info_panel'),
+                        scene: scene,
+                        onClose: () => setState(() => _showInfoPanel = false),
+                        onHeaderVerticalDrag: onDrag,
+                      )
+                    : FrostedPanel(
+                        key: const Key('scene_details_panel'),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppTheme.radiusExtraLarge),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The title stays put while the rest scrolls and,
+                            // like the handle in its top padding, moves the panel.
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragUpdate: (details) =>
+                                  onDrag(details.delta.dy),
+                              child: Padding(
+                                key: const Key('scene_header_title'),
+                                padding: EdgeInsets.fromLTRB(
+                                  context.dimensions.spacingMedium,
+                                  context.dimensions.spacingLarge,
+                                  context.dimensions.spacingMedium,
+                                  0,
+                                ),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) =>
+                                      _buildTitle(
+                                        context,
+                                        scene,
+                                        isWide: constraints.maxWidth >= 768,
+                                      ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: DetailPageScrollView(
+                                padding: EdgeInsets.only(bottom: bottomInset),
+                                children: panelSections,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              );
 
+              if (useTwoColumns) {
                 return RefreshIndicator(
                   onRefresh: _refreshScene,
-                  child: panelLayout,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Left Column: fixed video under the scene panel (61.8%)
+                      Expanded(flex: 618, child: panelLayout),
+                      // Divider
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: context.colors.outline.withValues(alpha: 0.1),
+                      ),
+                      // Right Column: Tags, Performers, Related Scenes (38.2%)
+                      Expanded(
+                        flex: 382,
+                        child: DetailPageScrollView(children: relatedSections),
+                      ),
+                    ],
+                  ),
                 );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
+              }
+
+              return RefreshIndicator(
+                onRefresh: _refreshScene,
+                child: panelLayout,
+              );
+            }
+
+            return sceneAsync.when(
+              data: buildScene,
+              loading: () => listCopy == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : buildScene(listCopy),
               error: (err, stack) => ErrorStateView(
                 message: context.requestErrorMessage(err),
                 onRetry: () =>
@@ -824,7 +849,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           markerSeconds: _currentMarkerSeconds(scene),
         );
       case 'edit':
-        unawaited(context.push('/scenes/scene/${scene.id}/edit', extra: scene));
+        await _openEditor();
       case 'delete':
         await _showDeleteSceneDialog(scene);
       case 'refresh':
@@ -953,8 +978,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             key: const Key('scene_action_edit'),
             tooltip: context.l10n.common_edit,
             icon: Icon(Icons.edit_outlined, size: 24 * dims.fontSizeFactor),
-            onPressed: () =>
-                context.push('/scenes/scene/${scene.id}/edit', extra: scene),
+            onPressed: _openEditor,
           ),
           IconButton(
             key: const Key('scene_action_refresh'),

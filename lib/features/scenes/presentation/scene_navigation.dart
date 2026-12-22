@@ -75,6 +75,9 @@ class SceneRandomNavigation {
   final Ref _ref;
   bool _busy = false;
 
+  /// The scene opened last, so its page need not wait to load it again.
+  Scene? lastOpened;
+
   /// Returns the opened scene, or null when none was opened. An empty result
   /// or a failed request is reported to the user.
   Future<Scene?> open(BuildContext context, {String? excludeSceneId}) async {
@@ -89,6 +92,7 @@ class SceneRandomNavigation {
         _showMessage(context, context.l10n.scenes_no_random);
         return null;
       }
+      lastOpened = scene;
       unawaited(SceneNavigation.open(context, scene.id));
       return scene;
     } on Object catch (error, stackTrace) {

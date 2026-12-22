@@ -145,4 +145,65 @@ void main() {
     }
     expect(players, isEmpty);
   });
+
+  group('a kept player', () {
+    late MockPlayer player;
+    late _Streams stream;
+    late PlaybackSession session;
+
+    setUp(() {
+      player = MockPlayer();
+      stream = _Streams();
+      addTearDown(stream.close);
+      when(player.stream).thenReturn(stream);
+      when(player.dispose()).thenAnswer((_) async {});
+      session = PlaybackSession(
+        player: player,
+        controller: MockVideoController(),
+      );
+    });
+
+    Future<void> keep({Future<void> Function()? park}) => preloader.keep(
+      '1',
+      session,
+      url: url,
+      settings: 'a',
+      start: start,
+      park: (_, _) => park?.call() ?? Future.value(),
+    );
+
+    test('replaces what was opened ahead and is handed back', () async {
+      await preloader.start(const _Item('2'));
+      await keep();
+      verify(players.single.dispose()).called(1);
+      expect(preloader.isLoading, isFalse);
+      expect(preloader.take('1', url: url, start: start)?.session, session);
+      verifyNever(player.dispose());
+    });
+
+    test('is disposed when it fails, is dropped or cannot pause', () async {
+      await keep();
+      stream.errors.add('connection lost');
+      verify(player.dispose()).called(1);
+      expect(preloader.take('1', url: url, start: start), isNull);
+
+      await keep();
+      preloader.cancel();
+      verify(player.dispose()).called(1);
+
+      await keep(park: () async => throw StateError('gone'));
+      verify(player.dispose()).called(1);
+    });
+  });
+
+  test('is loading until the stream has a duration or fails', () async {
+    expect(preloader.isLoading, isFalse);
+    await preloader.start(const _Item('1'));
+    expect(preloader.isLoading, isTrue);
+    streams.single.durations.add(const Duration(minutes: 1));
+    expect(preloader.isLoading, isFalse);
+    await preloader.start(const _Item('2'));
+    streams.last.errors.add('refused');
+    expect(preloader.isLoading, isFalse);
+  });
 }

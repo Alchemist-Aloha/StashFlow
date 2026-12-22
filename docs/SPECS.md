@@ -1012,7 +1012,7 @@ Responsibilities:
   notification artwork are separate controllers that `PlayerState` drives
   through their public APIs.
 - `video_player_provider.dart` coordinates global player state with dedicated
-  audio-focus, background lifecycle and next-scene preloading controllers.
+  audio-focus, background lifecycle and neighbour preloading controllers.
   Playback domain contracts keep scene persistence and navigation out of
   those controllers.
   Every start without an explicit position, including next, previous, auto-next
@@ -1435,18 +1435,26 @@ Queue invariants:
   interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
-- `PlaybackPreloader` opens the scene after the active one in a single paused
-  player, so next and auto-next take it over instead of opening a stream. It
-  waits for the current scene's first frame and ten seconds of buffer, the rest
-  of the file, or 15 seconds without a stall. It holds at most ten seconds of
-  video until taken. Only direct files are opened ahead: a transcode would run
+- Two `PlaybackPreloader`s hold at most one paused player each, for the scenes
+  after and before the active one, so next, auto-next and previous take one over
+  instead of opening a stream. A step keeps the outgoing player, parked where its
+  scene resumes, if it is a neighbour of the new scene, played without an error
+  and is not lent by the feed; any other neighbour is opened ahead.
+- Opening ahead waits for the current scene's first frame and ten seconds of
+  buffer, the rest of the file, or 15 seconds without a stall. The next scene
+  loads before the previous one. A paused player reads at most ten seconds ahead
+  until taken. Only direct files are kept or opened ahead: a transcode would run
   on the server beside the current one.
-- A start takes the preload only when scene, URL, start position and player
+- A start takes a preload only when scene, URL, start position and player
   settings all match; otherwise it is disposed before the other stream opens.
-  It is also dropped when the next scene changes, on stop, casting, entering the
-  feed (which opens its own neighbours) or background without background
-  playback. A failed preload or memory pressure is not retried for that scene.
-  Browsers do not preload.
+  Preloads are also dropped when their scene is no longer a neighbour, on stop,
+  casting, entering the feed (which opens its own neighbours) or background
+  without background playback. A failed preload or memory pressure is not retried
+  for that scene. Browsers do not preload.
+- Scene details show a copy already loaded by the player, a queue or random
+  navigation while the full details load, and start playback from it. That copy
+  has no details text, markers or groups, so the editor must wait for the loaded
+  scene. Changing servers clears the queues, because IDs repeat across servers.
 - Saving the outgoing scene's progress must not delay the switch. The position
   is read before the switch and the request runs in the background.
 

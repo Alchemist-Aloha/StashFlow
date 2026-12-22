@@ -113,17 +113,31 @@ class PlaybackSessionController {
   /// detached any widgets that still render its video controller.
   ///
   /// With [inBackground], completes before the player itself is gone, so a
-  /// prepared session can take over at once.
+  /// prepared session can take over at once. [retain] receives an owned session
+  /// instead, once it is detached, and becomes responsible for disposing it.
   Future<void> disposeSession({
     required bool isTestMode,
     Player? fallbackPlayer,
     bool inBackground = false,
     Future<void> Function()? beforePlayerDispose,
+    void Function(PlaybackSession session)? retain,
     required void Function(String message) log,
   }) async {
     await _cancelSubscriptions();
 
     final prevPlayer = _playerRef ?? fallbackPlayer;
+    final owned = _playerRef;
+    final ownedController = _videoControllerRef;
+    if (retain != null &&
+        owned != null &&
+        ownedController != null &&
+        !_isUsingBorrowedController) {
+      _playerRef = null;
+      _videoControllerRef = null;
+      await beforePlayerDispose?.call();
+      retain(PlaybackSession(player: owned, controller: ownedController));
+      return;
+    }
     _playerRef = null;
     _videoControllerRef = null;
 
