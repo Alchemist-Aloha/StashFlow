@@ -18,6 +18,8 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/vtt_service.
 import 'package:mockito/mockito.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/sprite_info.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
@@ -79,9 +81,11 @@ class ActivePlayerState extends PlayerState {
     this.scene, {
     this.controlsAutoHideSeconds = 2,
     this.preparingPip = false,
+    this.fullscreen = false,
   });
 
   final Scene scene;
+  final bool fullscreen;
   final int controlsAutoHideSeconds;
   final bool preparingPip;
 
@@ -92,7 +96,25 @@ class ActivePlayerState extends PlayerState {
   GlobalPlayerState build() => GlobalPlayerState(
     activeScene: scene,
     controlsAutoHideSeconds: controlsAutoHideSeconds,
+    isFullScreen: fullscreen,
   );
+}
+
+class _FeedbackRepository extends Fake implements GraphQLSceneRepository {
+  final calls = <Object>[];
+  bool fail = false;
+
+  Future<void> _record(Object call) async {
+    if (fail) throw Exception('offline');
+    calls.add(call);
+  }
+
+  @override
+  Future<void> updateSceneRating(String id, int rating100) =>
+      _record((id, rating100));
+
+  @override
+  Future<void> incrementSceneOCounter(String id) => _record(id);
 }
 
 /// Errors emitted by every [MockPlayerStream].
@@ -545,6 +567,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('inline touch drags report vertical movement to the host', (
+    tester,
+  ) async {
+    var dragged = 0.0;
+    await _pumpControls(
+      tester,
+      scene: _buildScene(),
+      onInlineVerticalDrag: (dy) => dragged += dy,
+    );
+    final center = tester.getCenter(find.byType(NativeVideoControls));
+    await tester.timedDragFrom(
+      center + const Offset(120, 0),
+      const Offset(0, 120),
+      const Duration(milliseconds: 200),
+    );
+    expect(dragged, greaterThan(64));
+
+    dragged = 0;
+    await tester.timedDragFrom(
+      center,
+      const Offset(120, 0),
+      const Duration(milliseconds: 200),
+    );
+    expect(dragged, 0);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('mouse drag seeks even when it moves mostly vertically', (
     tester,
   ) async {
@@ -813,6 +862,96 @@ void main() {
         tester.getRect(find.byKey(const Key('inline_video_back_button'))).right,
       ),
     );
+  });
+
+  testWidgets('fullscreen rates the scene and adds to its O-count', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _FeedbackRepository();
+    final scene = _buildScene().copyWith(rating100: 70, oCounter: 12);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          desktopCapabilitiesProvider.overrideWithValue(false),
+          sharedPreferencesProvider.overrideWithValue(await openPreferences()),
+          sceneRepositoryProvider.overrideWithValue(repository),
+          playerStateProvider.overrideWith(
+            () => ActivePlayerState(scene, fullscreen: true),
+          ),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.buildTheme(Brightness.light, Colors.teal),
+          home: Scaffold(
+            body: Consumer(
+              builder: (context, ref, _) => NativeVideoControls(
+                controller: FakeVideoController(),
+                onFullScreenToggle: () {},
+                onRandomScene: () {},
+                scene: ref.watch(playerStateProvider).activeScene!,
+                isFullscreenSurface: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    final rating = find.byKey(const Key('video_rating_button'));
+    if (rating.hitTestable().evaluate().isEmpty) {
+      await tester.tapAt(const Offset(195, 600));
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+    final oCount = find.byKey(const Key('video_o_count_button'));
+    Finder text(Finder button, String value) =>
+        find.descendant(of: button, matching: find.text(value));
+
+    expect(text(rating, '3.50'), findsOneWidget);
+    final playlist = find.byKey(const Key('fullscreen_playlist_button'));
+    expect(
+      tester.getRect(rating).right,
+      lessThanOrEqualTo(tester.getRect(oCount).left),
+    );
+    expect(
+      tester.getRect(oCount).right,
+      lessThanOrEqualTo(tester.getRect(playlist).left),
+    );
+    final shown = tester.getRect(
+      find.byKey(const Key('video_top_right_controls')),
+    );
+    final random = find.byKey(const Key('fullscreen_random_scene_button'));
+    expect(tester.getRect(random).right, lessThanOrEqualTo(shown.right));
+    await tester.tap(oCount);
+    await tester.pump();
+    expect(text(oCount, '13'), findsOneWidget);
+
+    await tester.tap(rating);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.star_border).last);
+    await tester.pump();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(FilledButton),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(text(rating, '5'), findsOneWidget);
+    expect(repository.calls, [scene.id, (scene.id, 100)]);
+
+    // A failure keeps the confirmed count and says so.
+    repository.fail = true;
+    if (oCount.hitTestable().evaluate().isEmpty) {
+      await tester.tapAt(const Offset(195, 600));
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+    await tester.tap(oCount);
+    await tester.pump();
+    expect(text(oCount, '13'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 
   testWidgets('inline controls follow the saved button layout', (tester) async {
@@ -1361,6 +1500,7 @@ Future<void> _pumpControls(
   VoidCallback? onInlineBack,
   VoidCallback? onFullScreenToggle,
   VoidCallback? onRandomScene,
+  ValueChanged<double>? onInlineVerticalDrag,
   bool revealControls = true,
 }) async {
   final mockController = FakeVideoController(isPlaying: isPlaying);
@@ -1394,6 +1534,7 @@ Future<void> _pumpControls(
             onInlineBack: onInlineBack,
             onFullScreenToggle: onFullScreenToggle,
             onRandomScene: onRandomScene,
+            onInlineVerticalDrag: onInlineVerticalDrag,
             showControls: showControls,
             scene: scene,
           ),

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/utils/l10n_extensions.dart';
 import '../../../../../core/presentation/theme/app_theme.dart';
+import '../../../../../core/presentation/widgets/rating_control.dart';
 import '../../../../../core/tv/android_tv_provider.dart';
 import '../../../../../core/tv/tv_focus_widgets.dart';
 
@@ -11,6 +12,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../../scenes/domain/entities/scene.dart';
 import '../../../../scenes/domain/entities/scene_title_utils.dart';
+import '../../../../scenes/presentation/scene_feedback.dart';
 import 'cast_selection_sheet.dart';
 import 'scene_stream_menu.dart';
 import 'scene_subtitle_menu.dart';
@@ -541,6 +543,76 @@ class VideoPlaybackControls extends ConsumerWidget {
             onInteract();
           },
         );
+      case PlayerControlButton.rating:
+        final rating = scene.rating100 ?? 0;
+        return _valueButton(
+          context,
+          key: const Key('video_rating_button'),
+          tooltip: context.l10n.common_rate,
+          icon: rating > 0 ? Icons.star_rounded : Icons.star_border_rounded,
+          iconColor: context.colors.ratingColor,
+          value: rating > 0
+              ? (rating / 20).toStringAsFixed(rating % 20 == 0 ? 0 : 2)
+              : '-',
+          onPressed: () => unawaited(
+            RatingDialog.show(
+              context,
+              initialRating: rating,
+              onRatingSelected: (value) {
+                // The player may have closed while the dialog was open.
+                if (!context.mounted) return;
+                unawaited(rateScene(context, scene.id, value));
+                onInteract();
+              },
+            ),
+          ),
+        );
+      case PlayerControlButton.oCount:
+        return _valueButton(
+          context,
+          key: const Key('video_o_count_button'),
+          tooltip: context.l10n.sort_o_count,
+          icon: Icons.water_drop_outlined,
+          value: '${scene.oCounter}',
+          onPressed: () {
+            unawaited(addSceneO(context, scene.id));
+            onInteract();
+          },
+        );
     }
   }
+
+  /// A button as narrow as the icon-only ones, with its value below the icon,
+  /// so the default fullscreen buttons fit a phone held upright.
+  Widget _valueButton(
+    BuildContext context, {
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required String value,
+    required VoidCallback onPressed,
+    Color? iconColor,
+  }) => IconButton(
+    key: key,
+    tooltip: tooltip,
+    style: playerOverlayButtonStyle(context),
+    icon: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          icon,
+          size: 20 * context.dimensions.fontSizeFactor,
+          color: iconColor,
+        ),
+        Text(
+          value,
+          style: context.textTheme.labelSmall?.copyWith(
+            color: Colors.white,
+            height: 1.1,
+          ),
+        ),
+      ],
+    ),
+    onPressed: onPressed,
+  );
 }

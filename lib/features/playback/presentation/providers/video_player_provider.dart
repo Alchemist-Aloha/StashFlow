@@ -618,6 +618,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     }
   }
 
+  /// Updates the playing scene's data without touching playback.
+  void changeScene(String id, Scene Function(Scene scene) change) {
+    final scene = state.activeScene;
+    if (scene?.id == id) state = state.copyWith(activeScene: change(scene!));
+  }
+
   void setFullScreen(bool value) {
     AppLogStore.instance.add(
       'PlayerState setFullScreen: $value',

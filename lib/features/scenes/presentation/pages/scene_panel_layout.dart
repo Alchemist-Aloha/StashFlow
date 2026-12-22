@@ -9,8 +9,16 @@ part of 'scene_details_page.dart';
 /// panel. Scroll flings that reach an end do not, but releasing a drag that
 /// moved the panel faster than [_ScenePanelLayoutState._minFlingVelocity]
 /// springs it to its highest or lowest position; a slower release stays put.
+/// Pulling the video down while the panel is already at its lowest position
+/// calls [onVideoPullDown] on release instead.
 class _ScenePanelLayout extends StatefulWidget {
-  const _ScenePanelLayout({required this.video, required this.panel});
+  const _ScenePanelLayout({
+    required this.video,
+    required this.panel,
+    required this.onVideoPullDown,
+  });
+
+  final VoidCallback onVideoPullDown;
 
   /// Builds the video no taller than `maxHeight`, which keeps tall videos and
   /// their controls above the panel's lowest position.
@@ -31,6 +39,9 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
 
   /// Release speed in logical pixels per second, as Material bottom sheets use.
   static const _minFlingVelocity = 700.0;
+
+  /// How far the video must be pulled down, as for a title swipe.
+  static const _pullThreshold = 64.0;
   static final _spring = SpringDescription.withDampingRatio(
     mass: 1,
     stiffness: 500,
@@ -62,6 +73,9 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   VelocityTracker? _tracker;
   bool _movedByPointer = false;
 
+  /// Downward distance this gesture pulled the video without moving the panel.
+  double _videoPull = 0;
+
   @override
   void dispose() {
     _fling.dispose();
@@ -70,6 +84,7 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   }
 
   void _onPointerDown(PointerDownEvent event) {
+    _videoPull = 0;
     if (_pointer != null) return;
     _fling.stop();
     _pointer = event.pointer;
@@ -87,7 +102,12 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   void _onPointerUp(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
     final velocity = _tracker!.getVelocity().pixelsPerSecond.dy;
+    final pulledDown = _videoPull >= _pullThreshold;
     _onPointerCancel(null);
+    if (pulledDown) {
+      widget.onVideoPullDown();
+      return;
+    }
     if (!_movedByPointer || velocity.abs() < _minFlingVelocity) return;
     final target = velocity < 0 ? _maxPanelFraction : _minSize;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -106,6 +126,7 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
     if (event != null && event.pointer != _pointer) return;
     _pointer = null;
     _tracker = null;
+    _videoPull = 0;
   }
 
   void _measureVideo() {
@@ -127,6 +148,17 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
     _movedByPointer = true;
     _size.value = next;
     return true;
+  }
+
+  void _dragVideo(double dy) {
+    final pull = _videoPull + dy;
+    // A drag that lowered the panel ends there; pulling needs a new one.
+    if (!_movedByPointer && _currentSize <= _minSize && pull >= 0) {
+      _videoPull = pull;
+      return;
+    }
+    _videoPull = 0;
+    _dragPanel(pull);
   }
 
   bool _onOverscroll(OverscrollNotification notification) {
@@ -182,7 +214,7 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
                   child: SizeChangedLayoutNotifier(
                     child: KeyedSubtree(
                       key: _videoKey,
-                      child: widget.video(_dragPanel, _height * (1 - peek)),
+                      child: widget.video(_dragVideo, _height * (1 - peek)),
                     ),
                   ),
                 ),

@@ -781,6 +781,63 @@ void main() {
     expect(panelTop(), closeTo(restingTop, 0.5));
   });
 
+  for (final active in [true, false]) {
+    testWidgets('pulling the video down enters fullscreen (active: $active)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final player = _MarkerPlayerState(active ? testScene : null);
+      await pumpTestWidget(
+        tester,
+        prefs: prefs,
+        overrides: [
+          sceneRepositoryProvider.overrideWithValue(
+            MockGraphQLSceneRepository()..withData([testScene]),
+          ),
+          playerStateProvider.overrideWith(() => player),
+        ],
+        child: SceneDetailsPage(sceneId: testScene.id),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      final video = tester.getRect(find.byType(SceneVideoPlayer));
+      final panel = find.byKey(const Key('scene_details_panel'));
+      final grip = video.center + const Offset(120, -40);
+      final restingTop = tester.getTopLeft(panel).dy;
+
+      // Too short, taken back, or on the panel's own handle.
+      await tester.dragFrom(grip, const Offset(0, 50));
+      final undone = await tester.startGesture(grip);
+      for (final dy in [30.0, 30.0, 30.0, -30.0, -30.0]) {
+        await undone.moveBy(Offset(0, dy));
+      }
+      await undone.up();
+      await tester.drag(
+        find.byKey(const Key('scene_panel_handle')),
+        const Offset(0, 150),
+      );
+      await tester.pump();
+      expect(player.fullscreen, isFalse);
+      expect(tester.getTopLeft(panel).dy, restingTop);
+
+      // A drag that lowers a raised panel stops there.
+      await tester.dragFrom(grip, const Offset(0, -60));
+      await tester.pump();
+      expect(tester.getTopLeft(panel).dy, lessThan(restingTop));
+      await tester.dragFrom(grip, const Offset(0, 200));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(panel).dy, closeTo(restingTop, 0.5));
+      expect(player.fullscreen, isFalse);
+
+      await tester.dragFrom(grip, const Offset(0, 120));
+      await tester.pump();
+      expect(player.fullscreen, isTrue);
+      expect(player.startedScene?.id, active ? null : testScene.id);
+    });
+  }
+
   testWidgets(
     'SceneDetailsPage panel rises over the fixed video and swaps to info',
     (tester) async {
@@ -1741,6 +1798,8 @@ void main() {
 }
 
 class _MarkerPlayerState extends PlayerState {
+  bool get fullscreen => state.isFullScreen;
+
   _MarkerPlayerState(this.activeScene);
 
   final Scene? activeScene;
@@ -1769,6 +1828,7 @@ class _MarkerPlayerState extends PlayerState {
   }) async {
     startedScene = scene;
     target = initialPosition;
+    state = state.copyWith(activeScene: scene);
   }
 }
 

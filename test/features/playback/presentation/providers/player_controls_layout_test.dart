@@ -19,26 +19,35 @@ Future<ProviderContainer> _container(Map<String, Object> values) async {
 }
 
 void main() {
-  test('defaults keep playlist top right and random fullscreen-only', () async {
-    final container = await _container({});
-    final inline = container.read(inlinePlayerControlsLayoutProvider);
-    final fullscreen = container.read(fullscreenPlayerControlsLayoutProvider);
+  test(
+    'defaults keep playlist top right and some buttons fullscreen-only',
+    () async {
+      final container = await _container({});
+      final inline = container.read(inlinePlayerControlsLayoutProvider);
+      final fullscreen = container.read(fullscreenPlayerControlsLayoutProvider);
 
-    PlayerControlItem find(
-      List<PlayerControlItem> items,
-      PlayerControlButton b,
-    ) => items.singleWhere((i) => i.button == b);
-    expect(
-      find(inline, PlayerControlButton.playlist).placement,
-      PlayerControlPlacement.topRight,
-    );
-    expect(find(inline, PlayerControlButton.random).visible, isFalse);
-    expect(find(fullscreen, PlayerControlButton.random).visible, isTrue);
-    expect(
-      find(inline, PlayerControlButton.cast).placement,
-      PlayerControlPlacement.bottom,
-    );
-  });
+      PlayerControlItem find(
+        List<PlayerControlItem> items,
+        PlayerControlButton b,
+      ) => items.singleWhere((i) => i.button == b);
+      expect(
+        find(inline, PlayerControlButton.playlist).placement,
+        PlayerControlPlacement.topRight,
+      );
+      for (final button in [
+        PlayerControlButton.random,
+        PlayerControlButton.rating,
+        PlayerControlButton.oCount,
+      ]) {
+        expect(find(inline, button).visible, isFalse);
+        expect(find(fullscreen, button).visible, isTrue);
+      }
+      expect(
+        find(inline, PlayerControlButton.cast).placement,
+        PlayerControlPlacement.bottom,
+      );
+    },
+  );
 
   test(
     'restores saved order, drops unknown and duplicate ids, appends missing',

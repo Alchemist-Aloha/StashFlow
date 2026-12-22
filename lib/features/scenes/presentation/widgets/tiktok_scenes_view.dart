@@ -22,8 +22,8 @@ import '../../../playback/presentation/providers/player_settings.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../playback/presentation/providers/playback_session_controller.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../providers/scene_details_provider.dart';
 import '../providers/scene_list_provider.dart';
+import '../scene_feedback.dart';
 import '../scene_navigation.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../setup/presentation/providers/main_page_orientation_provider.dart';
@@ -667,58 +667,20 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
   }
 
   Future<void> _updateSceneRating(int value) async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .updateSceneRating(widget.scene.id, value);
-      if (!mounted) return;
+    final sceneId = widget.scene.id;
+    if (await rateScene(context, sceneId, value) &&
+        mounted &&
+        widget.scene.id == sceneId) {
       setState(() => _localRating = value);
-      ref.read(applySceneChangeProvider)(
-        widget.scene.id,
-        (scene) => scene.copyWith(rating100: value),
-      );
-    } on Exception catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'updateSceneRating',
-        error,
-        stackTrace,
-        source: 'tiktok_scenes_view',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.details_failed_update_rating('$error')),
-        ),
-      );
     }
   }
 
   Future<void> _incrementOCount() async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .incrementSceneOCounter(widget.scene.id);
-      if (!mounted) return;
+    final sceneId = widget.scene.id;
+    if (await addSceneO(context, sceneId) &&
+        mounted &&
+        widget.scene.id == sceneId) {
       setState(() => _localOCount++);
-      ref.read(applySceneChangeProvider)(
-        widget.scene.id,
-        (scene) => scene.copyWith(oCounter: scene.oCounter + 1),
-      );
-    } on Exception catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'incrementSceneOCounter',
-        error,
-        stackTrace,
-        source: 'tiktok_scenes_view',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.details_failed_increment_o_count('$error'),
-          ),
-        ),
-      );
     }
   }
 

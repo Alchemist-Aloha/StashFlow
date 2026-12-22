@@ -55,6 +55,7 @@ import '../../../../core/presentation/providers/navigation_customization_provide
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../widgets/scene_performer_title.dart';
+import '../scene_feedback.dart';
 import '../widgets/scene_video_player.dart';
 import '../widgets/scene_strip.dart';
 import '../scene_navigation.dart';
@@ -102,7 +103,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   bool _performersExpanded = false;
   late bool _showTechnicalMetadata;
 
-  final GlobalKey _playerKey = GlobalKey();
+  final _playerKey = GlobalKey<SceneVideoPlayerState>();
 
   /// Whether the scene panel shows scene info instead of the page sections.
   bool _showInfoPanel = false;
@@ -235,7 +236,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
               RatingDialog.show(
                 context,
                 initialRating: scene.rating100 ?? 0,
-                onRatingSelected: (rating) => _updateRating(scene, rating),
+                onRatingSelected: (rating) =>
+                    unawaited(rateScene(context, scene.id, rating)),
               ),
             ),
           ),
@@ -447,6 +449,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                 );
               }
               final panelLayout = _ScenePanelLayout(
+                onVideoPullDown: () =>
+                    unawaited(_playerKey.currentState?.enterFullscreen()),
                 video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
                   key: _playerKey,
                   scene: scene,
@@ -762,36 +766,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     );
   }
 
-  Future<void> _updateRating(Scene scene, int rating) async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .updateSceneRating(scene.id, rating);
-      if (!mounted) return;
-      ref.read(applySceneChangeProvider)(
-        scene.id,
-        (scene) => scene.copyWith(rating100: rating),
-      );
-    } on Exception catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'updateRating',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.details_failed_update_rating(
-              context.requestErrorMessage(e),
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
   Future<void> _showActionMenu(Scene scene) async {
     final isDesktop = ref.read(desktopCapabilitiesProvider);
     final action = await showFrostedPanelBottomSheet<String>(
@@ -882,47 +856,20 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         RatingButton(
           key: const Key('scene_rating_controls'),
           rating100: scene.rating100,
-          onRatingSelected: (rating) => _updateRating(scene, rating),
+          onRatingSelected: (rating) =>
+              unawaited(rateScene(context, scene.id, rating)),
         ),
         Tooltip(
           message: context.l10n.sort_o_count,
           child: TextButton.icon(
             key: const Key('scene_action_add_o'),
             onPressed: () async {
-              try {
-                await ref
-                    .read(sceneRepositoryProvider)
-                    .incrementSceneOCounter(scene.id);
-                if (!mounted) return;
-                ref.read(applySceneChangeProvider)(
-                  scene.id,
-                  (scene) => scene.copyWith(oCounter: scene.oCounter + 1),
+              if (await addSceneO(context, scene.id) && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.l10n.details_o_count_incremented),
+                  ),
                 );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(context.l10n.details_o_count_incremented),
-                    ),
-                  );
-                }
-              } on Exception catch (e, stackTrace) {
-                AppLogStore.instance.addError(
-                  'buildActions',
-                  e,
-                  stackTrace,
-                  source: 'scene_details_page',
-                );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        context.l10n.details_failed_increment_o_count(
-                          context.requestErrorMessage(e),
-                        ),
-                      ),
-                    ),
-                  );
-                }
               }
             },
             style: TextButton.styleFrom(

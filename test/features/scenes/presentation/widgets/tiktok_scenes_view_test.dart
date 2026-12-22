@@ -723,7 +723,30 @@ void main() {
   });
 
   testWidgets('O-count button increments the shown count', (tester) async {
-    final scene = _UiFeedScene();
+    // A real scene: the player updates its own copy too.
+    final scene = Scene(
+      id: 'feed-ui',
+      title: 'Feed title',
+      date: null,
+      rating100: null,
+      oCounter: 3,
+      organized: false,
+      interactive: false,
+      resumeTime: null,
+      playCount: 0,
+      playDuration: 0,
+      files: const [],
+      paths: const ScenePaths(screenshot: null, preview: null, stream: null),
+      urls: const [],
+      studioId: null,
+      studioName: null,
+      studioImagePath: null,
+      performerIds: const [],
+      performerNames: const [],
+      performerImagePaths: const [],
+      tagIds: const [],
+      tagNames: const [],
+    );
     final player = _UiFeedPlayer()..playing = false;
     final controller = _UiFeedController(player);
     await pumpTestWidget(

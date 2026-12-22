@@ -13,6 +13,8 @@ enum PlayerControlButton {
   cast,
   pip,
   fullscreen,
+  rating,
+  oCount,
   playlist,
   random,
 }
@@ -57,17 +59,23 @@ class PlayerControlsLayoutNotifier extends Notifier<List<PlayerControlItem>> {
   static const inlineKey = 'player_controls_layout_inline';
   static const fullscreenKey = 'player_controls_layout_fullscreen';
 
+  /// Hidden inline by default; Scene Details already offers them there.
+  static const _fullscreenOnly = {
+    PlayerControlButton.random,
+    PlayerControlButton.rating,
+    PlayerControlButton.oCount,
+  };
+
   String get _key => fullscreen ? fullscreenKey : inlineKey;
 
-  /// Matches the player layout from before customization existed.
   List<PlayerControlItem> defaults() => [
     for (final button in PlayerControlButton.values)
       PlayerControlItem(
         button,
-        visible: fullscreen || button != PlayerControlButton.random,
+        visible: fullscreen || !_fullscreenOnly.contains(button),
         placement:
             button == PlayerControlButton.playlist ||
-                button == PlayerControlButton.random
+                _fullscreenOnly.contains(button)
             ? PlayerControlPlacement.topRight
             : PlayerControlPlacement.bottom,
       ),

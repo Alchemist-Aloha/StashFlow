@@ -697,7 +697,10 @@ Layout contract:
   above the panel's handle strip. The panel spans the full width in one column
   and only the left column in two columns,
   where the related-content column keeps its own scrolling. Vertical swipes on
-  the inline video or the panel handle move the panel. Dragging the content
+  the inline video or the panel handle move the panel. Pulling the inline video
+  down at least 64 logical pixels while the panel is already at its lowest
+  position enters fullscreen on release, starting the scene if needed; a drag
+  that first lowers the panel never does. Dragging the content
   scrolls it first; only a drag that continues past either end of the content
   moves the panel, and scroll flings never do. Releasing any drag that moved
   the panel faster than 700 logical pixels per second springs it to its highest
@@ -834,7 +837,8 @@ primary visual file's size in readable byte units, or a placeholder when
 unavailable. Fullscreen image rating retains its image/gallery target selector.
 
 Scene rating and metadata edits go through the scene repository. Successful
-mutations update the loaded details and the scene's main-list entry in place,
+mutations update the loaded details, the scene's main-list entry, its playback
+queue copies and the playing scene in place,
 so the list and feed keep their loaded pages, order and position; membership
 and sorting catch up on the next list refresh. Playback checkpoints likewise
 update loaded details without refetching the scene. Failed mutations
@@ -1052,7 +1056,7 @@ Responsibilities:
   respond.
 - One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
-  uses the drag to move its scene panel.
+  uses the drag to move its scene panel or, pulling down, to enter fullscreen.
 - `GlobalFullscreenOverlay` owns overlay visibility and platform fullscreen
   effects while rendering the active global scene.
 - `TransformableVideoSurface` owns pinch zoom and free rotation.
@@ -1096,12 +1100,14 @@ included in configuration backups.
 
 Playback Settings links to a Player controls page that customizes inline and
 fullscreen utility buttons separately: stream source, subtitles, speed, volume
-(desktop), cast, PiP, fullscreen, playlist, and random scene. Each button can
+(desktop), cast, PiP, fullscreen, playlist, random scene, rating, and O-count. Each button can
 be hidden, reordered by drag, and placed in the bottom row or the top-right
 cluster; order within each placement follows the list. Buttons unavailable in
 the current context (no PiP support, no random callback, no desktop volume) are
 skipped. Defaults reproduce the original layout: playlist top right in both
-modes, random top right and fullscreen-only, everything else in the bottom row.
+modes; random, rating and O-count top right and fullscreen-only; everything else
+in the bottom row. Rating shows the score and opens the shared rating dialog;
+O-count shows the count and adds one per tap; both sit left of playlist.
 Saved layouts tolerate unknown or duplicate ids, append newly added buttons,
 and are included in configuration backups; Reset restores the defaults.
 

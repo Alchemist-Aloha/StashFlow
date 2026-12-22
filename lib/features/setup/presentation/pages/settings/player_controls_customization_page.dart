@@ -31,6 +31,8 @@ class _PlayerControlsCustomizationPageState
         PlayerControlButton.fullscreen => context.l10n.common_toggle_fullscreen,
         PlayerControlButton.playlist => context.l10n.player_control_playlist,
         PlayerControlButton.random => context.l10n.random_scene,
+        PlayerControlButton.rating => context.l10n.common_rating,
+        PlayerControlButton.oCount => context.l10n.sort_o_count,
       };
 
   @override

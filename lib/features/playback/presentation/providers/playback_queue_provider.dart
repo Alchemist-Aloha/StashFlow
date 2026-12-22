@@ -215,6 +215,22 @@ class PlaybackQueue extends _$PlaybackQueue {
     }
   }
 
+  /// Replaces a scene's copies in every retained queue, keeping their order.
+  void changeScene(String id, Scene Function(Scene scene) change) {
+    final queues = {
+      for (final MapEntry(:key, value: queue) in state.queues.entries)
+        if (queue.sequence.any((scene) => scene.id == id))
+          key: queue.copyWith(
+            sequence: [
+              for (final scene in queue.sequence)
+                scene.id == id ? change(scene) : scene,
+            ],
+          ),
+    };
+    if (queues.isEmpty) return;
+    state = state.copyWith(queues: {...state.queues, ...queues});
+  }
+
   /// Removes confirmed deletions from every retained playback queue.
   ///
   /// If the current item was removed, keep the nearest surviving previous

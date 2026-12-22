@@ -59,10 +59,10 @@ class SceneVideoPlayer extends ConsumerStatefulWidget {
   final ValueChanged<double>? onVerticalDrag;
 
   @override
-  ConsumerState<SceneVideoPlayer> createState() => _SceneVideoPlayerState();
+  ConsumerState<SceneVideoPlayer> createState() => SceneVideoPlayerState();
 }
 
-class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
+class SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
   /// Local state to track initial player startup for UI feedback.
   bool _isStarting = false;
   bool _preferredFullscreenHandled = false;
@@ -275,6 +275,11 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     return 16 / 9;
   }
 
+  /// Enters fullscreen with this scene, starting it first if needed.
+  Future<void> enterFullscreen() async {
+    if (!ref.read(playerStateProvider).isFullScreen) await _toggleFullScreen();
+  }
+
   /// Toggles between inline and immersive fullscreen mode.
   Future<void> _toggleFullScreen() async {
     if (!mounted) return;
@@ -451,6 +456,7 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
       return _inlineBox(
         aspectRatio,
         GestureDetector(
+          behavior: HitTestBehavior.opaque,
           onVerticalDragUpdate: widget.onVerticalDrag == null
               ? null
               : (details) => widget.onVerticalDrag!(details.delta.dy),

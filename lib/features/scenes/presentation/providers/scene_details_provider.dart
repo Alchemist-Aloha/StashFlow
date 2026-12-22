@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../domain/entities/scene.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import 'scene_list_provider.dart';
 
 part 'scene_details_provider.g.dart';
 
-/// Applies a confirmed change to the loaded details and list copies of a
-/// scene. Reloading the list instead would drop every page after the first.
+/// Applies a confirmed change to every loaded copy of a scene: details, list,
+/// playback queues and the player. Reloading the list instead would drop every page after the first.
 final applySceneChangeProvider =
     Provider<void Function(String id, Scene Function(Scene scene) change)>(
       (ref) => (id, change) {
@@ -16,6 +18,12 @@ final applySceneChangeProvider =
         }
         if (ref.read(sceneListProvider.exists)) {
           ref.read(sceneListProvider.notifier).changeScene(id, change);
+        }
+        if (ref.read(playbackQueueProvider.exists)) {
+          ref.read(playbackQueueProvider.notifier).changeScene(id, change);
+        }
+        if (ref.read(playerStateProvider.exists)) {
+          ref.read(playerStateProvider.notifier).changeScene(id, change);
         }
       },
     );

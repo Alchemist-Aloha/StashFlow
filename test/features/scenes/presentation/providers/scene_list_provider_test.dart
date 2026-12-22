@@ -9,6 +9,7 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_adapter.dart';
@@ -163,11 +164,14 @@ void main() {
       addTearDown(container.dispose);
     });
 
-    test('update both copies in place and keep later pages', () async {
+    test('update every copy in place and keep later pages', () async {
       await container.read(sceneListProvider.future);
       await container.read(sceneListProvider.notifier).fetchNextPage();
       await container.read(sceneDetailsProvider('50').future);
       final listCalls = repository.findSceneCalls.length;
+      container
+          .read(playbackQueueProvider.notifier)
+          .setSequence([_scene('49'), _scene('50')], 1, queueId: 'strip');
 
       container.read(applySceneChangeProvider)(
         '50',
@@ -179,6 +183,9 @@ void main() {
       expect(list, hasLength(60));
       expect(list[50].rating100, 80);
       expect(list[49].rating100, isNull);
+      final strip = container.read(playbackQueueProvider).queues['strip']!;
+      expect(strip.currentIndex, 1);
+      expect(strip.sequence.map((s) => s.rating100), [null, 80]);
       expect(
         container.read(sceneDetailsProvider('50')).requireValue.rating100,
         80,
