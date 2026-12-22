@@ -25,6 +25,15 @@ class _Scene extends Fake implements Scene {
   List<VideoCaption> get captions => const [];
 }
 
+class _CaptionedScene extends _Scene {
+  @override
+  List<VideoCaption> get captions => const [
+    VideoCaption(languageCode: '00', captionType: 'srt'),
+    VideoCaption(languageCode: 'en', captionType: 'srt'),
+    VideoCaption(languageCode: 'en', captionType: 'vtt'),
+  ];
+}
+
 class _Player extends Fake implements mk.Player {
   @override
   mk.PlayerState get state => mk.PlayerState(subtitle: ['generated phrase']);
@@ -44,13 +53,19 @@ class _Controller extends Fake implements VideoController {
 }
 
 class _Playback extends PlayerState {
-  _Playback(this.player, this.scene);
+  _Playback(this.player, this.scene, {this.language, this.type});
+  final String? language, type;
   final mk.Player player;
   final Scene scene;
   bool exited = false, synchronized = false;
   @override
-  GlobalPlayerState build() =>
-      GlobalPlayerState(player: player, activeScene: scene, isFullScreen: true);
+  GlobalPlayerState build() => GlobalPlayerState(
+    player: player,
+    activeScene: scene,
+    isFullScreen: true,
+    selectedSubtitleLanguage: language,
+    selectedSubtitleType: type,
+  );
   @override
   void requestExitFullscreen() {
     exited = true;
@@ -204,6 +219,46 @@ void main() {
       }
     }
   }
+
+  testWidgets('menu checks only the caption that this scene offers', (
+    tester,
+  ) async {
+    final player = _Player(), scene = _CaptionedScene();
+    for (final (language, type, checked) in [
+      (null, null, 'None'),
+      ('en', 'vtt', 'EN (vtt)'),
+      ('fr', 'vtt', 'None'),
+    ]) {
+      await pumpTestWidget(
+        tester,
+        overrides: [
+          playerStateProvider.overrideWith(
+            () => _Playback(player, scene, language: language, type: type),
+          ),
+          localCaptionSettingsProvider.overrideWith(() => _Models(false)),
+          localCaptionsProvider.overrideWith(() => _Captions(player)),
+        ],
+        child: Scaffold(
+          key: UniqueKey(),
+          body: SceneSubtitleMenu(
+            controller: _Controller(player),
+            scene: scene,
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Select subtitle'));
+      await tester.pumpAndSettle();
+      final items = tester
+          .widgetList<CheckedPopupMenuItem<String>>(
+            find.byType(CheckedPopupMenuItem<String>),
+          )
+          .where((item) => item.checked);
+      expect(items.map((item) => (item.child! as Text).data), [
+        checked,
+      ], reason: '$language ($type)');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
 
   testWidgets('rolling cookies keep captions but new credentials stop them', (
     tester,

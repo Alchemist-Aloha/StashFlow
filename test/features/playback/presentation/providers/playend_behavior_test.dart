@@ -132,6 +132,66 @@ void main() {
   }
 
   test(
+    'subtitle choice follows the scenes and reverts when loading fails',
+    () async {
+      const captions = [
+        VideoCaption(languageCode: 'en', captionType: 'srt'),
+        VideoCaption(languageCode: 'de', captionType: 'vtt'),
+      ];
+      Scene captioned(String id, List<VideoCaption> captions) =>
+          createTestScene(id).copyWith(
+            captions: captions,
+            paths: ScenePaths(
+              screenshot: '',
+              preview: '',
+              stream: '',
+              caption: 'https://stash.test/scene/$id/caption',
+            ),
+          );
+      final notifier = container.read(playerStateProvider.notifier);
+      (String?, String?) selection() {
+        final state = container.read(playerStateProvider);
+        return (state.selectedSubtitleLanguage, state.selectedSubtitleType);
+      }
+
+      Future<void> attach(Scene scene) =>
+          notifier.attachController(scene, mockPlayer, mockVideoController);
+
+      // The default language applies until the viewer picks a track.
+      await attach(captioned('1', captions));
+      expect(selection(), ('none', null));
+      notifier.setDefaultSubtitleLanguage('en');
+      await attach(captioned('2', captions));
+      expect(selection(), ('en', 'srt'));
+      verify(
+        mockPlayer.setSubtitleTrack(
+          mk.SubtitleTrack.uri(
+            'https://stash.test/scene/2/caption?lang=en&type=srt',
+          ),
+        ),
+      ).called(1);
+
+      when(mockPlayer.setSubtitleTrack(any))
+          .thenAnswer((_) async => throw Exception('unavailable'));
+      await notifier.setSubtitle('de', captionType: 'vtt');
+      expect(selection(), ('en', 'srt'));
+
+      when(mockPlayer.setSubtitleTrack(any)).thenAnswer((_) async {});
+      await notifier.setSubtitle('de', captionType: 'vtt');
+      clearInteractions(mockPlayer);
+      await attach(captioned('3', const []));
+      expect(selection(), ('de', 'vtt'));
+      verifyNever(mockPlayer.setSubtitleTrack(any));
+      await attach(
+        captioned('4', const [
+          VideoCaption(languageCode: 'de', captionType: 'srt'),
+        ]),
+      );
+      expect(selection(), ('de', 'srt'));
+    },
+  );
+
+  test(
     'publishes playback ticks and retains positions across stop and next scene',
     () async {
       final scene = createTestScene('live');
@@ -1699,6 +1759,8 @@ class _FakeAudioFocus extends PlaybackAudioFocus {
 
 // Minimal mock for PlayerState (media_kit)
 class PlayerStateData extends Mock implements mk.PlayerState {
+  @override
+  mk.Track get track => const mk.Track();
   @override
   final bool playing;
   @override

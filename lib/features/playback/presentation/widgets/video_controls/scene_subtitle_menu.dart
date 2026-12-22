@@ -52,8 +52,11 @@ class SceneSubtitleMenu extends ConsumerWidget {
         ? generated.mode
         : LocalCaptionMode.off;
     final enabled = ownsPlayer && !casting && localCaptionsSupported;
-    final nativeLanguage = playback.selectedSubtitleLanguage;
-    final hasNative = nativeLanguage != null && nativeLanguage != 'none';
+    // The selection may name a language that only other scenes offer.
+    bool isSelected(VideoCaption caption) =>
+        caption.languageCode == playback.selectedSubtitleLanguage &&
+        caption.captionType == (playback.selectedSubtitleType ?? '');
+    final hasNative = scene.captions.any(isSelected);
     final theme = Theme.of(context).colorScheme;
     return TvFocusOutline(
       borderRadius: BorderRadius.circular(999),
@@ -154,18 +157,7 @@ class SceneSubtitleMenu extends ConsumerWidget {
           for (final caption in scene.captions)
             CheckedPopupMenuItem(
               value: '${caption.languageCode}:${caption.captionType}',
-              checked:
-                  mode == LocalCaptionMode.off &&
-                  (nativeLanguage == caption.languageCode ||
-                      ((nativeLanguage == null ||
-                              nativeLanguage.isEmpty ||
-                              nativeLanguage == '00') &&
-                          (caption.languageCode.isEmpty ||
-                              caption.languageCode == '00'))) &&
-                  (playback.selectedSubtitleType == caption.captionType ||
-                      ((playback.selectedSubtitleType?.isEmpty ?? true) &&
-                          (caption.languageCode.isEmpty ||
-                              caption.languageCode == '00'))),
+              checked: mode == LocalCaptionMode.off && isSelected(caption),
               child: Text(
                 '${caption.languageCode.isEmpty || caption.languageCode == '00' ? context.l10n.common_unknown : caption.languageCode.toUpperCase()} (${caption.captionType})',
               ),

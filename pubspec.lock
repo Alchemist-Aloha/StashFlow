@@ -993,8 +993,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit
-      ref: fd06e49ffdf8c15a53892b822e8d97c638a798c4
-      resolved-ref: fd06e49ffdf8c15a53892b822e8d97c638a798c4
+      ref: bd2868935bf14b37daacf4c12f0b2403ca4566cf
+      resolved-ref: bd2868935bf14b37daacf4c12f0b2403ca4566cf
       url: "https://github.com/Alchemist-Aloha/media-kit.git"
     source: git
     version: "1.1.11"
@@ -1002,8 +1002,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit_video
-      ref: fd06e49ffdf8c15a53892b822e8d97c638a798c4
-      resolved-ref: fd06e49ffdf8c15a53892b822e8d97c638a798c4
+      ref: bd2868935bf14b37daacf4c12f0b2403ca4566cf
+      resolved-ref: bd2868935bf14b37daacf4c12f0b2403ca4566cf
       url: "https://github.com/Alchemist-Aloha/media-kit.git"
     source: git
     version: "1.2.5"

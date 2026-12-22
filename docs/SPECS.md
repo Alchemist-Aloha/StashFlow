@@ -1207,6 +1207,17 @@ once by the UI scale, without a server-subtitle-only multiplier. Both use the
 ambient system text scaler; media-kit's default viewport-relative subtitle
 shrinking must be overridden so external SRT and generated captions retain the
 same configured font size even in small video surfaces.
+`SubtitleOverlay` draws both above the video, never inside a scaled video box,
+so cover-fitted portrait and mini-player surfaces keep the size too.
+
+mpv loads server captions with the media's headers, so they are added only after
+the media has loaded, without delaying playback. If a caption cannot be loaded,
+the former track stays and the menu shows that track. A track the viewer picks
+applies to later scenes, including feed scenes opened in the global player,
+until playback stops: the same language in another format is used when needed,
+and a scene without that language shows None but keeps the choice. Until then,
+every scene follows the default subtitle language. Player errors are logged
+without URL credentials or queries.
 
 A separate, silent, untimed mpv PCM decoder serves configured contiguous windows
 from one continuous segment that decodes ahead of transcription (at most 30

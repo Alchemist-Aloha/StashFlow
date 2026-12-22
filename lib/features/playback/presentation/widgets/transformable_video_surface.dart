@@ -80,38 +80,36 @@ class _TransformableVideoSurfaceState extends State<TransformableVideoSurface> {
       textAlign: widget.textAlign,
       bottomPadding: widget.bottomRatio * widget.constraints.maxHeight,
     );
-    Widget content = Video(
+    Widget video = Video(
       controller: widget.controller,
       controls: null,
       pauseUponEnteringBackgroundMode: false,
-      subtitleViewConfiguration: subtitles,
+      subtitleViewConfiguration: const SubtitleViewConfiguration(
+        visible: false,
+      ),
     );
-
-    content = Stack(
-      fit: StackFit.expand,
-      children: [
-        content,
-        GeneratedCaptionOverlay(
-          player: widget.controller.player,
-          presentation: subtitles,
-        ),
-      ],
-    );
-
-    if (widget.fit == BoxFit.fill) {
-      content = SizedBox.expand(child: content);
-    } else if (widget.fit == BoxFit.cover) {
-      content = SizedBox.expand(
-        child: FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(
-            width: widget.controller.player.state.width?.toDouble() ?? 100.0,
-            height: widget.controller.player.state.height?.toDouble() ?? 100.0,
-            child: content,
-          ),
+    if (widget.fit == BoxFit.cover) {
+      video = FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: widget.controller.player.state.width?.toDouble() ?? 100.0,
+          height: widget.controller.player.state.height?.toDouble() ?? 100.0,
+          child: video,
         ),
       );
+    }
+
+    // Outside the FittedBox, which would scale the text with the video.
+    Widget content = Stack(
+      fit: StackFit.expand,
+      children: [
+        video,
+        SubtitleOverlay(controller: widget.controller, presentation: subtitles),
+      ],
+    );
+    if (widget.fit == BoxFit.fill || widget.fit == BoxFit.cover) {
+      content = SizedBox.expand(child: content);
     } else {
       content = Center(
         child: AspectRatio(aspectRatio: widget.aspectRatio, child: content),

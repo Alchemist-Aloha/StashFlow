@@ -132,12 +132,8 @@ String? resolveSceneSubtitleUrl({
 }) {
   if (languageCode == 'none') return null;
   final captionPath = paths.caption?.trim() ?? '';
-  final vttPath = paths.vtt?.trim() ?? '';
-  if (captionPath.isEmpty) {
-    return vttPath.isEmpty
-        ? null
-        : appendApiKey(vttPath, apiKey, server: server);
-  }
+  // [ScenePaths.vtt] is no substitute: it maps the scrubber's sprite sheet.
+  if (captionPath.isEmpty) return null;
   final uri = Uri.parse(captionPath);
   final query = Map<String, String>.from(uri.queryParameters);
   if (languageCode.isNotEmpty) query['lang'] = languageCode;

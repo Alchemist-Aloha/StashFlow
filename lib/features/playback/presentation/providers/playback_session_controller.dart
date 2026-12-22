@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../data/repositories/stash_player.dart';
 
@@ -90,7 +91,8 @@ class PlaybackSessionController {
     _subscriptions.add(player.stream.videoParams.listen((_) => onTick()));
     _subscriptions.add(
       player.stream.error.listen((error) {
-        onError(error);
+        // mpv names the failing URL, which can carry the API key.
+        onError(redactUrls(error));
       }),
     );
   }

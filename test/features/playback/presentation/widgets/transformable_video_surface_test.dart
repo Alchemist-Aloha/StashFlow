@@ -44,6 +44,20 @@ class MockPlayer extends Mock implements mk.Player {
   mk.PlayerState get state => mk.PlayerState();
 }
 
+class PortraitController extends ManualMockVideoController {
+  @override
+  mk.Player get player => PortraitPlayer();
+}
+
+class PortraitPlayer extends MockPlayer {
+  @override
+  mk.PlayerState get state => const mk.PlayerState(
+    width: 1080,
+    height: 1920,
+    subtitle: ['caption', ''],
+  );
+}
+
 class MockPlayerStream extends Fake implements mk.PlayerStream {
   @override
   Stream<bool> get playing => const Stream.empty();
@@ -137,6 +151,41 @@ void main() {
     expect(video.top, greaterThan(player.top));
     expect(video.bottom, lessThan(player.bottom));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('cover keeps subtitles at their configured size on screen', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _CaptionTestApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 200,
+              height: 400,
+              child: TransformableVideoSurface(
+                controller: PortraitController(),
+                aspectRatio: 1080 / 1920,
+                fontSize: 16,
+                bottomRatio: 0.1,
+                fit: BoxFit.cover,
+                constraints: const BoxConstraints.tightFor(
+                  width: 200,
+                  height: 400,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final text = find.text('caption');
+    expect(text, findsOneWidget);
+    final surface = tester.getRect(find.byType(TransformableVideoSurface));
+    // getRect applies the FittedBox scale; the layout size does not.
+    expect(tester.getRect(text).height, tester.getSize(text).height);
+    expect(tester.getRect(text).bottom, closeTo(surface.bottom - 40, 0.01));
   });
 
   testWidgets(

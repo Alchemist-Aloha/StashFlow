@@ -132,6 +132,7 @@ class DesktopPipPlaybackSource {
     this.subtitleOverlay,
   });
 
+  /// Draws the subtitles; the window's video hides its own subtitle view.
   final Widget? subtitleOverlay;
   final VideoController controller;
   final bool canPlayPrevious;
@@ -405,6 +406,9 @@ class _DesktopPipPlayerWindowState extends State<_DesktopPipPlayerWindow> {
             controller: controller,
             controls: null,
             pauseUponEnteringBackgroundMode: false,
+            subtitleViewConfiguration: const SubtitleViewConfiguration(
+              visible: false,
+            ),
           ),
         ),
         if (source.subtitleOverlay != null)

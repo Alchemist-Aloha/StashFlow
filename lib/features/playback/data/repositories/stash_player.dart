@@ -39,6 +39,10 @@ class StashPlayer extends Player {
   PlaybackCookie? _playbackCookie;
   bool _wantsPlay = false;
 
+  /// The selected external subtitle, also while it loads. mpv unloads it on
+  /// every reopen, and the base state forgets it at the end of the file.
+  SubtitleTrack? _subtitle;
+
   static final _unauthorized = RegExp(
     r'HTTP error 401\b|Server returned 401\b',
     caseSensitive: false,
@@ -56,7 +60,11 @@ class StashPlayer extends Player {
 
   @override
   PlayerState get state {
-    final s = super.state;
+    var s = super.state;
+    final subtitle = _subtitle;
+    if (subtitle != null && s.track.subtitle != subtitle) {
+      s = s.copyWith(track: s.track.copyWith(subtitle: subtitle));
+    }
     if (_live == null) return s;
     return s.copyWith(
       position: s.position + _offset,
@@ -101,6 +109,7 @@ class StashPlayer extends Player {
   @override
   Future<void> open(Playable playable, {bool play = true}) async {
     _original = playable is Media ? playable : null;
+    _subtitle = null;
     _wantsPlay = play;
     _allowAuthRetry = true;
     _playbackCookie = null;
@@ -127,15 +136,44 @@ class StashPlayer extends Player {
   Future<void> seek(Duration duration) async {
     final live = _live;
     if (live == null) return super.seek(duration);
-    final subtitle = super.state.track.subtitle;
     final revision = ++_openRevision;
     _allowAuthRetry = true;
     _playbackCookie = null;
     await _openLive(duration, revision);
-    // Reopening drops external subtitle tracks; restore the active one.
-    if (revision == _openRevision && (subtitle.uri || subtitle.data)) {
-      await setSubtitleTrack(subtitle);
+    if (revision == _openRevision) _restoreSubtitle();
+  }
+
+  @override
+  Future<void> setSubtitleTrack(SubtitleTrack track) async {
+    final previous = _subtitle;
+    final selected = _subtitle = track.uri || track.data ? track : null;
+    try {
+      await super.setSubtitleTrack(track);
+    } on Object catch (error) {
+      // The media did not load. Keep the track for a reopen, such as the one
+      // after an expired session.
+      if (error is StateError && selected != null) return;
+      // mpv keeps the previous track when an external one cannot be loaded.
+      if (identical(_subtitle, selected)) _subtitle = previous;
+      rethrow;
     }
+  }
+
+  /// Adds the external subtitle again after a reopen, without holding up the
+  /// caller until the stream has loaded.
+  void _restoreSubtitle() {
+    final subtitle = _subtitle;
+    if (subtitle == null) return;
+    unawaited(
+      setSubtitleTrack(subtitle).catchError(
+        (Object error, StackTrace stackTrace) => AppLogStore.instance.addError(
+          'restoreSubtitle',
+          error,
+          stackTrace,
+          source: 'stash_player',
+        ),
+      ),
+    );
   }
 
   Future<void> _openLive(
@@ -208,7 +246,6 @@ class StashPlayer extends Player {
   ) async {
     final revision = _openRevision;
     final position = state.position;
-    final subtitle = state.track.subtitle;
     try {
       // Some native builds expose only a generic file error on HTTP 401 or
       // after Stash redirects a stream to its HTML login page. Probe the
@@ -235,9 +272,7 @@ class StashPlayer extends Player {
       } else {
         await super.open(media, play: _wantsPlay);
       }
-      if (revision == _openRevision && (subtitle.uri || subtitle.data)) {
-        await setSubtitleTrack(subtitle);
-      }
+      if (revision == _openRevision) _restoreSubtitle();
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'recoverPlaybackSession',
@@ -265,6 +300,7 @@ class StashPlayer extends Player {
   Future<void> stop() {
     _openRevision++;
     _original = null;
+    _subtitle = null;
     return super.stop();
   }
 

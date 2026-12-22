@@ -72,19 +72,19 @@ void main() {
       });
     });
 
-    test('falls back to the scene VTT path', () {
+    test('never offers the sprite sheet VTT as a subtitle', () {
       expect(
         resolveSceneSubtitleUrl(
           paths: const ScenePaths(
             screenshot: null,
             preview: null,
             stream: null,
-            vtt: 'https://stash.test/subtitles.vtt',
+            vtt: 'https://stash.test/scene/1_thumbs.vtt',
           ),
           languageCode: 'en',
           server: server,
         ),
-        'https://stash.test/subtitles.vtt',
+        isNull,
       );
     });
 
@@ -119,17 +119,23 @@ void main() {
     (String?, String?) select(
       String preferred, {
       String? selected,
+      String? type,
       bool force = false,
     }) => item.selectPlaybackSubtitle(
       preferredLanguage: preferred,
       selectedLanguage: selected,
-      selectedType: null,
+      selectedType: type,
       force: force,
     );
 
     expect(select('auto'), (null, null));
     expect(select('en'), ('EN', 'srt'));
     expect(select('en', selected: 'none', force: true), ('none', null));
+    // A manual choice moves to the format this scene offers, and is kept for
+    // later scenes when this one lacks the language.
+    expect(select('auto', selected: 'en', type: 'vtt'), ('EN', 'srt'));
+    expect(select('en', selected: 'fr', type: 'vtt'), ('fr', 'vtt'));
+    expect(item.findSubtitle('fr', 'vtt'), isNull);
   });
 
   group('GlobalPlayerState', () {

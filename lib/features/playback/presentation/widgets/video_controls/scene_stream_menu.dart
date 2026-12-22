@@ -83,7 +83,21 @@ class _SceneStreamMenuState extends ConsumerState<SceneStreamMenu> {
       play: playing,
     );
     // Reopening drops external subtitle tracks; restore the active one.
-    if (subtitle.uri || subtitle.data) await player.setSubtitleTrack(subtitle);
+    if (subtitle.uri || subtitle.data) {
+      unawaited(
+        player
+            .setSubtitleTrack(subtitle)
+            .catchError(
+              (Object error, StackTrace stackTrace) =>
+                  AppLogStore.instance.addError(
+                    'restoreSubtitle',
+                    error,
+                    stackTrace,
+                    source: 'stream_menu',
+                  ),
+            ),
+      );
+    }
     if (owned) notifier.setActiveStream(choice);
   }
 

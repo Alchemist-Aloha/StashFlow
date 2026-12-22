@@ -38,6 +38,7 @@ import 'package:stash_app_flutter/core/presentation/widgets/filter_widgets.dart'
 import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_details_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/widgets/player_surface.dart';
@@ -58,6 +59,7 @@ const _deleteFixtureFiles = bool.fromEnvironment('STASH_E2E_DELETE_FILES');
 
 // Values from stash-test-server fixtures/profile.json (pinned by tag v2).
 const _excludedSceneTitle = 'Ember Field';
+const _captionedSceneTitle = 'Coastal Drift';
 const _tabs = <(IconData, Set<String>)>[
   (Icons.people, {'Mara Quill', 'Theo Vance', 'Iris Kade', 'June Ash'}),
   (
@@ -302,6 +304,70 @@ Future<void> _exerciseDeletePlayingScene(
       'native playback to release after the deletion test',
     );
   }
+}
+
+/// Shows a server caption while signed in with a session cookie, which mpv
+/// must send with the caption request too.
+Future<void> _exerciseSubtitles(
+  WidgetTester tester,
+  AppLocalizations l10n,
+) async {
+  final context = tester.element(find.byType(SceneCard).first);
+  final container = ProviderScope.containerOf(context);
+  await _search(tester, l10n, _captionedSceneTitle);
+  final card = sceneCard(_captionedSceneTitle);
+  await pumpUntil(tester, card);
+  final scene = tester.widget<SceneCard>(card).scene;
+  final server = HttpClient();
+  addTearDown(() => server.close(force: true));
+  final original = await readStashScene(server, scene.id);
+  addTearDown(() => restoreStashScene(server, scene.id, original));
+
+  await tapWhenReady(tester, card);
+  // Finders that skip offstage widgets, and so taps, crash on this page: it
+  // keeps a related strip alive off screen that has not been laid out.
+  await pumpUntilCondition(tester, () {
+    final playback = container.read(playerStateProvider);
+    final player = playback.player;
+    return playback.activeScene?.id == scene.id &&
+        player != null &&
+        player.state.playing &&
+        (player.state.width ?? 0) > 0;
+  }, 'the captioned scene to play');
+  final notifier = container.read(playerStateProvider.notifier);
+  final player = container.read(playerStateProvider).player!;
+  await player.pause();
+  await player.seek(const Duration(seconds: 2));
+
+  // The first cue of stash-test-server's English WebVTT and German SRT.
+  final english = find.text(
+    'The tide rolls in over the test pattern.',
+    skipOffstage: false,
+  );
+  final german = find.text(
+    'Die Flut rollt über das Testbild.',
+    skipOffstage: false,
+  );
+  await notifier.setSubtitle('en', captionType: 'vtt');
+  await pumpUntil(tester, english);
+  await notifier.setSubtitle('de', captionType: 'srt');
+  await pumpUntil(tester, german);
+  expect(english, findsNothing);
+
+  // Stash has no such track, so the working one stays shown and selected.
+  await notifier.setSubtitle('fr', captionType: 'srt');
+  expect(container.read(playerStateProvider).selectedSubtitleLanguage, 'de');
+  await pumpUntil(tester, german);
+  await notifier.setSubtitle('none');
+  await pumpUntil(tester, german, gone: true);
+
+  notifier.stop();
+  await backTo(tester, '/scenes');
+  await pumpUntil(
+    tester,
+    find.byType(SceneDetailsPage, skipOffstage: false),
+    gone: true,
+  );
 }
 
 Future<void> _exerciseScene(WidgetTester tester, AppLocalizations l10n) async {
@@ -628,6 +694,7 @@ void main() {
       }
       await _exerciseSceneSearch(tester, l10n);
       await _exerciseScene(tester, l10n);
+      await _exerciseSubtitles(tester, l10n);
 
       for (final (icon, names) in _tabs) {
         final tab = navTab(icon);

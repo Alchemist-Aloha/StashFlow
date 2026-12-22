@@ -86,6 +86,10 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   /// Internal flag to track the last position reported to the media handler.
   Duration? _lastMediaHandlerPosition;
 
+  /// Whether the viewer picked the current subtitle selection. Only then does
+  /// it carry over to later scenes instead of the default language.
+  bool _subtitleChosen = false;
+
   /// Internal flag to track the last speed reported to the media handler.
   double? _lastSpeed;
 
@@ -442,7 +446,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       keybinds: ref.read(keybindsProvider),
       subtitleOverlay: UncontrolledProviderScope(
         container: ref.container,
-        child: GeneratedCaptionOverlay(player: controller.player),
+        child: SubtitleOverlay(controller: controller),
       ),
       canPlayPrevious:
           findQueuePlaybackTarget(
@@ -465,12 +469,74 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   Future<void> togglePip({double? aspectRatio}) =>
       _pip.togglePip(aspectRatio: aspectRatio);
 
+  (String?, String?) _subtitleSelectionFor(Scene scene, {bool force = false}) =>
+      scene.selectPlaybackSubtitle(
+        preferredLanguage: state.defaultSubtitleLanguage,
+        selectedLanguage: force || _subtitleChosen
+            ? state.selectedSubtitleLanguage
+            : null,
+        selectedType: force || _subtitleChosen
+            ? state.selectedSubtitleType
+            : null,
+        force: force,
+      );
+
   /// The authenticated URL of one of the active scene's subtitles; never log it.
   String? subtitleUrlFor(String languageCode, String? captionType) {
     final scene = state.activeScene;
     return scene == null
         ? null
         : _sources.subtitleUrl(scene, languageCode, captionType);
+  }
+
+  void _publishSubtitle(String? language, String? type) {
+    state = state
+        .copyWith(clearSubtitle: true)
+        .copyWith(
+          selectedSubtitleLanguage: language,
+          selectedSubtitleType: type,
+        );
+  }
+
+  /// The URL of the selected track, or null when [scene] does not offer it.
+  String? _selectedSubtitleUrl(Scene scene, String? language, String? type) {
+    final track = language == null ? null : scene.findSubtitle(language, type);
+    return track == null
+        ? null
+        : _sources.subtitleUrl(scene, track.languageCode, track.captionType);
+  }
+
+  /// Loads the subtitle at [url]. If that fails, [player] still shows its
+  /// former track, so the [previous] selection is published again.
+  Future<void> _loadSubtitle(
+    Player player,
+    String url, {
+    (String?, String?) previous = (null, null),
+    bool previouslyChosen = false,
+  }) async {
+    final requested = (
+      state.selectedSubtitleLanguage,
+      state.selectedSubtitleType,
+    );
+    try {
+      await player.setSubtitleTrack(SubtitleTrack.uri(url));
+    } on Object catch (error, stackTrace) {
+      // Playback recovery must also handle non-Exception plugin failures.
+      AppLogStore.instance.addError(
+        'loadSubtitle',
+        error,
+        stackTrace,
+        source: 'player_provider',
+      );
+      if (!ref.mounted ||
+          !identical(state.player, player) ||
+          requested !=
+              (state.selectedSubtitleLanguage, state.selectedSubtitleType)) {
+        return;
+      }
+      _subtitleChosen = previouslyChosen;
+      _publishSubtitle(previous.$1, previous.$2);
+    }
   }
 
   Future<void> setSubtitle(String? languageCode, {String? captionType}) async {
@@ -483,10 +549,13 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     );
     // 1. Update the UI state first
     final isNone = languageCode == null || languageCode == 'none';
-    state = state.copyWith(
-      selectedSubtitleLanguage: isNone ? 'none' : languageCode,
-      selectedSubtitleType: captionType,
+    final previous = (
+      state.selectedSubtitleLanguage,
+      state.selectedSubtitleType,
     );
+    final previouslyChosen = _subtitleChosen;
+    _subtitleChosen = true;
+    _publishSubtitle(isNone ? 'none' : languageCode, captionType);
 
     // 2. Switch the track dynamically
     final player = state.player!;
@@ -502,7 +571,12 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           captionType,
         );
         if (subtitleUrl != null) {
-          await player.setSubtitleTrack(SubtitleTrack.uri(subtitleUrl));
+          await _loadSubtitle(
+            player,
+            subtitleUrl,
+            previous: previous,
+            previouslyChosen: previouslyChosen,
+          );
         } else {
           final targetTrack = player.state.tracks.subtitle.firstWhere(
             (track) =>
@@ -692,13 +766,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     // Starting a scene is a request to play, like Play: an earlier focus loss
     // or notification pause must not leave every new scene paused at its start.
     _focus.beginPlayback();
-    final (effectiveSubtitleLanguage, effectiveSubtitleType) = scene
-        .selectPlaybackSubtitle(
-          preferredLanguage: state.defaultSubtitleLanguage,
-          selectedLanguage: state.selectedSubtitleLanguage,
-          selectedType: state.selectedSubtitleType,
-          force: force,
-        );
+    final (effectiveSubtitleLanguage, effectiveSubtitleType) =
+        _subtitleSelectionFor(scene, force: force);
 
     // Reset activity tracking state for the new scene
     if (!force && state.activeScene?.id != scene.id) {
@@ -710,13 +779,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       _activityTracker.resetForSceneChange();
     }
 
-    final subtitleUrl = effectiveSubtitleLanguage == null
-        ? null
-        : _sources.subtitleUrl(
-            scene,
-            effectiveSubtitleLanguage,
-            effectiveSubtitleType,
-          );
+    final subtitleUrl = _selectedSubtitleUrl(
+      scene,
+      effectiveSubtitleLanguage,
+      effectiveSubtitleType,
+    );
     if (subtitleUrl != null) {
       AppLogStore.instance.add(
         'provider playScene: subtitle url=${redactUrl(subtitleUrl)} lang=$effectiveSubtitleLanguage type=$effectiveSubtitleType',
@@ -724,7 +791,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       );
     } else if (effectiveSubtitleLanguage != null) {
       AppLogStore.instance.add(
-        'provider playScene: language selected but no subtitle source path is available',
+        'provider playScene: the scene has no $effectiveSubtitleLanguage subtitle',
         source: 'player_provider',
       );
     }
@@ -840,8 +907,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         throw StateError('stale playback startup');
       }
 
-      if (subtitleUrl != null && subtitleUrl.isNotEmpty) {
-        await player.setSubtitleTrack(SubtitleTrack.uri(subtitleUrl));
+      if (subtitleUrl != null) {
+        // The track is added once the media has loaded; do not wait for that.
+        unawaited(_loadSubtitle(player, subtitleUrl));
       } else {
         await player.setSubtitleTrack(SubtitleTrack.no());
       }
@@ -1032,6 +1100,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     _lastIsPlaying = null;
     _sessionController.adoptBorrowedSession(player, controller);
 
+    final (subtitleLanguage, subtitleType) = _subtitleSelectionFor(scene);
+    _publishSubtitle(subtitleLanguage, subtitleType);
     state = state.copyWith(
       activeScene: scene,
       player: player,
@@ -1046,6 +1116,21 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       streamSource: streamSource,
       startupLatencyMs: 0, // Attached, no initialization latency to report
     );
+
+    // A feed player opens without a subtitle, or kept an earlier choice.
+    final subtitleUrl = _selectedSubtitleUrl(
+      scene,
+      subtitleLanguage,
+      subtitleType,
+    );
+    final currentSubtitle = player.state.track.subtitle;
+    if (subtitleUrl != null) {
+      if (currentSubtitle.id != subtitleUrl) {
+        unawaited(_loadSubtitle(player, subtitleUrl));
+      }
+    } else if (currentSubtitle.uri) {
+      unawaited(player.setSubtitleTrack(SubtitleTrack.no()));
+    }
 
     _artwork.update(scene, player.state.duration);
 
@@ -1229,6 +1314,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     }
     _activeSceneRef = null;
     _lastIsPlaying = null;
+    _subtitleChosen = false;
     _artwork.clear();
     if (!ref.mounted) return disposal;
 

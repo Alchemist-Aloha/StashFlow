@@ -230,6 +230,92 @@ void main() {
       }, skip: !const bool.fromEnvironment('RUN_NATIVE_PLAYER'));
     }
 
+    test(
+      'native mpv loads captions with the playback session cookie',
+      () async {
+        MediaKit.ensureInitialized();
+        final served = <String>[];
+        var expireOnOpen = false, expired = false;
+        final server = await stashProxy(
+          inspect: (request) {
+            if (request.uri.path.endsWith('/caption')) {
+              served.add(request.uri.queryParameters['lang']!);
+            } else if (request.method == 'POST' &&
+                request.uri.path == '/login') {
+              expired = false;
+            } else if (expireOnOpen && request.uri.path.endsWith('/stream')) {
+              expireOnOpen = false;
+              expired = true;
+            }
+          },
+          rejectSession: () => expired,
+        );
+        final url = 'http://127.0.0.1:${server.port}';
+        final container = await activePasswordProfile(url);
+        final page = await GraphQLSceneRepository(
+          container.read(graphqlClientProvider),
+        ).findScenesPage(perPage: 100);
+        final scene = page.scenes.firstWhere((s) => s.captions.isNotEmpty);
+        final player = StashPlayer(
+          configuration: const PlayerConfiguration(vo: 'null'),
+          prepareRequest: container.read(preparePlaybackRequestProvider),
+        );
+        addTearDown(player.dispose);
+        final native = player.platform as NativePlayer;
+        await native.setProperty('cache-on-disk', 'no');
+        await native.setProperty('ao', 'null');
+        await native.setProperty('vid', 'auto');
+
+        SubtitleTrack caption(String language, String type) =>
+            SubtitleTrack.uri(
+              '$url/scene/${scene.id}/caption?lang=$language&type=$type',
+            );
+        Future<String> shown() async {
+          final deadline = DateTime.now().add(const Duration(seconds: 15));
+          while (DateTime.now().isBefore(deadline)) {
+            final text = player.state.subtitle.first;
+            if (text.isNotEmpty) return text;
+            await Future<void>.delayed(const Duration(milliseconds: 50));
+          }
+          return fail('No subtitle; served: $served');
+        }
+
+        for (final stream in ['stream', 'stream.mp4']) {
+          await player.open(
+            Media('$url/scene/${scene.id}/$stream'),
+            play: false,
+          );
+          await player.setSubtitleTrack(caption('en', 'vtt'));
+          await player.seek(const Duration(seconds: 2));
+          final english = await shown();
+          await player.setSubtitleTrack(caption('de', 'srt'));
+          expect(await shown(), isNot(english));
+          await expectLater(
+            player.setSubtitleTrack(caption('fr', 'srt')),
+            throwsException,
+            reason: 'Stash answers an unknown track with an empty body',
+          );
+          expect(player.state.track.subtitle, caption('de', 'srt'));
+        }
+        // Seeking reopens a live transcode, which drops external tracks.
+        served.clear();
+        await player.seek(const Duration(seconds: 1));
+        await shown();
+        expect(served, ['de']);
+
+        // Recovering an expired session reopens the media with its caption.
+        expireOnOpen = true;
+        await player.open(Media('$url/scene/${scene.id}/stream'), play: false);
+        await player.setSubtitleTrack(caption('en', 'vtt'));
+        await player.stream.width
+            .firstWhere((width) => (width ?? 0) > 0)
+            .timeout(const Duration(seconds: 15));
+        await player.seek(const Duration(seconds: 2));
+        expect(await shown(), contains('tide'));
+      },
+      skip: !const bool.fromEnvironment('RUN_NATIVE_PLAYER'),
+    );
+
     test('cold start replaces an expired stored session', () async {
       var logins = 0;
       final proxy = await stashProxy(

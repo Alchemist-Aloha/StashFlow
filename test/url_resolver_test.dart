@@ -221,4 +221,15 @@ void main() {
     expect(redacted, contains('stash.tld/scene/1/vtt'));
     expect(redacted, contains('lang=en'));
   });
+
+  test('redactUrls strips credentials and signatures inside a message', () {
+    expect(
+      redactUrls(
+        'Can not open external file '
+        'https://u:pw@stash.tld/scene/1/caption?lang=en&apikey=secret&sig=abc.',
+      ),
+      'Can not open external file https://***:***@stash.tld/scene/1/caption',
+    );
+    expect(redactUrls('Audio device lost: retry'), 'Audio device lost: retry');
+  });
 }

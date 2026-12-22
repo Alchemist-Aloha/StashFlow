@@ -102,6 +102,13 @@ String redactUrl(String url) {
   return redacted.toString();
 }
 
+/// Strips credentials and the whole query, which may hold a signature, from
+/// every URL inside [text], such as a player error message.
+String redactUrls(String text) => text.replaceAllMapped(
+  RegExp(r'[a-z][a-z0-9+.-]*://\S+', caseSensitive: false),
+  (match) => redactUrl(match[0]!.split('?').first),
+);
+
 /// Applies a web-specific media auth fallback when custom headers are unavailable.
 ///
 /// Priority:
