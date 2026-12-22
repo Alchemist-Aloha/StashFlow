@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,24 +33,41 @@ final class ScenePlaybackActivity implements PlaybackActivity {
   GraphQLSceneRepository? _repository;
 
   @override
-  Future<void> incrementPlayCount(String id) async =>
-      _repository?.incrementScenePlayCount(id);
+  Future<void> incrementPlayCount(String id) async {
+    await _repository?.incrementScenePlayCount(id);
+    _changeDetails(
+      id,
+      (scene) => scene.copyWith(
+        playCount: scene.playCount + 1,
+        lastPlayedAt: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
+  }
 
   @override
   Future<void> save(
     String id,
     double resumeSeconds,
     double playedSeconds,
-  ) async => _repository?.saveSceneActivity(
-    id,
-    resumeTime: resumeSeconds,
-    playDuration: playedSeconds,
-  );
+  ) async {
+    await _repository?.saveSceneActivity(
+      id,
+      resumeTime: resumeSeconds,
+      playDuration: playedSeconds,
+    );
+    _changeDetails(
+      id,
+      (scene) => scene.copyWith(
+        resumeTime: resumeSeconds,
+        playDuration: (scene.playDuration ?? 0) + playedSeconds,
+      ),
+    );
+  }
 
-  @override
-  void refresh(String id) {
-    if (_ref.mounted) {
-      unawaited(_ref.read(sceneDetailsProvider(id).notifier).refresh());
+  /// The mutations return no scene, so mirror what they saved.
+  void _changeDetails(String id, Scene Function(Scene scene) change) {
+    if (_ref.mounted && _ref.read(sceneDetailsProvider(id).exists)) {
+      _ref.read(sceneDetailsProvider(id).notifier).change(change);
     }
   }
 

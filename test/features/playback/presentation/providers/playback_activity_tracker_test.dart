@@ -4,42 +4,34 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/playb
 
 void main() {
   group('PlaybackActivityTracker', () {
-    test(
-      'increments play count after 5 seconds and refreshes scene details',
-      () {
-        fakeAsync((async) {
-          final now = DateTime(2026, 1, 1, 0, 0, 0);
-          var incrementCalls = 0;
-          var refreshCalls = 0;
+    test('increments play count after 5 seconds', () {
+      fakeAsync((async) {
+        final now = DateTime(2026, 1, 1, 0, 0, 0);
+        var incrementCalls = 0;
 
-          final tracker = PlaybackActivityTracker(
-            now: () => now,
-            isMounted: () => true,
-            incrementPlayCount: (_) async {
-              incrementCalls++;
-            },
-            saveSceneActivity: (sceneId, resumeTime, playDuration) async {},
-            refreshSceneDetails: (_) {
-              refreshCalls++;
-            },
-            log: (_) {},
-          );
+        final tracker = PlaybackActivityTracker(
+          now: () => now,
+          isMounted: () => true,
+          incrementPlayCount: (_) async {
+            incrementCalls++;
+          },
+          saveSceneActivity: (sceneId, resumeTime, playDuration) async {},
+          log: (_) {},
+        );
 
-          tracker.start(
-            sceneId: 'scene-1',
-            resumePositionProvider: () => Duration.zero,
-          );
+        tracker.start(
+          sceneId: 'scene-1',
+          resumePositionProvider: () => Duration.zero,
+        );
 
-          async.elapse(const Duration(seconds: 5));
-          async.flushMicrotasks();
+        async.elapse(const Duration(seconds: 5));
+        async.flushMicrotasks();
 
-          expect(incrementCalls, 1);
-          expect(refreshCalls, 1);
+        expect(incrementCalls, 1);
 
-          tracker.dispose();
-        });
-      },
-    );
+        tracker.dispose();
+      });
+    });
 
     test(
       'saves accumulated duration and resume position when stopped',
@@ -58,7 +50,6 @@ void main() {
             savedResume = resumeTime;
             savedDuration = playDuration;
           },
-          refreshSceneDetails: (_) {},
           log: (_) {},
         );
 

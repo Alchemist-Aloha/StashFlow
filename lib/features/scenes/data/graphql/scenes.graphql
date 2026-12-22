@@ -48,6 +48,13 @@ fragment SlimSceneData on Scene {
     id
     name
   }
+}
+
+# Detail fields every supported server provides. custom_fields is selected
+# separately: Stash before v0.31 and Vexxx have no scene custom fields.
+fragment SceneDetailCore on Scene {
+  ...SlimSceneData
+  details
   scene_markers {
     id
     title
@@ -65,13 +72,6 @@ fragment SlimSceneData on Scene {
       name
     }
   }
-}
-
-# Detail fields every supported server provides. custom_fields is selected
-# separately: Stash before v0.31 and Vexxx have no scene custom fields.
-fragment SceneDetailCore on Scene {
-  ...SlimSceneData
-  details
   urls
   director
   code

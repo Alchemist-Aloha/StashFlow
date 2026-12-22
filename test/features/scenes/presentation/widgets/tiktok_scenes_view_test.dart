@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
+import 'package:stash_app_flutter/core/presentation/widgets/rating_control.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
@@ -24,6 +25,9 @@ class _FeedPlayer extends Mock implements mk.Player {
   int pauseCalls = 0;
   int playCalls = 0;
   mk.PlaylistMode mode = mk.PlaylistMode.none;
+
+  @override
+  Future<void> dispose() async {}
 
   @override
   mk.PlayerState get state =>
@@ -79,6 +83,8 @@ class _UiFeedScene extends _FeedScene {
 
 class _UiFeedStream extends Fake implements mk.PlayerStream {
   @override
+  Stream<bool> get completed => const Stream.empty();
+  @override
   Stream<bool> get playing => const Stream.empty();
   @override
   Stream<int> get width => const Stream.empty();
@@ -119,9 +125,22 @@ class _FeedScenes extends SceneList {
   Future<void> fetchNextPage() async {}
 }
 
+/// Real list state: 40 scenes per load and 60 once the second page is in.
+class _PagedFeedScenes extends SceneList {
+  _PagedFeedScenes(this.scenes);
+  final List<Scene> scenes;
+
+  @override
+  FutureOr<List<Scene>> build() => scenes.sublist(0, 40);
+
+  @override
+  Future<void> fetchNextPage() async => state = AsyncData(scenes);
+}
+
 class _FeedState extends PlayerState {
-  _FeedState(this.scene, {this.player});
+  _FeedState(this.scene, {this.player, this.controller});
   final Scene scene;
+  final VideoController? controller;
   final mk.Player? player;
 
   @override
@@ -137,6 +156,7 @@ class _FeedState extends PlayerState {
   GlobalPlayerState build() => GlobalPlayerState(
     activeScene: scene,
     player: player,
+    videoController: controller,
     viewMode: PlayerViewMode.tiktok,
     streamSource: 'tiktok-promotion',
     startupLatencyMs: 0,
@@ -241,6 +261,110 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.platform, null);
     },
   );
+  testWidgets('rating and O-count keep the feed on a later page', (
+    tester,
+  ) async {
+    const wakeChannel =
+        'dev.flutter.pigeon.wakelock_plus_platform_interface.WakelockPlusApi.toggle';
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMessageHandler(
+      wakeChannel,
+      (_) async => const StandardMessageCodec().encodeMessage([null]),
+    );
+    messenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (_) async => null,
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      messenger.setMockMessageHandler(wakeChannel, null);
+      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
+    });
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final scenes = [
+      for (var i = 0; i < 60; i++)
+        Scene(
+          id: '$i',
+          title: 'Scene $i',
+          date: null,
+          rating100: null,
+          oCounter: 3,
+          organized: false,
+          interactive: false,
+          resumeTime: null,
+          playCount: 0,
+          playDuration: null,
+          files: const [],
+          paths: const ScenePaths(
+            screenshot: null,
+            preview: null,
+            stream: null,
+          ),
+          urls: const [],
+          studioId: null,
+          studioName: null,
+          studioImagePath: null,
+          performerIds: const [],
+          performerNames: const [],
+          performerImagePaths: const [],
+          tagIds: const [],
+          tagNames: const [],
+        ),
+    ];
+    final player = _UiFeedPlayer()..playing = false;
+    final controller = _UiFeedController(player);
+    addTearDown(controller.notifier.dispose);
+    await pumpTestWidget(
+      tester,
+      child: const Text('start'),
+      overrides: [
+        sceneListProvider.overrideWith(() => _PagedFeedScenes(scenes)),
+        sceneRepositoryProvider.overrideWithValue(MockGraphQLSceneRepository()),
+        playerStateProvider.overrideWith(
+          () => _FeedState(scenes[50], player: player, controller: controller),
+        ),
+        streamResolverProvider.overrideWithValue((_) async => null),
+      ],
+      routes: [
+        GoRoute(
+          path: '/scenes',
+          builder: (_, _) => const Scaffold(body: TiktokScenesView()),
+        ),
+      ],
+    );
+    final context = tester.element(find.text('start'));
+    final container = ProviderScope.containerOf(context);
+    container.read(playbackQueueProvider.notifier).setSequence(scenes, 50);
+    await container.read(sceneListProvider.future);
+    await container.read(sceneListProvider.notifier).fetchNextPage();
+    GoRouter.of(context).go('/scenes');
+    await settle();
+    double? page() =>
+        tester.widget<PageView>(find.byType(PageView)).controller!.page;
+    expect(page(), 50);
+
+    await tester.tap(find.byKey(const Key('feed_o_count')));
+    await settle();
+    expect(page(), 50);
+    expect(find.text('4'), findsOneWidget);
+
+    await tester.tap(find.byType(RatingButton));
+    await settle();
+    await tester.tap(find.byTooltip('4 Stars'));
+    await tester.tap(find.text('Apply'));
+    await settle();
+    expect(page(), 50);
+    final list = container.read(sceneListProvider).requireValue;
+    expect(list, hasLength(60));
+    expect((list[50].rating100, list[50].oCounter), (80, 4));
+  });
   testWidgets('system Back returns the retained feed to the playing scene', (
     tester,
   ) async {

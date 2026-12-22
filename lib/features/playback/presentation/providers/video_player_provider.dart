@@ -161,7 +161,6 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       isMounted: () => ref.mounted,
       incrementPlayCount: _activity.incrementPlayCount,
       saveSceneActivity: _activity.save,
-      refreshSceneDetails: _activity.refresh,
       log: (message) {
         AppLogStore.instance.add(message, source: 'player_provider');
       },

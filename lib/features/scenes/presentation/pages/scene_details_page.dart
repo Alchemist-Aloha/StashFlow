@@ -123,21 +123,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   );
   TvFocusScopeNode? _tvSceneFocusScopeNode;
 
-  bool _isRandomSortActive() {
-    return ref.read(sceneSortProvider).sort == 'random';
-  }
-
-  void _invalidateSceneListUnlessRandom() {
-    if (_isRandomSortActive()) {
-      AppLogStore.instance.add(
-        'SceneDetailsPage [${widget.sceneId}] preserving random list order (skip scene list invalidation)',
-        source: 'SceneDetailsPage',
-      );
-      return;
-    }
-    ref.invalidate(sceneListProvider);
-  }
-
   void _swipeToScene(String sceneId, int delta) {
     final queue = ref.read(playbackQueueProvider);
     final index = queue.sequence.indexWhere((scene) => scene.id == sceneId);
@@ -603,12 +588,13 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   }
 
   Future<void> _refreshScene() async {
-    await ref
+    // Fetch first so a failed refresh keeps the page.
+    final scene = await ref
         .read(sceneRepositoryProvider)
         .getSceneById(widget.sceneId, refresh: true);
-    ref.invalidate(sceneDetailsProvider(widget.sceneId));
+    if (!mounted) return;
+    ref.read(applySceneChangeProvider)(widget.sceneId, (_) => scene);
     ref.invalidate(sceneGalleriesProvider(widget.sceneId));
-    await ref.read(sceneDetailsProvider(widget.sceneId).future);
   }
 
   Widget _buildSectionContainer(
@@ -794,12 +780,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       await ref
           .read(sceneRepositoryProvider)
           .updateSceneRating(scene.id, rating);
-      await ref
-          .read(sceneRepositoryProvider)
-          .getSceneById(scene.id, refresh: true);
       if (!mounted) return;
-      ref.invalidate(sceneDetailsProvider(scene.id));
-      _invalidateSceneListUnlessRandom();
+      ref.read(applySceneChangeProvider)(
+        scene.id,
+        (scene) => scene.copyWith(rating100: rating),
+      );
     } on Exception catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'updateRating',
@@ -882,7 +867,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         await _showDeleteSceneDialog(scene);
       case 'refresh':
         await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-        if (mounted) _invalidateSceneListUnlessRandom();
     }
   }
 
@@ -922,12 +906,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                 await ref
                     .read(sceneRepositoryProvider)
                     .incrementSceneOCounter(scene.id);
-                await ref
-                    .read(sceneRepositoryProvider)
-                    .getSceneById(scene.id, refresh: true);
                 if (!mounted) return;
-                ref.invalidate(sceneDetailsProvider(scene.id));
-                _invalidateSceneListUnlessRandom();
+                ref.read(applySceneChangeProvider)(
+                  scene.id,
+                  (scene) => scene.copyWith(oCounter: scene.oCounter + 1),
+                );
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -1017,7 +1000,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             icon: Icon(Icons.refresh_rounded, size: 24 * dims.fontSizeFactor),
             onPressed: () async {
               await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-              if (mounted) _invalidateSceneListUnlessRandom();
             },
           ),
           IconButton(

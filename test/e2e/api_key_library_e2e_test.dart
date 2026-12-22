@@ -34,6 +34,9 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scen
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_adapter.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_activity_tracker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
 import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
@@ -606,7 +609,6 @@ void main() {
           resumeTime: resume,
           playDuration: elapsed,
         ),
-        refreshSceneDetails: (_) {},
         log: (_) {},
       );
       addTearDown(tracker.dispose);
@@ -658,7 +660,6 @@ void main() {
         incrementPlayCount: delayedScenes.incrementScenePlayCount,
         saveSceneActivity: (id, resume, elapsed) => delayedScenes
             .saveSceneActivity(id, resumeTime: resume, playDuration: elapsed),
-        refreshSceneDetails: (_) {},
         log: (_) {},
       );
       addTearDown(tracker.dispose);
@@ -691,6 +692,47 @@ void main() {
       final saved = await scenes.getSceneById(original.id, refresh: true);
       expect(saved.resumeTime, 13);
       expect(saved.playDuration, original.playDuration! + 2);
+    });
+
+    test('local scene changes match what the server saved', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final local = ProviderContainer(
+        overrides: [sceneRepositoryProvider.overrideWithValue(scenes)],
+      );
+      addTearDown(local.dispose);
+      final id = scenesByTitle['Coastal Drift']!.id;
+      final details = sceneDetailsProvider(id);
+      final original = await local.read(details.future);
+      restoreSceneActivity(client, scenes, original);
+      addTearDown(
+        () => updateFixtureScene(client, {
+          'id': id,
+          'rating100': original.rating100,
+        }),
+      );
+
+      await scenes.updateSceneRating(id, 60);
+      local.read(applySceneChangeProvider)(
+        id,
+        (scene) => scene.copyWith(rating100: 60),
+      );
+      final activityProvider = Provider(ScenePlaybackActivity.new);
+      final activity = local.read(activityProvider);
+      await activity.incrementPlayCount(id);
+      await activity.save(id, 7, 3);
+
+      final shown = local.read(details).requireValue;
+      final saved = await scenes.getSceneById(id);
+      expect(shown.rating100, saved.rating100);
+      expect(shown.playCount, saved.playCount);
+      expect(shown.resumeTime, saved.resumeTime);
+      expect(shown.playDuration, saved.playDuration);
+      expect(
+        DateTime.parse(shown.lastPlayedAt!)
+            .difference(DateTime.parse(saved.lastPlayedAt!))
+            .abs(),
+        lessThan(const Duration(seconds: 10)),
+      );
     });
 
     test('rejects an invalid API key', () async {

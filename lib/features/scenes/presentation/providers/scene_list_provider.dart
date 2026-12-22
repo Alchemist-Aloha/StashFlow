@@ -220,6 +220,15 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     return scenes;
   }
 
+  /// Replaces one loaded scene in place, keeping the loaded pages and order.
+  void changeScene(String id, Scene Function(Scene scene) change) {
+    final scenes = state.value;
+    if (state.isLoading || scenes == null) return;
+    final index = scenes.indexWhere((scene) => scene.id == id);
+    if (index < 0) return;
+    state = AsyncData([...scenes]..[index] = change(scenes[index]));
+  }
+
   /// Drops confirmed deletions from the visible list immediately, then reloads
   /// pagination with the same sort seed.
   void removeDeletedScenes(Set<String> sceneIds) {

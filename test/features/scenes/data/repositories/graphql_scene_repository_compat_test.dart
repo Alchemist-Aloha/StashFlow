@@ -11,10 +11,10 @@ final _operationName = RegExp(r'(?:query|mutation)\s+(\w+)');
 /// Scene detail responses from a server with or without scene custom fields.
 /// Servers without them (Stash before v0.31, Vexxx) reject the selection with
 /// the HTTP 400 body they really send.
-({GraphQLClient client, List<String> operations}) _server({
-  required bool legacy,
-}) {
+({GraphQLClient client, List<String> operations, List<String> queries})
+_server({required bool legacy}) {
   final operations = <String>[];
+  final queries = <String>[];
   final client = GraphQLClient(
     link: HttpLink(
       'http://localhost:9999/graphql',
@@ -22,6 +22,7 @@ final _operationName = RegExp(r'(?:query|mutation)\s+(\w+)');
         final query =
             (jsonDecode(request.body) as Map<String, dynamic>)['query']
                 as String;
+        queries.add(query);
         operations.add(_operationName.firstMatch(query)!.group(1)!);
         if (legacy && query.contains('custom_fields')) {
           return http.Response(
@@ -46,7 +47,7 @@ final _operationName = RegExp(r'(?:query|mutation)\s+(\w+)');
     ),
     cache: GraphQLCache(),
   );
-  return (client: client, operations: operations);
+  return (client: client, operations: operations, queries: queries);
 }
 
 const _scene = <String, dynamic>{
@@ -98,7 +99,20 @@ const _scene = <String, dynamic>{
   'studio': null,
   'performers': <dynamic>[],
   'tags': <dynamic>[],
-  'scene_markers': <dynamic>[],
+  'scene_markers': [
+    {
+      '__typename': 'SceneMarker',
+      'id': 'marker-1',
+      'title': 'Intro',
+      'seconds': 5.0,
+      'end_seconds': null,
+      'screenshot': '/marker.jpg',
+      'preview': '/marker.webp',
+      'stream': '/marker.mp4',
+      'primary_tag': {'__typename': 'Tag', 'id': 'tag-1', 'name': 'Tag'},
+      'tags': <dynamic>[],
+    },
+  ],
   'stash_ids': <dynamic>[],
   'groups': <dynamic>[],
 };
@@ -113,6 +127,7 @@ void main() {
     expect(scene.code, 'LS-1');
     expect(scene.paths.stream, endsWith('/scene/scene-1/stream'));
     expect(scene.customFields, isEmpty);
+    expect(scene.markers.single.title, 'Intro');
     expect(server.operations, ['FindScene', 'FindSceneLegacy']);
 
     await repository.getSceneById('scene-1');
@@ -130,5 +145,17 @@ void main() {
         .getSceneById('scene-1');
     expect(scene.customFields, {'source': 'archive'});
     expect(server.operations, ['FindScene']);
+    expect(scene.markers.single.primaryTagName, 'Tag');
+  });
+
+  test('scene lists do not request the markers they never show', () async {
+    final server = _server(legacy: false);
+    // The stub only answers details; the request itself is what matters.
+    await expectLater(
+      GraphQLSceneRepository(server.client).findScenes(),
+      throwsA(anything),
+    );
+    expect(server.operations, ['FindScenes']);
+    expect(server.queries.single, isNot(contains('scene_markers')));
   });
 }

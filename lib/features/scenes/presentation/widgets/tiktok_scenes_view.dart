@@ -22,6 +22,7 @@ import '../../../playback/presentation/providers/player_settings.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../playback/presentation/providers/playback_session_controller.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../providers/scene_details_provider.dart';
 import '../providers/scene_list_provider.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../setup/presentation/providers/main_page_orientation_provider.dart';
@@ -680,7 +681,10 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
           .updateSceneRating(widget.scene.id, value);
       if (!mounted) return;
       setState(() => _localRating = value);
-      ref.invalidate(sceneListProvider);
+      ref.read(applySceneChangeProvider)(
+        widget.scene.id,
+        (scene) => scene.copyWith(rating100: value),
+      );
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'updateSceneRating',
@@ -704,7 +708,10 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
           .incrementSceneOCounter(widget.scene.id);
       if (!mounted) return;
       setState(() => _localOCount++);
-      ref.invalidate(sceneListProvider);
+      ref.read(applySceneChangeProvider)(
+        widget.scene.id,
+        (scene) => scene.copyWith(oCounter: scene.oCounter + 1),
+      );
     } on Exception catch (error, stackTrace) {
       AppLogStore.instance.addError(
         'incrementSceneOCounter',

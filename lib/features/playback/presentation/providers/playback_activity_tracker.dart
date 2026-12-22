@@ -10,7 +10,6 @@ class PlaybackActivityTracker {
     required this._isMounted,
     required this._incrementPlayCount,
     required this._saveSceneActivity,
-    required this._refreshSceneDetails,
     required this._log,
   });
 
@@ -23,7 +22,6 @@ class PlaybackActivityTracker {
     double playDuration,
   )
   _saveSceneActivity;
-  final void Function(String sceneId) _refreshSceneDetails;
   final void Function(String message) _log;
 
   Timer? _playCountTimer;
@@ -62,9 +60,6 @@ class PlaybackActivityTracker {
         try {
           await _incrementPlayCount(sceneId);
           _playCountIncremented = true;
-          if (_isMounted()) {
-            _refreshSceneDetails(sceneId);
-          }
           _log('PlayerState play count incremented for scene=$sceneId');
         } on Exception catch (e, stackTrace) {
           AppLogStore.instance.addError(
@@ -151,9 +146,6 @@ class PlaybackActivityTracker {
 
     try {
       await _saveSceneActivity(effectiveSceneId, resumeTime, durationToSave);
-      if (_isMounted()) {
-        _refreshSceneDetails(effectiveSceneId);
-      }
     } on Exception catch (e, stackTrace) {
       AppLogStore.instance.addError(
         'saveActivity',

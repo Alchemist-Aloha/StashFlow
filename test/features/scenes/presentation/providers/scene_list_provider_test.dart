@@ -9,7 +9,9 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_adapter.dart';
 
 import '../../../../helpers/test_helpers.dart';
 
@@ -137,5 +139,91 @@ void main() {
       ['new'],
     );
     expect(notifier.isLoadingMore, isFalse);
+  });
+
+  group('confirmed scene changes', () {
+    late MockGraphQLSceneRepository repository;
+    late ProviderContainer container;
+
+    // Enough for a second page, where a list reload would lose the scene.
+    setUp(() async {
+      final scenes = [for (var i = 0; i < 60; i++) _scene('$i')];
+      repository = MockGraphQLSceneRepository()
+        ..setData(scenes)
+        ..findScenesResponses.addAll([
+          scenes.sublist(0, 40),
+          scenes.sublist(40),
+        ]);
+      container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(await openPreferences()),
+          sceneRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    test('update both copies in place and keep later pages', () async {
+      await container.read(sceneListProvider.future);
+      await container.read(sceneListProvider.notifier).fetchNextPage();
+      await container.read(sceneDetailsProvider('50').future);
+      final listCalls = repository.findSceneCalls.length;
+
+      container.read(applySceneChangeProvider)(
+        '50',
+        (scene) => scene.copyWith(rating100: 80),
+      );
+      await container.pump();
+
+      final list = container.read(sceneListProvider).requireValue;
+      expect(list, hasLength(60));
+      expect(list[50].rating100, 80);
+      expect(list[49].rating100, isNull);
+      expect(
+        container.read(sceneDetailsProvider('50')).requireValue.rating100,
+        80,
+      );
+      expect(repository.findSceneCalls, hasLength(listCalls));
+      expect(repository.getSceneByIdRefreshValues, hasLength(1));
+    });
+
+    test('do not load anything that is not already loaded', () async {
+      container.read(applySceneChangeProvider)('50', (scene) => scene);
+      await container.pump();
+      expect(repository.findSceneCalls, isEmpty);
+      expect(repository.getSceneByIdRefreshValues, isEmpty);
+    });
+
+    test('refresh loads once and updates the list entry', () async {
+      await container.read(sceneListProvider.future);
+      await container.read(sceneDetailsProvider('5').future);
+      repository.data[5] = _scene('5').copyWith(title: 'Edited');
+
+      await container.read(sceneDetailsProvider('5').notifier).refresh();
+
+      expect(repository.getSceneByIdRefreshValues, [false, true]);
+      final list = container.read(sceneListProvider).requireValue;
+      expect(list, hasLength(40));
+      expect(list[5].title, 'Edited');
+    });
+
+    test('playback activity updates details without fetching them', () async {
+      final activityProvider = Provider(ScenePlaybackActivity.new);
+      final activity = container.read(activityProvider);
+      await activity.save('5', 10, 10);
+      expect(repository.getSceneByIdRefreshValues, isEmpty);
+
+      await container.read(sceneDetailsProvider('5').future);
+      await activity.incrementPlayCount('5');
+      await activity.save('5', 42, 30);
+      await activity.save('5', 72, 30);
+
+      final scene = container.read(sceneDetailsProvider('5')).requireValue;
+      expect(scene.playCount, 1);
+      expect(scene.lastPlayedAt, isNotNull);
+      expect(scene.resumeTime, 72);
+      expect(scene.playDuration, 60);
+      expect(repository.getSceneByIdRefreshValues, hasLength(1));
+    });
   });
 }

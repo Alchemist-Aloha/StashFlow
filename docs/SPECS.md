@@ -819,7 +819,10 @@ primary visual file's size in readable byte units, or a placeholder when
 unavailable. Fullscreen image rating retains its image/gallery target selector.
 
 Scene rating and metadata edits go through the scene repository. Successful
-mutations update or invalidate both details and affected lists. Failed mutations
+mutations update the loaded details and the scene's main-list entry in place,
+so the list and feed keep their loaded pages, order and position; membership
+and sorting catch up on the next list refresh. Playback checkpoints likewise
+update loaded details without refetching the scene. Failed mutations
 leave the last confirmed value visible and provide localized feedback.
 
 ### Images and galleries

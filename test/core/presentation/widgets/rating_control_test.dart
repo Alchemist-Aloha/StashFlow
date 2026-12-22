@@ -76,7 +76,7 @@ void main() {
 
       await choose(4);
       expect(repo.ratings, [80]);
-      expect(repo.getSceneByIdRefreshValues, contains(true));
+      expect(repo.getSceneByIdRefreshValues, hasLength(1));
       expect(
         tester.widget<RatingButton>(find.byType(RatingButton)).rating100,
         80,

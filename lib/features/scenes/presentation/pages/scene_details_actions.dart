@@ -186,7 +186,6 @@ extension _SceneDetailsActions on _SceneDetailsPageState {
             tagIds: scene.tagIds.isNotEmpty ? [scene.tagIds.first] : const [],
           );
       await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-      _invalidateSceneListUnlessRandom();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.scene_details_marker_created)),
@@ -251,7 +250,6 @@ extension _SceneDetailsActions on _SceneDetailsPageState {
     try {
       await ref.read(sceneRepositoryProvider).deleteSceneMarker(marker.id);
       await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-      _invalidateSceneListUnlessRandom();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.scene_details_marker_deleted)),
