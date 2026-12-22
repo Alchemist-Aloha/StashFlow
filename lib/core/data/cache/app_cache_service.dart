@@ -112,16 +112,10 @@ class AppCacheService {
   }
 
   Future<int> getImageCacheSizeMb() async {
-    int totalBytes = 0;
-    final cacheDirs = await _imageCacheDirs();
-
-    for (final dir in cacheDirs) {
-      final size = await _calculateDirSize(dir);
-      if (size > 0) {
-        debugPrint('AppCacheService: Directory ${dir.path} size: $size bytes');
-      }
-      totalBytes += size;
-    }
+    final dirs = await _imageCacheDirs();
+    final totalBytes = await _calculateCacheSizeInBackground(
+      dirs.map((dir) => dir.path).toList(),
+    );
 
     debugPrint('AppCacheService: Image cache total size: $totalBytes bytes');
     return totalBytes ~/ (1024 * 1024);
@@ -177,13 +171,6 @@ class AppCacheService {
       debugPrint(
         'AppCacheService: Image cache clear dirs=${_formatDirs(dirsToClear)}',
       );
-      final beforeBytes = await _calculateCacheSizeInBackground(
-        dirsToClear.map((dir) => dir.path).toList(),
-      );
-      debugPrint(
-        'AppCacheService: Image cache before clear=${_formatBytes(beforeBytes)}',
-      );
-
       // 1. Library methods
       await StashImage.cacheManager.emptyCache();
       debugPrint('AppCacheService: Library clear call finished');
@@ -198,13 +185,8 @@ class AppCacheService {
       );
       errors.addAll(manualErrors);
 
-      final afterBytes = await _calculateCacheSizeInBackground(
-        dirsToClear.map((dir) => dir.path).toList(),
-      );
       debugPrint(
-        'AppCacheService: Image cache clearing completed '
-        'after=${_formatBytes(afterBytes)} '
-        'deleted=${_formatBytes(beforeBytes - afterBytes)} '
+        'AppCacheService: Image cache cleared '
         'manualErrors=${manualErrors.length}',
       );
     } on Object catch (e, stackTrace) {
@@ -232,27 +214,11 @@ class AppCacheService {
       'AppCacheService: Video cache clear dirs=${_formatDirs(dirs)} '
       'extensions=${_videoExtensions.join(',')}',
     );
-    final beforeBytes = await _calculateCacheSizeInBackground(
-      dirs.map((dir) => dir.path).toList(),
-      extensions: _videoExtensions,
-    );
-    debugPrint(
-      'AppCacheService: Video cache before clear=${_formatBytes(beforeBytes)}',
-    );
     final errors = await _deleteFilesInBackground(
       dirs.map((dir) => dir.path).toList(),
       extensions: _videoExtensions,
     );
-    final afterBytes = await _calculateCacheSizeInBackground(
-      dirs.map((dir) => dir.path).toList(),
-      extensions: _videoExtensions,
-    );
-    debugPrint(
-      'AppCacheService: Video cache cleared '
-      'after=${_formatBytes(afterBytes)} '
-      'deleted=${_formatBytes(beforeBytes - afterBytes)} '
-      'errors=${errors.length}',
-    );
+    debugPrint('AppCacheService: Video cache cleared errors=${errors.length}');
     if (errors.isNotEmpty) {
       throw StateError(
         'Failed to fully clear video cache (${errors.length} errors)',
