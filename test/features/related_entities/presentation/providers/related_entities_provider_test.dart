@@ -12,6 +12,7 @@ class _RecordingPerformerRepository extends MockGraphQLPerformerRepository {
 
   @override
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,

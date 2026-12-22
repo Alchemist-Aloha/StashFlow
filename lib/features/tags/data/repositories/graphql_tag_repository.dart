@@ -16,6 +16,7 @@ class GraphQLTagRepository {
       ? (_client.link as HttpLink).uri
       : Uri.parse('http://localhost:9999/graphql');
   Future<List<Tag>> findTags({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -24,52 +25,16 @@ class GraphQLTagRepository {
     bool favoritesOnly = false,
     TagFilter? tagFilter,
   }) async {
-    QueryResult<Query$FindTags> result;
-    String? effectiveSort = sort == 'scene_count' ? 'scenes_count' : sort;
-
-    result = await _runFindTags(
+    final result = await _runFindTags(
+      ids: ids,
       page: page,
       perPage: perPage,
       filter: filter,
-      sort: effectiveSort,
+      sort: sort == 'scene_count' ? 'scenes_count' : sort,
       descending: descending,
       favoritesOnly: favoritesOnly,
       tagFilter: tagFilter,
     );
-
-    // Some servers may still use scene_count; retry if scenes_count is rejected.
-    if (result.hasException &&
-        effectiveSort == 'scenes_count' &&
-        _isInvalidSort(result.exception!, 'scenes_count')) {
-      effectiveSort = 'scene_count';
-      result = await _runFindTags(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: effectiveSort,
-        descending: descending,
-        favoritesOnly: favoritesOnly,
-        tagFilter: tagFilter,
-      );
-    }
-
-    final shouldLocalSortBySceneCount =
-        (sort == 'scene_count' || sort == 'scenes_count') &&
-        result.hasException &&
-        (_isInvalidSort(result.exception!, 'scenes_count') ||
-            _isInvalidSort(result.exception!, 'scene_count'));
-
-    if (shouldLocalSortBySceneCount) {
-      result = await _runFindTags(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: null,
-        descending: descending,
-        favoritesOnly: favoritesOnly,
-        tagFilter: tagFilter,
-      );
-    }
 
     validateGraphQLResult(result);
 
@@ -92,18 +57,11 @@ class GraphQLTagRepository {
         )
         .toList();
 
-    if (shouldLocalSortBySceneCount) {
-      tags.sort(
-        (a, b) => (descending == true)
-            ? b.sceneCount.compareTo(a.sceneCount)
-            : a.sceneCount.compareTo(b.sceneCount),
-      );
-    }
-
     return tags;
   }
 
   Future<QueryResult<Query$FindTags>> _runFindTags({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -118,6 +76,7 @@ class GraphQLTagRepository {
             ? FetchPolicy.noCache
             : FetchPolicy.networkOnly,
         variables: Variables$Query$FindTags(
+          ids: ids,
           filter: Input$FindFilterType(
             q: filter,
             page: page,
@@ -155,14 +114,6 @@ class GraphQLTagRepository {
           ),
         ),
       ),
-    );
-  }
-
-  bool _isInvalidSort(OperationException exception, String attemptedSort) {
-    return exception.graphqlErrors.any(
-      (e) =>
-          e.message.contains('invalid sort') &&
-          e.message.contains(attemptedSort),
     );
   }
 

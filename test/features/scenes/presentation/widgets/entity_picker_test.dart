@@ -17,8 +17,11 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import '../../../../helpers/test_helpers.dart';
 
 class FilteringTagRepository extends MockGraphQLTagRepository {
+  final calls = <({List<String>? ids, String? filter})>[];
+
   @override
   Future<List<Tag>> findTags({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -27,7 +30,9 @@ class FilteringTagRepository extends MockGraphQLTagRepository {
     bool favoritesOnly = false,
     TagFilter? tagFilter,
   }) async {
+    calls.add((ids: ids, filter: filter));
     final tags = await super.findTags(
+      ids: ids,
       page: page,
       perPage: perPage,
       filter: filter,
@@ -91,6 +96,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField), 'Performer');
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
     expect(container.read(performerSearchQueryProvider), '');
@@ -140,8 +146,19 @@ void main() {
 
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'New');
+    expect(tagRepo.calls.map((call) => call.ids).nonNulls, [
+      ['tag-old'],
+    ]);
+
+    // Only the text left after a pause in typing is searched.
+    tagRepo.calls.clear();
+    for (final text in ['N', 'Ne', 'New']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
+    expect(tagRepo.calls, [(ids: null, filter: 'New')]);
 
     expect(find.text('Old Tag'), findsOneWidget);
     expect(find.text('New Tag'), findsOneWidget);

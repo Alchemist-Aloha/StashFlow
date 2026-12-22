@@ -72,12 +72,11 @@ class GraphQLSceneRepository {
     String? tagId,
     SceneFilter? sceneFilter,
   }) async {
-    String? effectiveSort = sort == 'rating100' ? 'rating' : sort;
-    var result = await _runFindScenes(
+    final result = await _runFindScenes(
       page: page,
       perPage: perPage,
       filter: filter,
-      sort: effectiveSort,
+      sort: sort == 'rating100' ? 'rating' : sort,
       descending: descending,
       organized: organized,
       performerFavorite: performerFavorite,
@@ -86,25 +85,6 @@ class GraphQLSceneRepository {
       tagId: tagId,
       sceneFilter: sceneFilter,
     );
-
-    if (result.hasException &&
-        effectiveSort == 'rating' &&
-        _isInvalidSort(result.exception!, 'rating')) {
-      effectiveSort = 'rating100';
-      result = await _runFindScenes(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: effectiveSort,
-        descending: descending,
-        organized: organized,
-        performerFavorite: performerFavorite,
-        performerId: performerId,
-        studioId: studioId,
-        tagId: tagId,
-        sceneFilter: sceneFilter,
-      );
-    }
 
     validateGraphQLResult(result);
 
@@ -331,15 +311,6 @@ class GraphQLSceneRepository {
         ),
       ),
     );
-  }
-
-  bool _isInvalidSort(OperationException exception, String sort) {
-    for (final error in exception.graphqlErrors) {
-      if (error.message.contains('Invalid sort field: $sort')) {
-        return true;
-      }
-    }
-    return false;
   }
 
   /// Set once this server rejects scene `custom_fields` (Stash before v0.31,

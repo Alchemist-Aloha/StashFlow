@@ -106,6 +106,7 @@ class GraphQLPerformerRepository {
       ? (_client.link as HttpLink).uri
       : Uri.parse('https://localhost/graphql');
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -113,49 +114,15 @@ class GraphQLPerformerRepository {
     bool descending = true,
     PerformerFilter? performerFilter,
   }) async {
-    QueryResult<Query$FindPerformers>? result;
-    String? effectiveSort = sort == 'scene_count' ? 'scenes_count' : sort;
-
-    result = await _runFindPerformers(
+    final result = await _runFindPerformers(
+      ids: ids,
       page: page,
       perPage: perPage,
       filter: filter,
-      sort: effectiveSort,
+      sort: sort == 'scene_count' ? 'scenes_count' : sort,
       descending: descending,
       performerFilter: performerFilter,
     );
-
-    // Some servers may still use scene_count; retry if scenes_count is rejected.
-    if (result.hasException &&
-        effectiveSort == 'scenes_count' &&
-        _isInvalidSort(result.exception!, 'scenes_count')) {
-      effectiveSort = 'scene_count';
-      result = await _runFindPerformers(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: effectiveSort,
-        descending: descending,
-        performerFilter: performerFilter,
-      );
-    }
-
-    final shouldLocalSortBySceneCount =
-        (sort == 'scene_count' || sort == 'scenes_count') &&
-        result.hasException &&
-        (_isInvalidSort(result.exception!, 'scenes_count') ||
-            _isInvalidSort(result.exception!, 'scene_count'));
-
-    if (shouldLocalSortBySceneCount) {
-      result = await _runFindPerformers(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: null,
-        descending: descending,
-        performerFilter: performerFilter,
-      );
-    }
 
     validateGraphQLResult(result);
 
@@ -201,19 +168,11 @@ class GraphQLPerformerRepository {
         )
         .toList();
 
-    if ((sort == 'scene_count' || sort == 'scenes_count') &&
-        shouldLocalSortBySceneCount) {
-      performers.sort(
-        (a, b) => descending
-            ? b.sceneCount.compareTo(a.sceneCount)
-            : a.sceneCount.compareTo(b.sceneCount),
-      );
-    }
-
     return performers;
   }
 
   Future<QueryResult<Query$FindPerformers>> _runFindPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -275,6 +234,7 @@ class GraphQLPerformerRepository {
             ? FetchPolicy.noCache
             : FetchPolicy.networkOnly,
         variables: Variables$Query$FindPerformers(
+          ids: ids,
           filter: Input$FindFilterType(
             q: filter ?? performerFilter?.searchQuery,
             page: page,
@@ -287,14 +247,6 @@ class GraphQLPerformerRepository {
           performer_filter: inputFilter,
         ),
       ),
-    );
-  }
-
-  bool _isInvalidSort(OperationException exception, String attemptedSort) {
-    return exception.graphqlErrors.any(
-      (e) =>
-          e.message.contains('invalid sort') &&
-          e.message.contains(attemptedSort),
     );
   }
 

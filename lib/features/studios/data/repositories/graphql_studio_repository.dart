@@ -56,63 +56,20 @@ class GraphQLStudioRepository {
     bool? descending,
     StudioFilter? studioFilter,
   }) async {
-    QueryResult<Query$FindStudios> result;
-    String? effectiveSort = sort == 'scene_count' ? 'scenes_count' : sort;
-
-    result = await _runFindStudios(
+    final result = await _runFindStudios(
       page: page,
       perPage: perPage,
       filter: filter,
-      sort: effectiveSort,
+      sort: sort == 'scene_count' ? 'scenes_count' : sort,
       descending: descending,
       studioFilter: studioFilter,
     );
-
-    // Some servers may still use scene_count; retry if scenes_count is rejected.
-    if (result.hasException &&
-        effectiveSort == 'scenes_count' &&
-        _isInvalidSort(result.exception!, 'scenes_count')) {
-      effectiveSort = 'scene_count';
-      result = await _runFindStudios(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: effectiveSort,
-        descending: descending,
-        studioFilter: studioFilter,
-      );
-    }
-
-    final shouldLocalSortBySceneCount =
-        (sort == 'scene_count' || sort == 'scenes_count') &&
-        result.hasException &&
-        (_isInvalidSort(result.exception!, 'scenes_count') ||
-            _isInvalidSort(result.exception!, 'scene_count'));
-
-    if (shouldLocalSortBySceneCount) {
-      result = await _runFindStudios(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: null,
-        descending: descending,
-        studioFilter: studioFilter,
-      );
-    }
 
     validateGraphQLResult(result);
 
     final studios = result.parsedData!.findStudios.studios
         .map((studio) => _mapStudio(studio.toJson()))
         .toList();
-
-    if (shouldLocalSortBySceneCount) {
-      studios.sort(
-        (a, b) => (descending == true)
-            ? b.sceneCount.compareTo(a.sceneCount)
-            : a.sceneCount.compareTo(b.sceneCount),
-      );
-    }
 
     return studios;
   }
@@ -175,14 +132,6 @@ class GraphQLStudioRepository {
           studio_filter: inputFilter,
         ),
       ),
-    );
-  }
-
-  bool _isInvalidSort(OperationException exception, String attemptedSort) {
-    return exception.graphqlErrors.any(
-      (e) =>
-          e.message.contains('invalid sort') &&
-          e.message.contains(attemptedSort),
     );
   }
 

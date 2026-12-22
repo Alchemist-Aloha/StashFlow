@@ -52,8 +52,8 @@ fragment PerformerDetailData on Performer {
   career_end
 }
 
-query FindPerformers($filter: FindFilterType, $performer_filter: PerformerFilterType) {
-  findPerformers(filter: $filter, performer_filter: $performer_filter) {
+query FindPerformers($filter: FindFilterType, $performer_filter: PerformerFilterType, $ids: [ID!]) {
+  findPerformers(filter: $filter, performer_filter: $performer_filter, ids: $ids) {
     count
     performers {
       ...PerformerData

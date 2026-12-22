@@ -318,6 +318,25 @@ void main() {
 
       final tagRepo = GraphQLTagRepository(client);
       final tags = await tagRepo.findTags(perPage: 100);
+      final wantedTags = tags.take(3).map((tag) => tag.id).toList();
+      expect(
+        (await tagRepo.findTags(ids: wantedTags)).map((tag) => tag.id),
+        unorderedEquals(wantedTags),
+      );
+      final performerRepo = GraphQLPerformerRepository(client);
+      final wantedPerformers = (await performerRepo.findPerformers(perPage: 2))
+          .map((performer) => performer.id)
+          .toList();
+      expect(
+        (await performerRepo.findPerformers(ids: wantedPerformers))
+            .map((performer) => performer.id),
+        unorderedEquals(wantedPerformers),
+      );
+      // Every supported server accepts these sort names.
+      await tagRepo.findTags(sort: 'scene_count');
+      await performerRepo.findPerformers(sort: 'scene_count');
+      await GraphQLStudioRepository(client).findStudios(sort: 'scene_count');
+      await GraphQLSceneRepository(client).findScenes(sort: 'rating100');
       final abstract = await tagRepo.getTagById(
         tags.singleWhere((t) => t.name == 'Abstract').id,
         refresh: true,
@@ -719,6 +738,17 @@ void main() {
       final activityProvider = Provider(ScenePlaybackActivity.new);
       final activity = local.read(activityProvider);
       await activity.incrementPlayCount(id);
+      addTearDown(() async {
+        final undone = await client.mutate(
+          MutationOptions(
+            document: gql(
+              r'mutation($id: ID!) { sceneDeletePlay(id: $id) { count } }',
+            ),
+            variables: {'id': id},
+          ),
+        );
+        validateGraphQLResult(undone);
+      });
       await activity.save(id, 7, 3);
 
       final shown = local.read(details).requireValue;

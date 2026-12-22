@@ -359,6 +359,7 @@ class MockGraphQLPerformerRepository extends MockRepositoryState<Performer>
     implements GraphQLPerformerRepository {
   @override
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -367,6 +368,9 @@ class MockGraphQLPerformerRepository extends MockRepositoryState<Performer>
     PerformerFilter? performerFilter,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
+    if (ids != null) {
+      return data.where((p) => ids.contains(p.id)).toList();
+    }
     return data;
   }
 
@@ -463,6 +467,7 @@ class MockGraphQLTagRepository extends MockRepositoryState<Tag>
     implements GraphQLTagRepository {
   @override
   Future<List<Tag>> findTags({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -472,6 +477,9 @@ class MockGraphQLTagRepository extends MockRepositoryState<Tag>
     TagFilter? tagFilter,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
+    if (ids != null) {
+      return data.where((t) => ids.contains(t.id)).toList();
+    }
     return data;
   }
 
