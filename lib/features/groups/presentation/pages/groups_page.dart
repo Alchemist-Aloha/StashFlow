@@ -8,6 +8,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../../core/data/repositories/graphql_saved_filter_repository.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
 import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
@@ -275,49 +276,17 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
       onFetchNextPage: () =>
           ref.read(groupListProvider.notifier).fetchNextPage(),
       actions: [
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.sort),
-              tooltip: context.l10n.common_sort,
-              onPressed: _showSortPanel,
-            ),
-            if (hasSortOverride)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.secondary,
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-                ),
-              ),
-          ],
+        ToolbarDotButton(
+          icon: Icons.sort,
+          tooltip: context.l10n.common_sort,
+          active: hasSortOverride,
+          onPressed: _showSortPanel,
         ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              tooltip: context.l10n.common_filter,
-              onPressed: _showFilterPanel,
-            ),
-            if (activeFilterCount > 0)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.secondary,
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-                ),
-              ),
-          ],
+        ToolbarDotButton(
+          icon: Icons.filter_list,
+          tooltip: context.l10n.common_filter,
+          active: activeFilterCount > 0,
+          onPressed: _showFilterPanel,
         ),
         IconButton(
           tooltip: context.l10n.common_saved_filters,

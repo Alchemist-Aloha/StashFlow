@@ -30,6 +30,7 @@ import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 
@@ -413,49 +414,17 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       });
     }
     final sceneActions = <Widget>[
-      Stack(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.sort),
-            tooltip: context.l10n.scenes_sort_tooltip,
-            onPressed: _showSortPanel,
-          ),
-          if (_sortField != SceneSortField.date || !_sortDescending)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: context.colors.secondary,
-                  shape: BoxShape.circle,
-                ),
-                constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-              ),
-            ),
-        ],
+      ToolbarDotButton(
+        icon: Icons.sort,
+        tooltip: context.l10n.scenes_sort_tooltip,
+        active: _sortField != SceneSortField.date || !_sortDescending,
+        onPressed: _showSortPanel,
       ),
-      Stack(
-        children: [
-          IconButton(
-            tooltip: context.l10n.common_filter,
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilterPanel,
-          ),
-          if (hasActiveFilters)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: context.colors.secondary,
-                  shape: BoxShape.circle,
-                ),
-                constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-              ),
-            ),
-        ],
+      ToolbarDotButton(
+        icon: Icons.filter_list,
+        tooltip: context.l10n.common_filter,
+        active: hasActiveFilters,
+        onPressed: _showFilterPanel,
       ),
       IconButton(
         tooltip: context.l10n.common_saved_filters,
