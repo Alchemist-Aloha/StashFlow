@@ -1,4 +1,14 @@
+import 'package:graphql/client.dart';
+
 import '../auth/auth_mode.dart';
+
+extension GraphQLClientEndpoint on GraphQLClient {
+  /// Server URL that relative media paths in results resolve against.
+  Uri get endpoint => switch (link) {
+    HttpLink(:final uri) => uri,
+    _ => Uri.parse('http://localhost:9999/graphql'),
+  };
+}
 
 String resolveGraphqlMediaUrl({
   required String? rawUrl,

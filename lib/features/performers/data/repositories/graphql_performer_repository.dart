@@ -102,9 +102,6 @@ class GraphQLPerformerRepository {
     });
   }
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('https://localhost/graphql');
   Future<List<Performer>> findPerformers({
     List<String>? ids,
     int? page,
@@ -272,7 +269,7 @@ class GraphQLPerformerRepository {
     favorite: p.favorite,
     imagePath: resolveGraphqlMediaUrl(
       rawUrl: p.image_path,
-      graphqlEndpoint: _graphqlEndpoint,
+      graphqlEndpoint: _client.endpoint,
     ),
     sceneCount: p.scene_count,
     imageCount: p.image_count,

@@ -18,10 +18,6 @@ class GraphQLStudioRepository {
   final GraphQLClient _client;
   GraphQLStudioRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('http://localhost:9999/graphql');
-
   Studio _mapStudio(Map<String, dynamic> json) {
     Map<String, dynamic>? resolveRelationship(Object? value) {
       if (value is! Map<String, dynamic>) return null;
@@ -29,7 +25,7 @@ class GraphQLStudioRepository {
         ...value,
         'image_path': resolveGraphqlMediaUrl(
           rawUrl: value['image_path']?.toString(),
-          graphqlEndpoint: _graphqlEndpoint,
+          graphqlEndpoint: _client.endpoint,
         ),
       };
     }
@@ -38,7 +34,7 @@ class GraphQLStudioRepository {
       ...json,
       'image_path': resolveGraphqlMediaUrl(
         rawUrl: json['image_path']?.toString(),
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       'parent_studio': resolveRelationship(json['parent_studio']),
       'child_studios': (json['child_studios'] as List<dynamic>? ?? const [])

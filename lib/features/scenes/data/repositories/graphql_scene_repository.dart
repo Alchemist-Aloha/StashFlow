@@ -26,10 +26,6 @@ class GraphQLSceneRepository {
   final _activityWrites = <String, Future<void>>{};
   GraphQLSceneRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('https://localhost/graphql');
-
   Future<List<Scene>> findScenes({
     int? page,
     int? perPage,
@@ -294,27 +290,27 @@ class GraphQLSceneRepository {
     paths: ScenePaths(
       screenshot: resolveGraphqlMediaUrl(
         rawUrl: s.paths.screenshot,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       preview: resolveGraphqlMediaUrl(
         rawUrl: s.paths.preview,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       stream: resolveGraphqlMediaUrl(
         rawUrl: s.paths.stream,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       caption: resolveGraphqlMediaUrl(
         rawUrl: s.paths.caption,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       vtt: resolveGraphqlMediaUrl(
         rawUrl: s.paths.vtt,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       sprite: resolveGraphqlMediaUrl(
         rawUrl: s.paths.sprite,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
     ),
     captions:
@@ -332,7 +328,7 @@ class GraphQLSceneRepository {
     studioName: s.studio?.name,
     studioImagePath: resolveGraphqlMediaUrl(
       rawUrl: s.studio?.image_path,
-      graphqlEndpoint: _graphqlEndpoint,
+      graphqlEndpoint: _client.endpoint,
     ),
     performerIds: s.performers.map((p) => p.id).toList(),
     performerNames: s.performers.map((p) => p.name).toList(),
@@ -341,7 +337,7 @@ class GraphQLSceneRepository {
         .map(
           (p) => resolveGraphqlMediaUrl(
             rawUrl: p.image_path,
-            graphqlEndpoint: _graphqlEndpoint,
+            graphqlEndpoint: _client.endpoint,
           ),
         )
         .toList(),
@@ -386,7 +382,7 @@ class GraphQLSceneRepository {
               name: membership.group.name,
               imagePath: resolveGraphqlMediaUrl(
                 rawUrl: membership.group.front_image_path,
-                graphqlEndpoint: _graphqlEndpoint,
+                graphqlEndpoint: _client.endpoint,
               ),
               sceneIndex: membership.scene_index,
             ),
@@ -571,15 +567,15 @@ class GraphQLSceneRepository {
       endSeconds: (marker['end_seconds'] as num?)?.toDouble(),
       screenshot: resolveGraphqlMediaUrl(
         rawUrl: marker['screenshot'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       preview: resolveGraphqlMediaUrl(
         rawUrl: marker['preview'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       stream: resolveGraphqlMediaUrl(
         rawUrl: marker['stream'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       primaryTagId: primaryTagId,
       primaryTagName: primaryTag?['name'] as String?,
@@ -903,7 +899,7 @@ class GraphQLSceneRepository {
       path: files.firstOrNull?.path,
       spritePath: resolveGraphqlMediaUrl(
         rawUrl: scene.paths.sprite,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       organized: scene.organized,
       oCounter: scene.o_counter ?? 0,

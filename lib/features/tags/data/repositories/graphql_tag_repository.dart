@@ -12,9 +12,6 @@ class GraphQLTagRepository {
   final GraphQLClient _client;
   GraphQLTagRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('http://localhost:9999/graphql');
   Future<List<Tag>> findTags({
     List<String>? ids,
     int? page,
@@ -104,7 +101,7 @@ class GraphQLTagRepository {
     description: t.description,
     imagePath: resolveGraphqlMediaUrl(
       rawUrl: t.image_path,
-      graphqlEndpoint: _graphqlEndpoint,
+      graphqlEndpoint: _client.endpoint,
     ),
     sceneCount: t.scene_count,
     imageCount: t.image_count,
