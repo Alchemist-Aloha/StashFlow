@@ -1044,7 +1044,6 @@
   "update_install_failed": "無法開啟系統安裝程式。",
   "update_available": "StashFlow 的新版本（{version}）已發佈。",
   "details_failed_update_favorite": "更新收藏失敗：{error}",
-  "details_failed_load_galleries": "載入圖庫失敗：{error}",
   "common_select": "選擇 {label}",
   "common_saved_to": "儲存至 {path}",
   "scene_info_id": "場景ID",

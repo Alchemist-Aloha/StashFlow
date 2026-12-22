@@ -3137,11 +3137,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '加载图库失败：$error';
-  }
-
-  @override
   String get scene_info_id => '场景ID';
 
   @override
@@ -7395,11 +7390,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String details_failed_update_favorite(String error) {
     return '更新收藏失败：$error';
-  }
-
-  @override
-  String details_failed_load_galleries(String error) {
-    return '加载图库失败：$error';
   }
 
   @override
@@ -11661,11 +11651,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String details_failed_update_favorite(String error) {
     return '更新收藏失敗：$error';
-  }
-
-  @override
-  String details_failed_load_galleries(String error) {
-    return '載入圖庫失敗：$error';
   }
 
   @override

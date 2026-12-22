@@ -1060,7 +1060,6 @@
   "update_install_failed": "시스템 설치 프로그램을 열 수 없습니다.",
   "update_available": "StashFlow의 새 버전 ({version})을(를) 사용할 수 있습니다.",
   "details_failed_update_favorite": "즐겨찾기 업데이트 실패: {error}",
-  "details_failed_load_galleries": "갤러리 로드 실패: {error}",
   "scene_info_id": "장면 ID",
   "scene_info_original_file_path": "원본 파일 경로",
   "scene_info_resume_time": "재개 시간",

@@ -1060,7 +1060,6 @@
   "update_install_failed": "Impossibile aprire il programma di installazione di sistema.",
   "update_available": "Una nuova versione di StashFlow ({version}) è disponibile.",
   "details_failed_update_favorite": "Impossibile aggiornare il preferito: {error}",
-  "details_failed_load_galleries": "Impossibile caricare le gallerie: {error}",
   "scene_info_id": "Identificativo della scena",
   "scene_info_original_file_path": "Percorso file originale",
   "scene_info_resume_time": "Riprendi tempo",

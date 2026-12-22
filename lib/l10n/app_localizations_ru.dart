@@ -3298,11 +3298,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'Не удалось загрузить галереи: $error';
-  }
-
-  @override
   String get scene_info_id => 'Идентификатор сцены';
 
   @override

@@ -5805,12 +5805,6 @@ abstract class AppLocalizations {
   /// **'Failed to update favorite: {error}'**
   String details_failed_update_favorite(String error);
 
-  /// No description provided for @details_failed_load_galleries.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to load galleries: {error}'**
-  String details_failed_load_galleries(String error);
-
   /// No description provided for @scene_info_id.
   ///
   /// In en, this message translates to:

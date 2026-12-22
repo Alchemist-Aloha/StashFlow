@@ -1296,14 +1296,6 @@
       }
     }
   },
-  "details_failed_load_galleries": "Failed to load galleries: {error}",
-  "@details_failed_load_galleries": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "scene_info_id": "Scene ID",
   "scene_info_original_file_path": "Original File Path",
   "scene_info_resume_time": "Resume Time",

@@ -33,170 +33,26 @@ class StorageSettingsPage extends ConsumerWidget {
               child: sizesAsync.when(
                 data: (sizes) => Column(
                   children: [
-                    ListTile(
-                      title: Text(context.l10n.settings_storage_images),
-                      trailing: Text(
-                        context.l10n.settings_storage_mb(sizes.imageMb),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Row(
-                          children: [
-                            ElevatedButton(
-                              onPressed: () async {
-                                final l10n = context.l10n;
-                                final scaffoldMessenger = ScaffoldMessenger.of(
-                                  context,
-                                );
-                                scaffoldMessenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      l10n.settings_storage_clearing_image,
-                                    ),
-                                  ),
-                                );
-                                try {
-                                  await service.clearImageCache();
-                                  ref.invalidate(cacheSizesProvider);
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.settings_storage_cleared_image,
-                                      ),
-                                    ),
-                                  );
-                                } on Object catch (e, stackTrace) {
-                                  AppLogStore.instance.addError(
-                                    'build',
-                                    e,
-                                    stackTrace,
-                                    source: 'storage_settings_page',
-                                  );
-                                  // This operation also reports invalid results through StateError.
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.common_error(e.toString()),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Text(context.l10n.settings_storage_clear),
-                            ),
-                          ],
-                        ),
-                      ),
+                    _CacheUsageTile(
+                      title: context.l10n.settings_storage_images,
+                      sizeMb: sizes.imageMb,
+                      clearing: context.l10n.settings_storage_clearing_image,
+                      cleared: context.l10n.settings_storage_cleared_image,
+                      clear: service.clearImageCache,
                     ),
-                    ListTile(
-                      title: Text(context.l10n.settings_storage_videos),
-                      trailing: Text(
-                        context.l10n.settings_storage_mb(sizes.videoMb),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Row(
-                          children: [
-                            ElevatedButton(
-                              onPressed: () async {
-                                final l10n = context.l10n;
-                                final scaffoldMessenger = ScaffoldMessenger.of(
-                                  context,
-                                );
-                                scaffoldMessenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      l10n.settings_storage_clearing_video,
-                                    ),
-                                  ),
-                                );
-                                try {
-                                  await service.clearVideoCache();
-                                  ref.invalidate(cacheSizesProvider);
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.settings_storage_cleared_video,
-                                      ),
-                                    ),
-                                  );
-                                } on Object catch (e, stackTrace) {
-                                  AppLogStore.instance.addError(
-                                    'build',
-                                    e,
-                                    stackTrace,
-                                    source: 'storage_settings_page',
-                                  );
-                                  // This operation also reports invalid results through StateError.
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.common_error(e.toString()),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Text(context.l10n.settings_storage_clear),
-                            ),
-                          ],
-                        ),
-                      ),
+                    _CacheUsageTile(
+                      title: context.l10n.settings_storage_videos,
+                      sizeMb: sizes.videoMb,
+                      clearing: context.l10n.settings_storage_clearing_video,
+                      cleared: context.l10n.settings_storage_cleared_video,
+                      clear: service.clearVideoCache,
                     ),
-                    ListTile(
-                      title: Text(context.l10n.settings_storage_database),
-                      trailing: Text(
-                        context.l10n.settings_storage_mb(sizes.dbMb),
-                      ),
-                      subtitle: Padding(
-                        padding: const EdgeInsets.only(top: 8.0),
-                        child: Row(
-                          children: [
-                            ElevatedButton(
-                              onPressed: () async {
-                                final l10n = context.l10n;
-                                final scaffoldMessenger = ScaffoldMessenger.of(
-                                  context,
-                                );
-                                scaffoldMessenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      l10n.settings_storage_clearing_database,
-                                    ),
-                                  ),
-                                );
-                                try {
-                                  await service.clearDatabaseCache();
-                                  ref.invalidate(cacheSizesProvider);
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.settings_storage_cleared_database,
-                                      ),
-                                    ),
-                                  );
-                                } on Object catch (e, stackTrace) {
-                                  AppLogStore.instance.addError(
-                                    'build',
-                                    e,
-                                    stackTrace,
-                                    source: 'storage_settings_page',
-                                  );
-                                  // This operation also reports invalid results through StateError.
-                                  scaffoldMessenger.showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        l10n.common_error(e.toString()),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Text(context.l10n.settings_storage_clear),
-                            ),
-                          ],
-                        ),
-                      ),
+                    _CacheUsageTile(
+                      title: context.l10n.settings_storage_database,
+                      sizeMb: sizes.dbMb,
+                      clearing: context.l10n.settings_storage_clearing_database,
+                      cleared: context.l10n.settings_storage_cleared_database,
+                      clear: service.clearDatabaseCache,
                     ),
                   ],
                 ),
@@ -279,6 +135,65 @@ class StorageSettingsPage extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CacheUsageTile extends ConsumerWidget {
+  const _CacheUsageTile({
+    required this.title,
+    required this.sizeMb,
+    required this.clearing,
+    required this.cleared,
+    required this.clear,
+  });
+
+  final String title;
+  final int sizeMb;
+  final String clearing;
+  final String cleared;
+  final Future<void> Function() clear;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ListTile(
+      title: Text(title),
+      trailing: Text(context.l10n.settings_storage_mb(sizeMb)),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 8.0),
+        child: Row(
+          children: [
+            ElevatedButton(
+              onPressed: () async {
+                final l10n = context.l10n;
+                final messenger = ScaffoldMessenger.of(context);
+                final container = ProviderScope.containerOf(
+                  context,
+                  listen: false,
+                );
+                void show(String message) =>
+                    messenger.showSnackBar(SnackBar(content: Text(message)));
+                show(clearing);
+                try {
+                  await clear();
+                  container.invalidate(cacheSizesProvider);
+                  show(cleared);
+                } on Object catch (e, stackTrace) {
+                  AppLogStore.instance.addError(
+                    'clearCache',
+                    e,
+                    stackTrace,
+                    source: 'storage_settings_page',
+                  );
+                  // Clearing also reports partial failures through StateError.
+                  show(l10n.common_error(e.toString()));
+                }
+              },
+              child: Text(context.l10n.settings_storage_clear),
             ),
           ],
         ),

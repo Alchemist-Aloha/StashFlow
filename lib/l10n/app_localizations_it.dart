@@ -3318,11 +3318,6 @@ class AppLocalizationsIt extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'Impossibile caricare le gallerie: $error';
-  }
-
-  @override
   String get scene_info_id => 'Identificativo della scena';
 
   @override

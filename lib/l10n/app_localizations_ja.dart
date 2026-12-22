@@ -3174,11 +3174,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'ギャラリーの読み込みに失敗しました: $error';
-  }
-
-  @override
   String get scene_info_id => 'シーンID';
 
   @override

@@ -3173,11 +3173,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '갤러리 로드 실패: $error';
-  }
-
-  @override
   String get scene_info_id => '장면 ID';
 
   @override

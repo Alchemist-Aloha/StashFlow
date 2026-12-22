@@ -9,8 +9,6 @@ import '../../../../core/utils/l10n_extensions.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../galleries/presentation/gallery_location.dart';
-
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
@@ -19,6 +17,8 @@ import '../providers/performer_details_provider.dart';
 import '../../../galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import '../../../images/presentation/providers/entity_image_preview_provider.dart';
 import '../../../images/presentation/widgets/entity_images_section.dart';
+import '../../../galleries/presentation/widgets/entity_galleries_section.dart';
+import '../../../scenes/presentation/widgets/entity_scenes_section.dart';
 
 import '../../../../core/presentation/widgets/entity_links_section.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
@@ -36,8 +36,6 @@ import '../../../../core/presentation/providers/navigation_customization_provide
 import '../providers/performer_list_provider.dart';
 
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_strip.dart';
-import 'package:stash_app_flutter/features/galleries/presentation/widgets/gallery_strip.dart';
 
 import '../../../../core/utils/app_log_store.dart';
 
@@ -406,92 +404,14 @@ class PerformerDetailsPage extends ConsumerWidget {
                   data: (scenes) => scenes.isNotEmpty,
                   orElse: () => true,
                 ))
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionHeader(
-                          title: context.l10n.details_media,
-                          onViewAll: () => context.push(
-                            '/performers/performer/${performer.id}/media',
-                          ),
-                          padding: EdgeInsets.zero,
-                        ),
-                        mediaAsync.when(
-                          data: (scenes) {
-                            return Padding(
-                              padding: EdgeInsets.only(
-                                top: context.dimensions.spacingMedium,
-                              ),
-                              child: SceneStrip(
-                                scenes: scenes,
-                                queueId: PlaybackQueueIds.performerStrip(
-                                  performer.id,
-                                ),
-                                onTap: (scene) => context.push(
-                                  '/scenes/scene/${scene.id}',
-                                  extra: true,
-                                ),
-                              ),
-                            );
-                          },
-                          loading: () => const SizedBox(
-                            height: 100,
-                            child: Center(child: CircularProgressIndicator()),
-                          ),
-                          error: (err, stack) => Text(
-                            context.requestErrorMessage(err),
-                            style: context.textTheme.bodyMedium?.copyWith(
-                              color: context.colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  EntityScenesSection(
+                    scenes: mediaAsync,
+                    queueId: PlaybackQueueIds.performerStrip(performer.id),
+                    location: '/performers/performer/${performer.id}/media',
                   ),
-                galleriesAsync.when(
-                  data: (galleries) {
-                    if (galleries.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return _buildSectionContainer(
-                      context,
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SectionHeader(
-                            title: context.l10n.details_galleries,
-                            onViewAll: () => context.push(
-                              '/performers/performer/${performer.id}/galleries',
-                            ),
-                            padding: EdgeInsets.zero,
-                          ),
-                          SizedBox(height: context.dimensions.spacingMedium),
-                          GalleryStrip(
-                            galleries: galleries,
-                            onTap: (gallery) {
-                              unawaited(
-                                context.push(
-                                  galleryLocation(context, gallery.id),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                  loading: () => const SizedBox(
-                    height: 100,
-                    child: Center(child: CircularProgressIndicator()),
-                  ),
-                  error: (err, stack) => Text(
-                    context.l10n.details_failed_load_galleries(err.toString()),
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
-                    ),
-                  ),
+                EntityGalleriesSection(
+                  galleries: galleriesAsync,
+                  location: '/performers/performer/${performer.id}/galleries',
                 ),
                 EntityImagesSection(
                   kind: EntityGalleryFilterKind.performer,

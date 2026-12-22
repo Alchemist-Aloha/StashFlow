@@ -1060,7 +1060,6 @@
   "update_install_failed": "システムのインストーラーを開けませんでした。",
   "update_available": "StashFlowの新しいバージョン ({version}) が利用可能です。",
   "details_failed_update_favorite": "お気に入りの更新に失敗しました: {error}",
-  "details_failed_load_galleries": "ギャラリーの読み込みに失敗しました: {error}",
   "scene_info_id": "シーンID",
   "scene_info_original_file_path": "元のファイルパス",
   "scene_info_resume_time": "再開時間",

@@ -1060,7 +1060,6 @@
   "update_install_failed": "Не удалось открыть системный установщик.",
   "update_available": "Доступна новая версия StashFlow ({version}).",
   "details_failed_update_favorite": "Не удалось обновить избранное: {error}",
-  "details_failed_load_galleries": "Не удалось загрузить галереи: {error}",
   "scene_info_id": "Идентификатор сцены",
   "scene_info_original_file_path": "Исходный путь к файлу",
   "scene_info_resume_time": "Время возобновления",
