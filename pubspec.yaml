@@ -1,13 +1,13 @@
 name: stash_app_flutter
 description: "A modern Flutter client app for browsing and managing your Stash library."
 publish_to: 'none'
-version: 1.47.0+148
+version: 1.47.0+149
 
 msix_config:
   display_name: StashFlow
   identity_name: com.stashflow.app
   publisher_display_name: StashFlow
-  msix_version: 1.47.0.148
+  msix_version: 1.47.0.149
   logo_path: asset/stashfluttericon.png
 
 environment:
@@ -28,12 +28,12 @@ dependencies:
   media_kit:
     git:
       url: https://github.com/Alchemist-Aloha/media-kit.git
-      ref: 4d4046f7f43661c3ec944241da1df08ad0b4bc8f
+      ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
       path: ./media_kit
   media_kit_video:
     git:
       url: https://github.com/Alchemist-Aloha/media-kit.git
-      ref: 4d4046f7f43661c3ec944241da1df08ad0b4bc8f
+      ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
       path: ./media_kit_video
   audio_session: ^0.2.4
   audio_service: ^0.18.19
