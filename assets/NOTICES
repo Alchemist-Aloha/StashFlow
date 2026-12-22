@@ -2533,6 +2533,7 @@ path_provider_android
 path_provider_foundation
 path_provider_linux
 path_provider_platform_interface
+path_provider_windows
 shared_preferences
 shared_preferences_android
 shared_preferences_foundation
@@ -6484,7 +6485,6 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 flutter_lints
-path_provider_windows
 plugin_platform_interface
 shared_preferences_linux
 shared_preferences_web
