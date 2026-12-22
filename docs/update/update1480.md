@@ -13,6 +13,7 @@
 
 - Subtitles from your Stash server now load when you sign in with a username and password.
 - If a subtitle can't be loaded, the one you were watching stays on, and the menu shows the right selection.
+- Subtitles you choose while a video is paused show right away on macOS and iOS, and switching between two tracks with the same line no longer blanks it.
 - Subtitles stay on when a feed video loops, when you seek in a converted stream, and after an expired session is renewed.
 - The subtitle language you pick carries over to the next scenes, including feed scenes you open in the main player, even if they offer it in another format. Until you pick one, each scene uses your default language.
 - Subtitles keep your chosen size on portrait videos in the feed, and follow rotation, resizing, and position changes right away.
@@ -23,6 +24,7 @@
 
 - Rating a scene or adding to its O-count in the feed no longer sends you back to the first page. The feed and scene list keep their place after ratings, O-counts, and edits.
 - StashFlow asks the server for less: watching, rating, or editing a scene no longer reloads the whole list, and random buttons need only one request.
+- The macOS and iOS apps now use a much newer video engine, mpv 0.42 instead of 0.36.
 - Videos have less competition for bandwidth while they start, which helps on slow connections. Preparing the next scene now waits until the current one is showing.
 
 ## 🗂️ Tools and Pickers

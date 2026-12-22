@@ -1336,7 +1336,7 @@ mobile PiP and non-host platforms require device/platform acceptance.
   direct interop receives the X11/Wayland display through the pinned plugin;
   NVDEC direct interop depends on NVIDIA drivers. Copy-back modes also work with
   software output. Direct VDPAU is not offered because its X11/OpenGL requirements
-  do not match the plugin's cross-session GLES integration. Hardware/driver
+  do not match the plugin's cross-session EGL integration. Hardware/driver
   availability determines whether decoding succeeds or falls back to software.
   These Linux-only choices are filtered out on other platforms and on web.
 - Direct Android output requires `hwdec=mediacodec` and does not support mpv
