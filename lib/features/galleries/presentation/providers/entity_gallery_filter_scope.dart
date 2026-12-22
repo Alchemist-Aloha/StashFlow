@@ -1,16 +1,18 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/domain/entities/criterion.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
+import '../../../../core/presentation/providers/list_random_seed_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../images/domain/entities/image_filter.dart';
 import '../../domain/entities/gallery.dart';
 import '../../domain/entities/gallery_filter.dart';
 import 'gallery_list_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'entity_gallery_filter_scope.g.dart';
 
@@ -90,42 +92,18 @@ class EntityImageFilterMethodSetting extends _$EntityImageFilterMethodSetting {
   }
 }
 
+/// Names the saved defaults of [kind]'s grids.
+String _listName(EntityGalleryFilterKind kind) =>
+    'entity_galleries_${kind.name}';
+
 @Riverpod(keepAlive: true)
-class EntityGallerySort extends _$EntityGallerySort {
+class EntityGallerySort extends _$EntityGallerySort with SavedListSort {
   @override
-  ({String? sort, bool descending, int? randomSeed}) build(
-    EntityGalleryFilterKind kind,
-  ) {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey(kind)) ?? 'path';
-    final descending = prefs.getBool(_descKey(kind)) ?? false;
-    final seed = sort == 'random'
-        ? ref.read(entityGalleryRandomSeedProvider(kind))
-        : null;
+  String get listName => _listName(kind);
 
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = false}) {
-    final seed = sort == 'random'
-        ? ref.read(entityGalleryRandomSeedProvider(kind))
-        : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final currentSort = state.sort;
-    if (currentSort != null) {
-      await prefs.setString(_sortKey(kind), currentSort);
-    }
-    await prefs.setBool(_descKey(kind), state.descending);
-  }
-
-  static String _sortKey(EntityGalleryFilterKind kind) =>
-      'entity_galleries_${kind.name}_sort_field';
-  static String _descKey(EntityGalleryFilterKind kind) =>
-      'entity_galleries_${kind.name}_sort_descending';
+  @override
+  ListSort build(EntityGalleryFilterKind kind) =>
+      readSavedSort(sort: 'path', descending: false);
 }
 
 @Riverpod(keepAlive: true)
@@ -141,24 +119,8 @@ class EntityGalleryFilterState extends _$EntityGalleryFilterState {
   @override
   GalleryFilter build(EntityGalleryFilterKind kind) {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey(kind));
-    if (jsonString != null) {
-      try {
-        return GalleryFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'entity_gallery_filter_scope',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return GalleryFilter.empty();
-      }
-    }
-    return GalleryFilter.empty();
+    return readSavedFilter(prefs, _storageKey(kind), GalleryFilter.fromJson) ??
+        GalleryFilter.empty();
   }
 
   void update(GalleryFilter filter) => state = filter;
@@ -170,7 +132,7 @@ class EntityGalleryFilterState extends _$EntityGalleryFilterState {
   }
 
   static String _storageKey(EntityGalleryFilterKind kind) =>
-      'entity_galleries_${kind.name}_filter_state';
+      '${_listName(kind)}_filter_state';
 }
 
 @Riverpod(keepAlive: true)
@@ -178,11 +140,7 @@ class EntityGalleryOrganizedOnly extends _$EntityGalleryOrganizedOnly {
   @override
   OrganizedFilter build(EntityGalleryFilterKind kind) {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final value = prefs.getString(_storageKey(kind));
-    return OrganizedFilter.values.firstWhere(
-      (item) => item.name == value,
-      orElse: () => OrganizedFilter.all,
-    );
+    return readSavedOrganized(prefs, _listName(kind));
   }
 
   void set(OrganizedFilter value) => state = value;
@@ -193,18 +151,13 @@ class EntityGalleryOrganizedOnly extends _$EntityGalleryOrganizedOnly {
   }
 
   static String _storageKey(EntityGalleryFilterKind kind) =>
-      'entity_galleries_${kind.name}_organized_only_v2';
+      '${_listName(kind)}_organized_only_v2';
 }
 
-@Riverpod(keepAlive: true)
-class EntityGalleryRandomSeed extends _$EntityGalleryRandomSeed {
-  @override
-  int build(EntityGalleryFilterKind kind) =>
-      DateTime.now().microsecondsSinceEpoch.remainder(10000000);
-
-  void next() =>
-      state = DateTime.now().microsecondsSinceEpoch.remainder(10000000);
-}
+/// Random seed shared by the details-page strip and its View all grid.
+NotifierProvider<ListRandomSeedNotifier, int> entityGalleryRandomSeedProvider(
+  EntityGalleryFilterKind kind,
+) => listRandomSeedProvider(_listName(kind));
 
 @riverpod
 FutureOr<List<Gallery>> entityGalleryPreview(

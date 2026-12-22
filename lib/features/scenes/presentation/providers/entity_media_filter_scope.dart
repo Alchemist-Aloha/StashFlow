@@ -1,15 +1,17 @@
 import 'dart:convert';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/domain/entities/criterion.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
+import '../../../../core/presentation/providers/list_random_seed_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import 'scene_list_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'entity_media_filter_scope.g.dart';
 
@@ -36,43 +38,26 @@ SceneFilter sceneFilterForEntityMedia({
   };
 }
 
-@Riverpod(keepAlive: true)
-class EntityMediaSort extends _$EntityMediaSort {
-  @override
-  ({String? sort, bool descending, int? randomSeed}) build(
-    EntityMediaFilterKind kind,
-  ) {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey(kind)) ?? defaultSortFor(kind);
-    final descending =
-        prefs.getBool(_descKey(kind)) ?? defaultDescendingFor(kind);
-    final seed = sort == 'random'
-        ? ref.read(entityMediaRandomSeedProvider(kind))
-        : null;
+/// Names the saved defaults of [kind]'s grids.
+String _listName(EntityMediaFilterKind kind) => 'entity_media_${kind.name}';
 
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
+@Riverpod(keepAlive: true)
+class EntityMediaSort extends _$EntityMediaSort with SavedListSort {
+  @override
+  String get listName => _listName(kind);
+
+  @override
+  ListSort build(EntityMediaFilterKind kind) => readSavedSort(
+    sort: defaultSortFor(kind),
+    descending: defaultDescendingFor(kind),
+  );
 
   /// Applies [sort]; `null` restores the kind's default sort and direction.
-  void setSort({String? sort, bool descending = true}) {
-    if (sort == null) {
-      sort = defaultSortFor(kind);
-      descending = defaultDescendingFor(kind);
-    }
-    final seed = sort == 'random'
-        ? ref.read(entityMediaRandomSeedProvider(kind))
-        : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final currentSort = state.sort;
-    if (currentSort != null) {
-      await prefs.setString(_sortKey(kind), currentSort);
-    }
-    await prefs.setBool(_descKey(kind), state.descending);
-  }
+  @override
+  void setSort({String? sort, bool descending = true}) => super.setSort(
+    sort: sort ?? defaultSortFor(kind),
+    descending: sort == null ? defaultDescendingFor(kind) : descending,
+  );
 
   /// Sort used when none is saved. Groups are ordered collections, so they
   /// open in their own scene order.
@@ -82,11 +67,6 @@ class EntityMediaSort extends _$EntityMediaSort {
   /// Direction paired with [defaultSortFor].
   static bool defaultDescendingFor(EntityMediaFilterKind kind) =>
       kind != EntityMediaFilterKind.group;
-
-  static String _sortKey(EntityMediaFilterKind kind) =>
-      'entity_media_${kind.name}_sort_field';
-  static String _descKey(EntityMediaFilterKind kind) =>
-      'entity_media_${kind.name}_sort_descending';
 }
 
 @Riverpod(keepAlive: true)
@@ -102,24 +82,8 @@ class EntityMediaFilterState extends _$EntityMediaFilterState {
   @override
   SceneFilter build(EntityMediaFilterKind kind) {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey(kind));
-    if (jsonString != null) {
-      try {
-        return SceneFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'entity_media_filter_scope',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return SceneFilter.empty();
-      }
-    }
-    return SceneFilter.empty();
+    return readSavedFilter(prefs, _storageKey(kind), SceneFilter.fromJson) ??
+        SceneFilter.empty();
   }
 
   void update(SceneFilter filter) => state = filter;
@@ -131,7 +95,7 @@ class EntityMediaFilterState extends _$EntityMediaFilterState {
   }
 
   static String _storageKey(EntityMediaFilterKind kind) =>
-      'entity_media_${kind.name}_filter_state';
+      '${_listName(kind)}_filter_state';
 }
 
 @Riverpod(keepAlive: true)
@@ -139,11 +103,7 @@ class EntityMediaOrganizedOnly extends _$EntityMediaOrganizedOnly {
   @override
   OrganizedFilter build(EntityMediaFilterKind kind) {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final value = prefs.getString(_storageKey(kind));
-    return OrganizedFilter.values.firstWhere(
-      (item) => item.name == value,
-      orElse: () => OrganizedFilter.all,
-    );
+    return readSavedOrganized(prefs, _listName(kind));
   }
 
   void set(OrganizedFilter value) => state = value;
@@ -154,18 +114,13 @@ class EntityMediaOrganizedOnly extends _$EntityMediaOrganizedOnly {
   }
 
   static String _storageKey(EntityMediaFilterKind kind) =>
-      'entity_media_${kind.name}_organized_only_v2';
+      '${_listName(kind)}_organized_only_v2';
 }
 
-@Riverpod(keepAlive: true)
-class EntityMediaRandomSeed extends _$EntityMediaRandomSeed {
-  @override
-  int build(EntityMediaFilterKind kind) =>
-      DateTime.now().microsecondsSinceEpoch.remainder(10000000);
-
-  void next() =>
-      state = DateTime.now().microsecondsSinceEpoch.remainder(10000000);
-}
+/// Random seed shared by the details-page strip and its View all grid.
+NotifierProvider<ListRandomSeedNotifier, int> entityMediaRandomSeedProvider(
+  EntityMediaFilterKind kind,
+) => listRandomSeedProvider(_listName(kind));
 
 @riverpod
 FutureOr<List<Scene>> entityMediaPreview(

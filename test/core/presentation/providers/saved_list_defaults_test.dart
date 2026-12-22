@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/filter_options.dart';
 import 'package:stash_app_flutter/core/presentation/providers/saved_list_defaults.dart';
+import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
 import 'package:stash_app_flutter/features/groups/presentation/providers/group_list_provider.dart';
 import 'package:stash_app_flutter/features/performers/presentation/providers/performer_list_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_filter.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/studios/presentation/providers/studio_list_provider.dart';
 import 'package:stash_app_flutter/features/tags/presentation/providers/tag_list_provider.dart';
@@ -60,6 +62,54 @@ void main() {
       for (final (index, name) in names.indexed)
         name: (sort: 'sort_$name', descending: index.isEven, randomSeed: null),
     });
+  });
+
+  test('entity grids keep separate defaults per kind', () async {
+    const performer = EntityMediaFilterKind.performer;
+    const group = EntityMediaFilterKind.group;
+    const studio = EntityGalleryFilterKind.studio;
+    final container = await containerWith({
+      'entity_media_performer_sort_field': 'date',
+      'entity_media_performer_sort_descending': false,
+      'entity_media_performer_organized_only_v2': 'organized',
+      'entity_galleries_studio_sort_field': 'title',
+      'entity_galleries_studio_sort_descending': true,
+      'entity_galleries_studio_filter_state': '{"organized":true}',
+    });
+    final prefs = container.read(sharedPreferencesProvider);
+    ListSort media(EntityMediaFilterKind kind) =>
+        container.read(entityMediaSortProvider(kind));
+
+    expect(media(performer), (
+      sort: 'date',
+      descending: false,
+      randomSeed: null,
+    ));
+    expect(
+      container.read(entityMediaOrganizedOnlyProvider(performer)),
+      OrganizedFilter.organized,
+    );
+    expect(media(EntityMediaFilterKind.tag).sort, 'random');
+    expect(container.read(entityGallerySortProvider(studio)), (
+      sort: 'title',
+      descending: true,
+      randomSeed: null,
+    ));
+    expect(
+      container.read(entityGalleryFilterStateProvider(studio)).organized,
+      isTrue,
+    );
+
+    final groupSort = container.read(entityMediaSortProvider(group).notifier);
+    groupSort.setSort(sort: 'title');
+    await groupSort.saveAsDefault();
+    expect(prefs.getString('entity_media_group_sort_field'), 'title');
+    groupSort.setSort();
+    expect(media(group), (
+      sort: 'group_scene_number',
+      descending: false,
+      randomSeed: null,
+    ));
   });
 
   test('a sort becomes the default only when saved', () async {
