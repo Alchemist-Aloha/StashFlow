@@ -765,6 +765,39 @@ void main() {
       );
     });
 
+    test('deletes scenes in one all-or-nothing request', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final ids = <String>[];
+      for (final title in ['Disposable one', 'Disposable two']) {
+        final created = await client.mutate(
+          MutationOptions(
+            document: gql(
+              r'mutation($title: String!) '
+              r'{ sceneCreate(input: {title: $title}) { id } }',
+            ),
+            variables: {'title': title},
+          ),
+        );
+        validateGraphQLResult(created);
+        final scene = created.data!['sceneCreate'] as Map<String, dynamic>;
+        ids.add(scene['id'] as String);
+      }
+
+      await expectLater(
+        scenes.deleteScenes([...ids, '99999999'], deleteFile: false),
+        throwsA(isA<AppGraphQLException>()),
+      );
+      expect((await scenes.getSceneById(ids.first)).id, ids.first);
+
+      await scenes.deleteScenes(ids, deleteFile: false);
+      for (final id in ids) {
+        await expectLater(
+          scenes.getSceneById(id, refresh: true),
+          throwsA(anything),
+        );
+      }
+    });
+
     test('rejects an invalid API key', () async {
       final built = await clientFor(
         ServerProfile(

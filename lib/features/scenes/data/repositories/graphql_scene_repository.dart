@@ -808,7 +808,7 @@ class GraphQLSceneRepository {
     }
     await _updateScene(
       Input$SceneUpdateInput.fromJson(inputJson),
-      context: scrapedSaveContext,
+      context: slowMutationContext,
     );
   }
 
@@ -928,15 +928,17 @@ class GraphQLSceneRepository {
     }
   }
 
-  Future<void> deleteScene(
-    String id, {
+  /// Deletes [ids] in one server transaction: either all are deleted or none.
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {
-    final result = await _client.mutate$SceneDestroy(
-      Options$Mutation$SceneDestroy(
-        variables: Variables$Mutation$SceneDestroy(
-          id: id,
+    final result = await _client.mutate$ScenesDestroy(
+      Options$Mutation$ScenesDestroy(
+        context: slowMutationContext,
+        variables: Variables$Mutation$ScenesDestroy(
+          ids: ids,
           delete_file: deleteFile,
           delete_generated: deleteGenerated,
         ),

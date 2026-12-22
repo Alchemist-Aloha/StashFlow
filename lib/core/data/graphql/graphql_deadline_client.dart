@@ -5,11 +5,11 @@ import 'package:http/http.dart' as http;
 
 // HttpLink carries per-operation context into the transport via headers.
 // Consume this marker locally, before authentication or network I/O.
-const _scrapedSave = 'x-stashflow-scraped-save';
+const _slowMutation = 'x-stashflow-slow-mutation';
 
-/// Allows time for embedded cover uploads and Stash's scene-update hooks.
-final scrapedSaveContext = Context.fromList(const [
-  HttpLinkHeaders(headers: {_scrapedSave: '1'}),
+/// Allows time for cover uploads, scene-update hooks and bulk file deletion.
+final slowMutationContext = Context.fromList(const [
+  HttpLinkHeaders(headers: {_slowMutation: '1'}),
 ]);
 
 /// Applies one deadline to the request and response body, including session
@@ -24,7 +24,7 @@ class GraphqlDeadlineClient extends http.BaseClient {
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final original = request as http.Request;
     final abort = Completer<void>();
-    final deadline = original.headers.remove(_scrapedSave) == '1'
+    final deadline = original.headers.remove(_slowMutation) == '1'
         ? const Duration(minutes: 1)
         : _deadline;
     final timer = Timer(deadline, abort.complete);

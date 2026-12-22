@@ -126,8 +126,8 @@ class MockGraphQLSceneRepository extends Fake
   ) async => {};
 
   @override
-  Future<void> deleteScene(
-    String id, {
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {}

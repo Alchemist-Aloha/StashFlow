@@ -324,16 +324,16 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
   }
 
   @override
-  Future<void> deleteScene(
-    String id, {
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
-    deletedSceneId = id;
+    deletedSceneId = ids.single;
     deletedSceneDeleteFile = deleteFile;
     deletedSceneDeleteGenerated = deleteGenerated;
-    data.removeWhere((scene) => scene.id == id);
+    data.removeWhere((scene) => ids.contains(scene.id));
   }
 
   @override

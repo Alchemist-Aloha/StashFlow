@@ -1719,8 +1719,10 @@ cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
 GraphQL HTTP requests have a 15-second deadline covering session recovery and
-response transfer. Applying scraped scene data allows 60 seconds for cover
-uploads and server processing. While saving, Scene Tagger locks that scene's
+response transfer. Applying scraped scene data and deleting scenes allow 60
+seconds for cover uploads, file removal and server processing. The deduplicator
+deletes its selection in one all-or-nothing request, then reloads and keeps
+scenes that still exist selected. While saving, Scene Tagger locks that scene's
 selection, Skip and Apply actions. A failed save keeps the match for manual retry.
 Expired requests are cancelled; a visible failure offers
 Retry instead of starting another automatic attempt. Library and detail loads

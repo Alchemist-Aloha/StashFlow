@@ -96,8 +96,8 @@ extension _SceneDetailsActions on _SceneDetailsPageState {
                           try {
                             await ref
                                 .read(sceneRepositoryProvider)
-                                .deleteScene(
-                                  scene.id,
+                                .deleteScenes(
+                                  [scene.id],
                                   deleteFile: mode == _SceneDeleteMode.files,
                                   deleteGenerated: true,
                                 );
