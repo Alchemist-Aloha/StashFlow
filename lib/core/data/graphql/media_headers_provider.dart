@@ -21,15 +21,20 @@ typedef PlaybackCookie = ({String origin, String header});
 
 /// Prepares a native Stash stream before handing it to a player that cannot
 /// renew session cookies. Probe GraphQL instead of starting a second transcode.
+///
+/// [recovers] is for a player that checks the session itself when its stream is
+/// refused. It skips the probe, a whole round trip or more, while a recent
+/// answer already confirmed the session.
 typedef PreparePlaybackRequest =
     Future<({String url, Map<String, String> headers, bool renewed})> Function(
       String url, {
       Map<String, String>? headers,
       PlaybackCookie? previousCookie,
+      bool recovers,
     });
 
 final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
-  return (url, {headers, previousCookie}) async {
+  return (url, {headers, previousCookie, recovers = false}) async {
     if (kIsWeb) {
       return (
         url: ref.read(webMediaUrlProvider)(url),
@@ -63,6 +68,20 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
       return (url: url, headers: const <String, String>{}, renewed: false);
     }
     final auth = ref.read(authProvider.notifier);
+    if (recovers && previousCookie == null && auth.sessionIsFresh) {
+      final mediaUri = service.endpointFor(uri);
+      final cookie = await service.cookieHeaderFor(requestUri: mediaUri);
+      if (!ref.mounted || ref.read(activeProfileProvider) != profile) {
+        throw http.ClientException('Stash media profile changed', uri);
+      }
+      if (cookie.isNotEmpty) {
+        return (
+          url: mediaUri.toString(),
+          headers: {'Cookie': cookie},
+          renewed: false,
+        );
+      }
+    }
     final client = createGraphqlHttpClient(
       withCredentials: true,
       profile: profile,

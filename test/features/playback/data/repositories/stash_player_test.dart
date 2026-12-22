@@ -88,6 +88,20 @@ void main() {
       );
     });
 
+    test('reports the original address of a relayed stream', () async {
+      final shown = <Playlist>[];
+      final events = player.stream.playlist.listen(shown.add);
+      await player.open(createPlaybackMedia(url('stream')), play: false);
+      final now = player.state.playlist;
+      await waitFor((u) => u.path.endsWith('/stream'));
+      await events.cancel();
+      // mpv empties the list once this server's 404 reaches it.
+      expect(
+        [now, ...shown].expand((list) => list.medias).map((m) => m.uri).toSet(),
+        {url('stream')},
+      );
+    });
+
     test('seekable sources pass through without an offset', () async {
       await player.open(
         createPlaybackMedia(

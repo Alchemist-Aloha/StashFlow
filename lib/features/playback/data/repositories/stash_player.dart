@@ -8,6 +8,7 @@ import '../../../../core/utils/app_log_store.dart';
 import '../../domain/playback_source.dart';
 import 'player_mpv_properties_stub.dart'
     if (dart.library.io) 'player_mpv_properties_native.dart';
+import 'stream_relay_stub.dart' if (dart.library.io) 'stream_relay_io.dart';
 
 /// [Media.extras] key carrying the scene's full duration in milliseconds.
 const stashDurationExtra = 'stashDurationMs';
@@ -48,6 +49,10 @@ class StashPlayer extends Player {
     caseSensitive: false,
   );
 
+  /// The local relay playing [_relayed], which stays the reported media.
+  RelayedStream? _relay;
+  Media? _relayed;
+
   /// Media as opened by the caller, without `start=`; null when not live.
   Media? _live;
   Duration _offset = Duration.zero;
@@ -55,6 +60,20 @@ class StashPlayer extends Player {
 
   /// Scene time at which the current live transcode began.
   Duration get liveOffset => _offset;
+
+  /// Callers compare and reuse the address, so never show them the relay's.
+  Playlist _shown(Playlist playlist) {
+    final relayed = _relayed;
+    return relayed != null && playlist.medias.firstOrNull?.uri == _relay?.url
+        ? Playlist([relayed], index: playlist.index)
+        : playlist;
+  }
+
+  void _closeRelay() {
+    _relay?.close();
+    _relay = null;
+    _relayed = null;
+  }
 
   Duration _shift(Duration d) => _live == null ? d : d + _offset;
 
@@ -65,6 +84,7 @@ class StashPlayer extends Player {
     if (subtitle != null && s.track.subtitle != subtitle) {
       s = s.copyWith(track: s.track.copyWith(subtitle: subtitle));
     }
+    s = s.copyWith(playlist: _shown(s.playlist));
     if (_live == null) return s;
     return s.copyWith(
       position: s.position + _offset,
@@ -77,7 +97,7 @@ class StashPlayer extends Player {
   late final PlayerStream stream = _mapStream(super.stream);
 
   PlayerStream _mapStream(PlayerStream s) => PlayerStream(
-    s.playlist,
+    s.playlist.map(_shown),
     s.playing,
     s.completed,
     s.position.map(_shift),
@@ -129,7 +149,30 @@ class StashPlayer extends Player {
         : playable;
     if (revision != _openRevision) return;
     await _setSubDelay(Duration.zero);
-    if (revision == _openRevision) await super.open(prepared, play: _wantsPlay);
+    if (revision != _openRevision) return;
+    final local = prepared is Media ? await _throughRelay(prepared) : null;
+    if (revision != _openRevision) return _closeRelay();
+    await super.open(local ?? prepared, play: _wantsPlay);
+  }
+
+  Future<Media?> _throughRelay(Media media) async {
+    _closeRelay();
+    if (streamSourceKind(media.uri) != 'direct') return null;
+    final headers = media.httpHeaders ?? const <String, String>{};
+    final relay = await relayStream(media.uri, headers);
+    if (relay == null) return null;
+    _relay = relay;
+    _relayed = media;
+    // Where mpv has its own curl client, that drops cookies when redirected.
+    await applyPlayerMpvProperties(platform, const {'curl-enabled': 'no'});
+    // Subtitles and redirected requests still need the headers.
+    return Media(
+      relay.url,
+      httpHeaders: headers,
+      extras: media.extras,
+      start: media.start,
+      end: media.end,
+    );
   }
 
   @override
@@ -208,7 +251,11 @@ class StashPlayer extends Player {
   Future<Media> _prepare(Media media, int revision) async {
     final prepare = _prepareRequest;
     if (prepare == null) return media;
-    final request = await prepare(media.uri, headers: media.httpHeaders);
+    final request = await prepare(
+      media.uri,
+      headers: media.httpHeaders,
+      recovers: true,
+    );
     if (revision != _openRevision) return media;
     final cookie = request.headers['Cookie'];
     _playbackCookie = kIsWeb || cookie == null
@@ -271,6 +318,7 @@ class StashPlayer extends Player {
         await _openLive(position, revision, prepared: media);
       } else {
         await super.open(media, play: _wantsPlay);
+        _closeRelay();
       }
       if (revision == _openRevision) _restoreSubtitle();
     } on Exception catch (error, stackTrace) {
@@ -301,6 +349,7 @@ class StashPlayer extends Player {
     _openRevision++;
     _original = null;
     _subtitle = null;
+    _closeRelay();
     return super.stop();
   }
 
@@ -308,6 +357,7 @@ class StashPlayer extends Player {
   Future<void> dispose() async {
     _openRevision++;
     _original = null;
+    _closeRelay();
     await _authErrors?.cancel();
     await super.dispose();
   }

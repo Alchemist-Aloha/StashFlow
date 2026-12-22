@@ -108,6 +108,38 @@ void main() {
     });
 
     test(
+      'a recovering player reuses a session confirmed moments ago',
+      () async {
+        var queries = 0;
+        final proxy = await stashProxy(
+          inspect: (request) {
+            if (request.uri.path == '/graphql') queries++;
+          },
+        );
+        final url = 'http://127.0.0.1:${proxy.port}';
+        final container = await activePasswordProfile(url);
+        final page = await GraphQLSceneRepository(
+          container.read(graphqlClientProvider),
+        ).findScenesPage(perPage: 1);
+        final prepare = container.read(preparePlaybackRequestProvider);
+        final media = '$url/scene/${page.scenes.first.id}/stream';
+        final before = queries;
+        final request = await prepare(media, recovers: true);
+        expect(queries, before);
+        expect(
+          await fetchMedia(request.url, request.headers, range: 'bytes=0-1023'),
+          served([200, 206]),
+        );
+        await prepare(media);
+        expect(queries, greaterThan(before));
+
+        await container.read(authProvider.notifier).logout();
+        final signedOut = container.read(authProvider.notifier).sessionIsFresh;
+        expect(signedOut, isFalse);
+      },
+    );
+
+    test(
       'password connection check does not read a broken, unused API key',
       () async {
         final built = await clientFor(

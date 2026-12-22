@@ -1129,6 +1129,17 @@ lowest offered when all are higher. An unavailable kind or failed query falls
 back to the direct stream. Downloads always use the direct file. Both
 preferences are included in configuration backups.
 
+Direct streams start through a relay on the device's loopback address
+(`stream_relay_io.dart`), because mpv opens a file with several requests in a
+row, each on a new connection. The relay requests the start and the last 128 KB
+at once, reuses connections, and keeps up to about 4 MB of the start. It only
+serves requests made in the first 15 seconds. Later seeks, and any answer other
+than a normal partial response, are redirected to the original address, so
+errors and session recovery behave as without it. Its address holds an
+unguessable token, ends with the player's media, and must never appear in player
+state, logs or cast requests. iOS, where suspended apps lose listening sockets,
+and the web open the original address.
+
 The optional video debug overlay groups stream, active decoder/output, and
 performance diagnostics in a bounded, scrollable panel. It follows controls
 visibility and samples native mpv properties once per second only while visible.
@@ -1759,7 +1770,8 @@ inactive. API key, bearer, and Basic GraphQL requests also wait for credential
 hydration, so the first request after launch or a profile switch is
 authenticated. A Stash auth rejection triggers
 one shared login and one replay. Native playback checks the session before
-opening a stream. If mpv reports an open failure and Stash rejects the player's
+opening a stream; `StashPlayer`, which recovers by itself, skips that check while
+the server accepted the same session in the last five minutes. If mpv reports an open failure and Stash rejects the player's
 cookie, it reopens once at the current position with the renewed session.
 Transient login failures get a short retry; later network requests can retry
 after connectivity returns. A failed credential read does not block edits or
