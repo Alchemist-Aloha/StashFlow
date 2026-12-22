@@ -274,8 +274,6 @@ ImageFilter imageEffectiveFilter(Ref ref) {
   ],
 )
 class ImageList extends _$ImageList with ListPagination<entity.Image> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<entity.Image>> build() async {
     final generation = resetPagination();
@@ -296,7 +294,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
 
     final firstPage = await repository.findImages(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
@@ -304,7 +302,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
       imageFilter: imageFilter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -324,15 +322,8 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(imageRepositoryProvider);
       final query = ref.read(imageSearchQueryProvider);
@@ -346,7 +337,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
       }
       return repository.findImages(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,

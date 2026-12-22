@@ -284,22 +284,6 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
   }
 
   @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
-  }
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
-  }
-
-  @override
   Future<void> updateSceneRating(String id, int rating100) async {
     if (shouldThrow) throw Exception(errorMessage);
   }

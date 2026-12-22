@@ -651,7 +651,7 @@ void main() {
               final randomCalls = repository.findSceneCalls
                   .skip(callsBefore)
                   .toList();
-              expect(randomCalls.length, changesScene ? 1 : 3);
+              expect(randomCalls.length, 1);
               expect(
                 randomCalls.every((call) => call.sort == 'random'),
                 isTrue,

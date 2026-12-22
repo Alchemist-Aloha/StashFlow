@@ -102,8 +102,6 @@ class PerformerFilterState extends _$PerformerFilterState {
 
 @Riverpod(keepAlive: true)
 class PerformerList extends _$PerformerList with ListPagination<Performer> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Performer>> build() async {
     final generation = resetPagination();
@@ -119,14 +117,14 @@ class PerformerList extends _$PerformerList with ListPagination<Performer> {
 
     final firstPage = await repository.findPerformers(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
       performerFilter: filterState,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -155,15 +153,8 @@ class PerformerList extends _$PerformerList with ListPagination<Performer> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(performerRepositoryProvider);
       final query = ref.read(performerSearchQueryProvider);
@@ -176,7 +167,7 @@ class PerformerList extends _$PerformerList with ListPagination<Performer> {
       }
       return repository.findPerformers(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -195,23 +186,17 @@ class PerformerList extends _$PerformerList with ListPagination<Performer> {
         ? ref.read(performerFilterStateProvider)
         : domain.PerformerFilter.empty();
 
-    final attempts = excludePerformerId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findPerformers(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        performerFilter: filterState,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludePerformerId == null || candidate.id != excludePerformerId) {
-        return candidate;
-      }
-    }
-
-    return null;
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findPerformers(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      performerFilter: filterState,
+    );
+    return candidates
+        .where((performer) => performer.id != excludePerformerId)
+        .firstOrNull;
   }
 }

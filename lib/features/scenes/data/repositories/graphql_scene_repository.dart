@@ -852,18 +852,6 @@ class GraphQLSceneRepository {
     validateGraphQLResult(result);
   }
 
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async {
-    return {};
-  }
-
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async {
-    return {};
-  }
-
   Future<void> updateSceneRating(String id, int rating100) async {
     final result = await _client.mutate$SceneUpdate(
       Options$Mutation$SceneUpdate(

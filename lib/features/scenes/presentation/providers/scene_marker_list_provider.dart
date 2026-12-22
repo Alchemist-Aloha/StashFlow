@@ -92,8 +92,6 @@ class SceneMarkerFilterState extends _$SceneMarkerFilterState {
 @Riverpod(keepAlive: true)
 class SceneMarkerList extends _$SceneMarkerList
     with ListPagination<SceneMarkerSummary> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<SceneMarkerSummary>> build() async {
     final generation = resetPagination();
@@ -105,14 +103,14 @@ class SceneMarkerList extends _$SceneMarkerList
 
     final firstPage = await repository.findSceneMarkers(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       searchQuery: query.isEmpty ? null : query,
       sort: sortConfig.sort,
       descending: sortConfig.descending,
       filter: filter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -123,7 +121,7 @@ class SceneMarkerList extends _$SceneMarkerList
   }
 
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final query = ref.read(sceneMarkerSearchQueryProvider);
       final sortConfig = ref.read(sceneMarkerSortProvider);
@@ -131,7 +129,7 @@ class SceneMarkerList extends _$SceneMarkerList
       final repository = ref.read(sceneMarkerRepositoryProvider);
       return repository.findSceneMarkers(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         searchQuery: query.isEmpty ? null : query,
         sort: sortConfig.sort,
         descending: sortConfig.descending,
@@ -139,10 +137,4 @@ class SceneMarkerList extends _$SceneMarkerList
       );
     },
   );
-
-  void setPerPage(int perPage) {
-    if (perPage <= 0 || perPage == _perPage) return;
-    _perPage = perPage;
-    ref.invalidateSelf();
-  }
 }

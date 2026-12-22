@@ -125,8 +125,6 @@ class GalleryOrganizedOnly extends _$GalleryOrganizedOnly {
 
 @Riverpod(keepAlive: true)
 class GalleryList extends _$GalleryList with ListPagination<Gallery> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Gallery>> build() async {
     final generation = resetPagination();
@@ -143,7 +141,7 @@ class GalleryList extends _$GalleryList with ListPagination<Gallery> {
 
     final firstPage = await repository.findGalleries(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
@@ -152,7 +150,7 @@ class GalleryList extends _$GalleryList with ListPagination<Gallery> {
       ),
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -172,15 +170,8 @@ class GalleryList extends _$GalleryList with ListPagination<Gallery> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(galleryRepositoryProvider);
       final query = ref.read(gallerySearchQueryProvider);
@@ -194,7 +185,7 @@ class GalleryList extends _$GalleryList with ListPagination<Gallery> {
       }
       return repository.findGalleries(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -234,30 +225,23 @@ class GalleryList extends _$GalleryList with ListPagination<Gallery> {
         ? ref.read(galleryOrganizedOnlyProvider)
         : OrganizedFilter.all;
 
-    // Ask backend for random ordering; if needed, retry to avoid returning same id.
-    final attempts = excludeGalleryId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findGalleries(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        galleryFilter: filter.copyWith(
-          organized: organizedFilter.toBool() ?? filter.organized,
-        ),
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findGalleries(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      galleryFilter: filter.copyWith(
+        organized: organizedFilter.toBool() ?? filter.organized,
+      ),
 
-        performerId: performerId,
-        studioId: studioId,
-        tagId: tagId,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludeGalleryId == null || candidate.id != excludeGalleryId) {
-        return candidate;
-      }
-    }
-
-    return null;
+      performerId: performerId,
+      studioId: studioId,
+      tagId: tagId,
+    );
+    return candidates
+        .where((gallery) => gallery.id != excludeGalleryId)
+        .firstOrNull;
   }
 }

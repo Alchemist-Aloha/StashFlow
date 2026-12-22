@@ -97,8 +97,6 @@ class StudioFilterState extends _$StudioFilterState {
 
 @Riverpod(keepAlive: true)
 class StudioList extends _$StudioList with ListPagination<Studio> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Studio>> build() async {
     final generation = resetPagination();
@@ -114,14 +112,14 @@ class StudioList extends _$StudioList with ListPagination<Studio> {
 
     final firstPage = await repository.findStudios(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
       studioFilter: filterState,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -150,15 +148,8 @@ class StudioList extends _$StudioList with ListPagination<Studio> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(studioRepositoryProvider);
       final query = ref.read(studioSearchQueryProvider);
@@ -171,7 +162,7 @@ class StudioList extends _$StudioList with ListPagination<Studio> {
       }
       return repository.findStudios(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -188,23 +179,17 @@ class StudioList extends _$StudioList with ListPagination<Studio> {
         ? ref.read(studioFilterStateProvider)
         : domain.StudioFilter.empty();
 
-    final attempts = excludeStudioId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findStudios(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        studioFilter: filterState,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludeStudioId == null || candidate.id != excludeStudioId) {
-        return candidate;
-      }
-    }
-
-    return null;
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findStudios(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      studioFilter: filterState,
+    );
+    return candidates
+        .where((studio) => studio.id != excludeStudioId)
+        .firstOrNull;
   }
 }

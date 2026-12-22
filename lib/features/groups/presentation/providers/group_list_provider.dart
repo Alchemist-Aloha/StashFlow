@@ -98,8 +98,6 @@ class GroupListFilterNotifier extends Notifier<GroupFilter> {
 
 @riverpod
 class GroupList extends _$GroupList with ListPagination<Group> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Group>> build() async {
     final generation = resetPagination();
@@ -115,14 +113,14 @@ class GroupList extends _$GroupList with ListPagination<Group> {
 
     final firstPage = await repository.findGroups(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
       groupFilter: groupFilter.isEmpty ? null : groupFilter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -148,15 +146,8 @@ class GroupList extends _$GroupList with ListPagination<Group> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(groupRepositoryProvider);
       final query = ref.read(groupSearchQueryProvider);
@@ -169,7 +160,7 @@ class GroupList extends _$GroupList with ListPagination<Group> {
       }
       return repository.findGroups(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,

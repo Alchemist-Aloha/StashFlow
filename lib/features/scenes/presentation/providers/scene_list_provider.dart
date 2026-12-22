@@ -168,8 +168,6 @@ class SceneTiktokLayout extends _$SceneTiktokLayout {
 /// - Synchronizing the initial playback sequence with the [playbackQueueProvider].
 @Riverpod(keepAlive: true)
 class SceneList extends _$SceneList with ListPagination<Scene> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Scene>> build() async {
     final generation = resetPagination();
@@ -187,7 +185,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
 
     final scenes = await repository.findScenes(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
@@ -196,7 +194,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     );
 
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(scenes, _perPage, generation);
+    updatePagination(scenes, kDefaultPageSize, generation);
 
     // Initialize playback queue sequence with the initial load.
     // We use index -1 to allow the queue to recover its index if the
@@ -258,15 +256,8 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(sceneRepositoryProvider);
       final query = ref.read(sceneSearchQueryProvider);
@@ -280,7 +271,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
       }
       return repository.findScenes(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -311,30 +302,26 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
         ? ref.read(sceneOrganizedOnlyProvider)
         : OrganizedFilter.all;
 
-    // Ask backend for random ordering; if needed, retry to avoid returning same id.
-    final attempts = excludeSceneId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findScenes(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        organized: organizedFilter.toBool() ?? filter.organized,
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findScenes(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      organized: organizedFilter.toBool() ?? filter.organized,
 
-        performerId: performerId,
-        studioId: studioId,
-        tagId: tagId,
-        sceneFilter: filter,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludeSceneId == null || candidate.id != excludeSceneId) {
-        ref.read(sceneListRandomReturnProvider.notifier).markRandom();
-        return candidate;
-      }
+      performerId: performerId,
+      studioId: studioId,
+      tagId: tagId,
+      sceneFilter: filter,
+    );
+    final candidate = candidates
+        .where((scene) => scene.id != excludeSceneId)
+        .firstOrNull;
+    if (candidate != null) {
+      ref.read(sceneListRandomReturnProvider.notifier).markRandom();
     }
-
-    return null;
+    return candidate;
   }
 }

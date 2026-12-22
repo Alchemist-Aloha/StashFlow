@@ -139,16 +139,6 @@ class FakeGraphQLSceneRepository extends Fake
   }) async {}
 
   @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> queries,
-  ) async => {};
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async => {};
-
-  @override
   Future<void> deleteScenes(
     List<String> ids, {
     required bool deleteFile,

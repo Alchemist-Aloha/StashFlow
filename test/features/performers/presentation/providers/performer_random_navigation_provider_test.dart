@@ -163,35 +163,38 @@ void main() {
     },
   );
 
-  test(
-    'performer random stays server-backed when retries only return excluded id',
-    () async {
-      seedPreferences({});
-      final prefs = await openPreferences();
-      final repo = _CapturingPerformerRepository()
-        ..queuedResponses.addAll([
-          [_loadedPerformer],
-          const [_filteredPerformer],
-          const [_filteredPerformer],
-          const [_filteredPerformer],
-        ]);
+  test('performer random picks around the excluded id in one query', () async {
+    seedPreferences({});
+    final prefs = await openPreferences();
+    final repo = _CapturingPerformerRepository()
+      ..queuedResponses.addAll([
+        [_loadedPerformer],
+        const [_filteredPerformer, _loadedPerformer],
+        const [_filteredPerformer],
+      ]);
 
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          performerRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
-      addTearDown(container.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        performerRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(performerListProvider.future);
+    final list = container.read(performerListProvider.notifier);
 
-      await container.read(performerListProvider.future);
+    final other = await list.getRandomPerformer(
+      excludePerformerId: _filteredPerformer.id,
+    );
+    expect(other?.id, _loadedPerformer.id);
+    expect(repo.findCalls, hasLength(2));
+    expect(repo.findCalls.last.perPage, 2);
 
-      final performer = await container
-          .read(performerListProvider.notifier)
-          .getRandomPerformer(excludePerformerId: _filteredPerformer.id);
-
-      expect(performer, isNull);
-      expect(repo.findCalls.length, 4);
-    },
-  );
+    // Only the excluded performer matches.
+    final none = await list.getRandomPerformer(
+      excludePerformerId: _filteredPerformer.id,
+    );
+    expect(none, isNull);
+    expect(repo.findCalls, hasLength(3));
+  });
 }

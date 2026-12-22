@@ -44,9 +44,3 @@ mutation UpdateTagFavorite($id: ID!, $favorite: Boolean!) {
     favorite
   }
 }
-
-mutation CreateTag($input: TagCreateInput!) {
-  tagCreate(input: $input) {
-    id
-  }
-}

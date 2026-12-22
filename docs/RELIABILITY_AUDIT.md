@@ -59,12 +59,12 @@ reproduced on a device.
 7. **Tagger random mode keeps going when every request fails**
    (`scene_tagger_page.dart`). Stop after a few failures in a row and show the
    error.
-8. **`setPerPage` is unused** in eight list providers. Delete it.
+8. **`setPerPage` is unused** in eight list providers. Delete it. (Done)
 9. **Leftover per-frame profiling print** in `lib/main.dart` (profile builds).
 10. **A new Dio client per notification cover** in
     `video_player_provider.dart`, never closed.
 11. **Dedup deletes one scene per request.** The schema has `scenesDestroy`
-    for bulk deletes.
+    for bulk deletes. (Done)
 
 ## Not reviewed
 

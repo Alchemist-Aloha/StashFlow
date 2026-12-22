@@ -178,33 +178,6 @@ query CountScenesMissingPhash {
   }
 }
 
-fragment SceneSavedFilterData on SavedFilter {
-  id
-  mode
-  name
-  find_filter {
-    q
-    page
-    per_page
-    sort
-    direction
-  }
-  object_filter
-  ui_options
-}
-
-query FindSceneSavedFilters {
-  findSavedFilters(mode: SCENES) {
-    ...SceneSavedFilterData
-  }
-}
-
-mutation SaveSceneSavedFilter($input: SaveFilterInput!) {
-  saveFilter(input: $input) {
-    ...SceneSavedFilterData
-  }
-}
-
 query FindScene($id: ID!) {
   findScene(id: $id) {
     ...SceneData
@@ -234,21 +207,8 @@ query SceneStreams($id: ID!) {
   }
 }
 
-mutation UpdateSceneRating($id: ID!, $rating: Int!) {
-  sceneUpdate(input: { id: $id, rating100: $rating }) {
-    id
-    rating100
-  }
-}
-
 mutation SceneAddO($id: ID!) {
   sceneAddO(id: $id) {
-    count
-  }
-}
-
-mutation SceneAddPlay($id: ID!) {
-  sceneAddPlay(id: $id) {
     count
   }
 }
@@ -358,29 +318,8 @@ query ScrapeSceneURL($url: String!) {
   }
 }
 
-mutation SceneMerge($input: SceneMergeInput!) {
-  sceneMerge(input: $input) {
-    id
-  }
-}
-
 mutation SceneUpdate($input: SceneUpdateInput!) {
   sceneUpdate(input: $input) {
     id
-  }
-}
-
-query SceneStreamsForPlayer($id: ID!) {
-  sceneStreams(id: $id) {
-    url
-    mime_type
-    label
-  }
-  findScene(id: $id) {
-    sceneStreams {
-      url
-      mime_type
-      label
-    }
   }
 }
