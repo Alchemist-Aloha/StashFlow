@@ -44,21 +44,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_configure => '文字起こしと翻訳';
 
   @override
-  String get local_captions_remote => 'OpenAI 互換 API を使用';
+  String get local_captions_transcription => '文字起こし';
 
   @override
-  String get local_captions_remote_help =>
-      'ダウンロード済みモデルの代わりに、音声と字幕テキストを下記のサーバーに送信します。';
+  String get local_captions_translation => '翻訳';
 
   @override
-  String get local_captions_remote_speech => 'OpenAI 互換 API で文字起こし';
+  String get local_captions_transcribe_with => '文字起こしの方法';
+
+  @override
+  String get local_captions_translate_with => '翻訳の方法';
+
+  @override
+  String get local_captions_engine_local => 'この端末';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 互換 API';
+
+  @override
+  String get local_captions_engine_subtitles => 'スキップ（既存の字幕を翻訳）';
+
+  @override
+  String get local_captions_engine_off => 'スキップ';
+
+  @override
+  String get local_captions_subtitle_input => '翻訳する字幕';
+
+  @override
+  String get local_captions_subtitles_help => '音声を解析せず、シーンにある字幕を翻訳します。';
 
   @override
   String get local_captions_remote_speech_help =>
       'ダウンロード済みの音声モデルの代わりに、音声をサーバーに送信します。';
-
-  @override
-  String get local_captions_remote_translate => 'OpenAI 互換 API で翻訳';
 
   @override
   String get local_captions_remote_translate_help =>
@@ -66,7 +83,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get local_captions_remote_source_required =>
-      '話されている言語を選んでください。API で文字起こしする場合、ダウンロード済みの翻訳モデルに必要です。';
+      '入力言語を選んでください。ダウンロード済みの翻訳モデルに必要です。';
 
   @override
   String get local_captions_remote_url => 'API ベース URL';
@@ -275,11 +292,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '端末内字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '音声モデルと対応する翻訳モデルをダウンロードします。音声とテキストはこの端末内に留まります。ダウンロードにはモバイルデータが使われる場合があり、開始時とシーク後には準備時間が必要です。';
+      '視聴中に音声を文字起こししたり字幕を翻訳したりします。この端末または OpenAI 互換サーバーで処理します。ダウンロードにモバイルデータを使う場合があり、開始やシークには準備時間がかかります。';
 
   @override
   String get local_captions_speech_models => '音声モデル';
@@ -316,10 +333,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_mismatch => '入力言語と出力言語に対応する翻訳モデルをダウンロードしてください。';
 
   @override
-  String get local_captions_transcribe => '音声を書き起こす';
-
-  @override
-  String get local_captions_translate => '音声を翻訳';
+  String get local_captions_transcribe => '字幕を生成…';
 
   @override
   String get local_captions_preparing => '字幕を生成中…';

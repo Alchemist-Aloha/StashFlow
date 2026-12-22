@@ -49,10 +49,12 @@ Repository-specific instructions for agents working in this checkout.
   scene adapters handle scene persistence, selection and navigation.
 - Use `mediaHeadersProvider` for media authentication. Validate the destination
   before sending credentials, including every redirect. Do not log signed URLs.
-- Reusable libraries under `packages/` must not depend on StashFlow. Expose a
-  public entry point, keep internals private to the package, and maintain its
-  own tests, example, license and release notes. Run `dart analyze`, `dart test`
-  and `dart pub publish --dry-run` in each changed Dart package.
+- Reusable libraries live in their own repositories and come from pub.dev
+  (for example `offline_video_captions`, `webvtt_sprites`, `marian_native`).
+  They must not depend on StashFlow. Change them in their repository with its
+  own tests, example, license and release notes; run `dart analyze`,
+  `dart test` and `dart pub publish --dry-run` there, publish a new version,
+  then raise the constraint in `pubspec.yaml`.
 - Run `dart scripts/check_architecture.dart` from the root after moving
   code or changing imports. Fix violations at the owning boundary, not by
   adding re-export shims or excluding authored files.

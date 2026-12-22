@@ -50,14 +50,7 @@ String? _violation(String source, String dependency) {
 
 /// Checks authored libraries from the repository root, including conditional URIs.
 void main() {
-  final roots = [
-    Directory('lib'),
-    for (final package in Directory(
-      'packages',
-    ).listSync().whereType<Directory>())
-      if (File(p.join(package.path, 'pubspec.yaml')).existsSync())
-        Directory(p.join(package.path, 'lib')),
-  ];
+  final roots = [Directory('lib')];
   for (final root in roots) {
     for (final file
         in root

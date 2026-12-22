@@ -1106,10 +1106,11 @@ packages:
   offline_video_captions:
     dependency: "direct main"
     description:
-      path: "packages/offline_video_captions"
-      relative: true
-    source: path
-    version: "0.1.0"
+      name: offline_video_captions
+      sha256: "9b80195ebdb0fd0273874831d85bfb842fad324440ff83a49055ede58804802a"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.0"
   package_config:
     dependency: transitive
     description:
@@ -1918,9 +1919,10 @@ packages:
   webvtt_sprites:
     dependency: "direct main"
     description:
-      path: "packages/webvtt_sprites"
-      relative: true
-    source: path
+      name: webvtt_sprites
+      sha256: f20eeee3096390d62fdf0b8d19be92b093de83772c95dcb1493272fe6e90fbd8
+      url: "https://pub.dev"
+    source: hosted
     version: "0.1.0"
   win32:
     dependency: transitive

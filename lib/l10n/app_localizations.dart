@@ -177,35 +177,71 @@ abstract class AppLocalizations {
   /// **'Transcription and translation'**
   String get local_captions_configure;
 
-  /// No description provided for @local_captions_remote.
+  /// No description provided for @local_captions_transcription.
   ///
   /// In en, this message translates to:
-  /// **'Use OpenAI-compatible API'**
-  String get local_captions_remote;
+  /// **'Transcription'**
+  String get local_captions_transcription;
 
-  /// No description provided for @local_captions_remote_help.
+  /// No description provided for @local_captions_translation.
   ///
   /// In en, this message translates to:
-  /// **'Sends audio and subtitle text to the server below instead of using downloaded models.'**
-  String get local_captions_remote_help;
+  /// **'Translation'**
+  String get local_captions_translation;
 
-  /// No description provided for @local_captions_remote_speech.
+  /// No description provided for @local_captions_transcribe_with.
   ///
   /// In en, this message translates to:
-  /// **'Transcribe with OpenAI-compatible API'**
-  String get local_captions_remote_speech;
+  /// **'Transcribe with'**
+  String get local_captions_transcribe_with;
+
+  /// No description provided for @local_captions_translate_with.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate with'**
+  String get local_captions_translate_with;
+
+  /// No description provided for @local_captions_engine_local.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get local_captions_engine_local;
+
+  /// No description provided for @local_captions_engine_api.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI-compatible API'**
+  String get local_captions_engine_api;
+
+  /// No description provided for @local_captions_engine_subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip – translate existing subtitles'**
+  String get local_captions_engine_subtitles;
+
+  /// No description provided for @local_captions_engine_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get local_captions_engine_off;
+
+  /// No description provided for @local_captions_subtitle_input.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle to translate'**
+  String get local_captions_subtitle_input;
+
+  /// No description provided for @local_captions_subtitles_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation reads a subtitle the scene already has instead of listening to the audio.'**
+  String get local_captions_subtitles_help;
 
   /// No description provided for @local_captions_remote_speech_help.
   ///
   /// In en, this message translates to:
   /// **'Sends audio to the server instead of using a downloaded speech model.'**
   String get local_captions_remote_speech_help;
-
-  /// No description provided for @local_captions_remote_translate.
-  ///
-  /// In en, this message translates to:
-  /// **'Translate with OpenAI-compatible API'**
-  String get local_captions_remote_translate;
 
   /// No description provided for @local_captions_remote_translate_help.
   ///
@@ -216,7 +252,7 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_remote_source_required.
   ///
   /// In en, this message translates to:
-  /// **'Choose the spoken language: downloaded translation models need it when the API transcribes.'**
+  /// **'Choose the source language: downloaded translation models need it.'**
   String get local_captions_remote_source_required;
 
   /// No description provided for @local_captions_remote_url.
@@ -396,13 +432,13 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_title.
   ///
   /// In en, this message translates to:
-  /// **'On-device subtitles'**
+  /// **'Generated captions'**
   String get local_captions_title;
 
   /// No description provided for @local_captions_help.
   ///
   /// In en, this message translates to:
-  /// **'Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.'**
+  /// **'Transcribe audio or translate subtitles while you watch, on this device or through an OpenAI-compatible server. Downloads may use mobile data; starting and seeking need preparation time.'**
   String get local_captions_help;
 
   /// No description provided for @local_captions_speech_models.
@@ -462,14 +498,8 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_transcribe.
   ///
   /// In en, this message translates to:
-  /// **'Transcribe audio'**
+  /// **'Generate captions…'**
   String get local_captions_transcribe;
-
-  /// No description provided for @local_captions_translate.
-  ///
-  /// In en, this message translates to:
-  /// **'Translate audio'**
-  String get local_captions_translate;
 
   /// No description provided for @local_captions_preparing.
   ///

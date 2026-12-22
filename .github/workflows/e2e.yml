@@ -20,23 +20,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  packages:
-    name: Package (${{ matrix.package }})
-    runs-on: ubuntu-26.04
-    strategy:
-      matrix:
-        package: [webvtt_sprites, offline_video_captions]
-    defaults:
-      run:
-        working-directory: packages/${{ matrix.package }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-      - run: dart pub get
-      - run: dart analyze
-      - run: dart test
-      - run: dart pub publish --dry-run
-
   e2e:
     name: Live Stash server
     runs-on: ubuntu-26.04

@@ -46,23 +46,40 @@ class AppLocalizationsRu extends AppLocalizations {
   String get local_captions_configure => 'Распознавание и перевод';
 
   @override
-  String get local_captions_remote => 'Использовать API, совместимый с OpenAI';
+  String get local_captions_transcription => 'Распознавание речи';
 
   @override
-  String get local_captions_remote_help =>
-      'Отправляет звук и текст субтитров на указанный сервер вместо использования загруженных моделей.';
+  String get local_captions_translation => 'Перевод';
 
   @override
-  String get local_captions_remote_speech =>
-      'Транскрибировать через OpenAI-совместимый API';
+  String get local_captions_transcribe_with => 'Распознавать с помощью';
+
+  @override
+  String get local_captions_translate_with => 'Переводить с помощью';
+
+  @override
+  String get local_captions_engine_local => 'На устройстве';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI-совместимый API';
+
+  @override
+  String get local_captions_engine_subtitles =>
+      'Пропустить — переводить имеющиеся субтитры';
+
+  @override
+  String get local_captions_engine_off => 'Пропустить';
+
+  @override
+  String get local_captions_subtitle_input => 'Субтитры для перевода';
+
+  @override
+  String get local_captions_subtitles_help =>
+      'Перевод использует субтитры сцены вместо анализа звука.';
 
   @override
   String get local_captions_remote_speech_help =>
       'Отправляет аудио на сервер вместо загруженной речевой модели.';
-
-  @override
-  String get local_captions_remote_translate =>
-      'Переводить через OpenAI-совместимый API';
 
   @override
   String get local_captions_remote_translate_help =>
@@ -70,7 +87,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get local_captions_remote_source_required =>
-      'Выберите язык речи: он нужен загруженным моделям перевода, когда транскрибирует API.';
+      'Выберите исходный язык: он нужен загруженным моделям перевода.';
 
   @override
   String get local_captions_remote_url => 'Базовый URL API';
@@ -291,11 +308,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => 'Субтитры на устройстве';
+  String get local_captions_title => 'Созданные субтитры';
 
   @override
   String get local_captions_help =>
-      'Загрузите речевую модель и совместимую модель перевода. Звук и текст остаются на этом устройстве. Загрузка может использовать мобильный интернет; запуск и перемотка требуют подготовки.';
+      'Распознавайте речь или переводите субтитры во время просмотра — на этом устройстве или через OpenAI-совместимый сервер. Загрузки могут расходовать мобильный трафик; запуск и перемотка требуют времени на подготовку.';
 
   @override
   String get local_captions_speech_models => 'Речевые модели';
@@ -333,10 +350,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'Загрузите модель перевода для исходного языка и языка вывода.';
 
   @override
-  String get local_captions_transcribe => 'Распознать речь';
-
-  @override
-  String get local_captions_translate => 'Перевести речь';
+  String get local_captions_transcribe => 'Создать субтитры…';
 
   @override
   String get local_captions_preparing => 'Создание субтитров…';

@@ -12,6 +12,16 @@ import 'package:stash_app_flutter/features/playback/presentation/widgets/video_c
 
 import '../../helpers/test_helpers.dart';
 
+import 'package:stash_app_flutter/features/playback/domain/playback_item.dart';
+
+import 'caption_test_helpers.dart';
+
+class _Subtitle implements PlaybackSubtitle {
+  const _Subtitle(this.languageCode, this.captionType);
+  @override
+  final String languageCode, captionType;
+}
+
 class _Models extends LocalCaptionSettingsNotifier {
   @override
   LocalCaptionSettings build() => const LocalCaptionSettings(
@@ -73,10 +83,8 @@ void main() {
       );
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      final toggle = find.widgetWithText(SwitchListTile, 'Translate audio');
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+      const engine = 'caption-translation-engine';
+      await pickCaptionEngine(tester, engine, 'On device');
       models.setStatus(downloading: 'remote-model-not-yet-in-manifests');
       await tester.pumpAndSettle();
       expect(
@@ -85,9 +93,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+      await pickCaptionEngine(tester, engine, 'Skip');
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       final cancelDownload = find.byIcon(Icons.close);
       await tester.ensureVisible(cancelDownload);
@@ -170,13 +176,11 @@ void main() {
         expect(tester.takeException(), isNull);
         final dialogContext = tester.element(find.byType(Dialog));
         final l10n = AppLocalizations.of(dialogContext)!;
-        final translation = find.widgetWithText(
-          SwitchListTile,
-          l10n.local_captions_translate,
+        await pickCaptionEngine(
+          tester,
+          'caption-translation-engine',
+          l10n.local_captions_engine_local,
         );
-        await tester.ensureVisible(translation);
-        await tester.tap(translation);
-        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         final panels = find.byType(ExpansionTile);
         for (var index = 0; index < panels.evaluate().length; index++) {
@@ -324,11 +328,14 @@ void main() {
           expect(tester.takeException(), isNull);
         }
 
+        var translating = false;
         Future<void> toggleTranslation() async {
-          final toggle = find.widgetWithText(SwitchListTile, 'Translate audio');
-          await tester.ensureVisible(toggle);
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
+          translating = !translating;
+          await pickCaptionEngine(
+            tester,
+            'caption-translation-engine',
+            translating ? 'On device' : 'Skip',
+          );
         }
 
         await open();
@@ -403,12 +410,8 @@ void main() {
           'en',
         );
         expect(
-          tester
-              .widget<SwitchListTile>(
-                find.widgetWithText(SwitchListTile, 'Translate audio'),
-              )
-              .value,
-          isTrue,
+          captionEngineValue('caption-translation-engine', 'On device'),
+          findsOneWidget,
         );
         final source = find.byWidgetPredicate(
           (w) =>
@@ -448,8 +451,11 @@ void main() {
     );
     await tester.tap(find.text('Open'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Transcribe with OpenAI-compatible API'));
-    await tester.pumpAndSettle();
+    await pickCaptionEngine(
+      tester,
+      'caption-speech-engine',
+      'OpenAI-compatible API',
+    );
     expect(find.text('Download speech models'), findsNothing);
     final apply = find.widgetWithText(FilledButton, 'Apply');
     await tester.enterText(
@@ -463,14 +469,11 @@ void main() {
       'http://localhost:8000/v1',
     );
     await tester.enterText(find.widgetWithText(TextField, 'API key'), 'sk-1');
-    final translate = find.widgetWithText(SwitchListTile, 'Translate audio');
-    await tester.ensureVisible(translate);
-    await tester.tap(translate);
-    await tester.pumpAndSettle();
-    final remoteTranslate = find.text('Translate with OpenAI-compatible API');
-    await tester.ensureVisible(remoteTranslate);
-    await tester.tap(remoteTranslate);
-    await tester.pumpAndSettle();
+    await pickCaptionEngine(
+      tester,
+      'caption-translation-engine',
+      'OpenAI-compatible API',
+    );
     final chatUrl = find.widgetWithText(TextField, 'Translation API base URL');
     expect(find.widgetWithText(TextField, 'Translation API key'), findsNothing);
     await tester.ensureVisible(chatUrl);
@@ -534,10 +537,10 @@ void main() {
 
   testWidgets('local transcription pairs with API translation', (tester) async {
     final result = await openAndApply(tester, () async {
-      await tapVisible(tester, find.text('Translate audio'));
-      await tapVisible(
+      await pickCaptionEngine(
         tester,
-        find.text('Translate with OpenAI-compatible API'),
+        'caption-translation-engine',
+        'OpenAI-compatible API',
       );
       // Only the shared endpoint and chat model: no speech model or override.
       expect(find.text('Transcription model'), findsNothing);
@@ -556,13 +559,18 @@ void main() {
   ) async {
     final apply = find.widgetWithText(FilledButton, 'Apply');
     final result = await openAndApply(tester, () async {
-      await tapVisible(
+      await pickCaptionEngine(
         tester,
-        find.text('Transcribe with OpenAI-compatible API'),
+        'caption-speech-engine',
+        'OpenAI-compatible API',
       );
-      await tapVisible(tester, find.text('Translate audio'));
+      await pickCaptionEngine(
+        tester,
+        'caption-translation-engine',
+        'On device',
+      );
       // Auto-detected API transcripts carry no language for local pairs.
-      expect(find.textContaining('Choose the spoken language'), findsOneWidget);
+      expect(find.textContaining('Choose the source language'), findsOneWidget);
       expect(tester.widget<FilledButton>(apply).onPressed, isNull);
       final source = find.byWidgetPredicate(
         (w) => w is DropdownMenu<String> && w.initialSelection == 'auto',
@@ -575,12 +583,62 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Choose the spoken language'), findsNothing);
+      expect(find.textContaining('Choose the source language'), findsNothing);
     });
     expect(result!.speechId, isNull);
     expect(result.remote!.enabled, isTrue);
     expect(result.remote!.translationEnabled, isFalse);
     expect(result.options.sourceLanguage, 'en');
     expect(result.translationId, 'marian-en-zh');
+  });
+
+  testWidgets('translation can read an existing subtitle instead of audio', (
+    tester,
+  ) async {
+    CaptionConfiguration? result;
+    const subtitles = [_Subtitle('00', 'vtt'), _Subtitle('en', 'srt')];
+    await pumpTestWidget(
+      tester,
+      overrides: [
+        localCaptionSettingsProvider.overrideWith(_Models.new),
+        localCaptionsProvider.overrideWith(_Idle.new),
+      ],
+      child: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showCaptionTuningDialog(
+              context,
+              subtitles: subtitles,
+              selectedSubtitle: subtitles.last,
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await pickCaptionEngine(
+      tester,
+      'caption-speech-engine',
+      'Skip – translate existing subtitles',
+    );
+    // Skipping both stages is impossible, so translation starts on device.
+    expect(
+      captionEngineValue('caption-translation-engine', 'On device'),
+      findsOneWidget,
+    );
+    expect(find.text('Download speech models'), findsNothing);
+    expect(find.text('English (srt)'), findsOneWidget);
+    final apply = find.widgetWithText(FilledButton, 'Apply');
+    await tester.ensureVisible(apply);
+    await tester.tap(apply);
+    await tester.pumpAndSettle();
+    expect(result!.subtitle, subtitles.last);
+    expect(result!.speechId, isNull);
+    expect(result!.remote, isNull);
+    expect(result!.mode, LocalCaptionMode.translate);
+    expect(result!.options.sourceLanguage, 'en');
+    expect(result!.translationId, 'marian-en-zh');
   });
 }

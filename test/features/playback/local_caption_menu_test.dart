@@ -16,6 +16,7 @@ import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart'
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 import '../../helpers/test_helpers.dart';
+import 'caption_test_helpers.dart';
 
 class _Scene extends Fake implements Scene {
   @override
@@ -80,7 +81,7 @@ class _Captions extends LocalCaptionsNotifier {
   @override
   LocalCaptions build() => const LocalCaptions();
   @override
-  Future<void> setMode(LocalCaptionMode mode) async {
+  Future<void> setMode(LocalCaptionMode mode, {String? subtitleUrl}) async {
     state = LocalCaptions(
       mode: mode,
       player: player,
@@ -298,7 +299,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(
         find.ancestor(
-          of: find.text('Transcribe audio'),
+          of: find.text('Generate captions…'),
           matching: find.byType(CheckedPopupMenuItem<String>),
         ),
       );
@@ -320,24 +321,21 @@ void main() {
       expect(captions.mode, LocalCaptionMode.transcribe);
       await tester.tap(find.byTooltip('Select subtitle'));
       await tester.pumpAndSettle();
-      expect(find.text('Translate audio'), findsNothing);
       expect(find.text('Manage subtitle models'), findsNothing);
       final action = tester.widget<CheckedPopupMenuItem<String>>(
-        find.widgetWithText(CheckedPopupMenuItem<String>, 'Transcribe audio'),
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'Generate captions…'),
       );
       expect(action.checked, isTrue);
       await tester.tap(
         find.ancestor(
-          of: find.text('Transcribe audio'),
+          of: find.text('Generate captions…'),
           matching: find.byType(CheckedPopupMenuItem<String>),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
-      final translate = find.widgetWithText(SwitchListTile, 'Translate audio');
-      await tester.ensureVisible(translate);
-      await tester.tap(translate);
-      await tester.pumpAndSettle();
+      const engine = 'caption-translation-engine';
+      await pickCaptionEngine(tester, engine, 'On device');
       await tester.tap(find.widgetWithText(FilledButton, 'Apply'));
       await tester.pumpAndSettle();
       expect(captions.mode, LocalCaptionMode.translate);
@@ -349,20 +347,18 @@ void main() {
             .widget<CheckedPopupMenuItem<String>>(
               find.widgetWithText(
                 CheckedPopupMenuItem<String>,
-                'Transcribe audio',
+                'Generate captions…',
               ),
             )
             .checked,
         isTrue,
       );
       await tester.tap(
-        find.widgetWithText(CheckedPopupMenuItem<String>, 'Transcribe audio'),
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'Generate captions…'),
       );
       await tester.pumpAndSettle();
-      expect(tester.widget<SwitchListTile>(translate).value, isTrue);
-      await tester.ensureVisible(translate);
-      await tester.tap(translate);
-      await tester.pumpAndSettle();
+      expect(captionEngineValue(engine, 'On device'), findsOneWidget);
+      await pickCaptionEngine(tester, engine, 'Skip');
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(captions.mode, LocalCaptionMode.translate);
@@ -409,14 +405,14 @@ void main() {
       await tester.pumpAndSettle();
       final disabled = tester.widget<CheckedPopupMenuItem<String>>(
         find.ancestor(
-          of: find.text('Transcribe audio'),
+          of: find.text('Generate captions…'),
           matching: find.byType(CheckedPopupMenuItem<String>),
         ),
       );
       expect(disabled.enabled, isTrue);
       expect(find.text('Manage subtitle models'), findsNothing);
       await tester.tap(
-        find.widgetWithText(CheckedPopupMenuItem<String>, 'Transcribe audio'),
+        find.widgetWithText(CheckedPopupMenuItem<String>, 'Generate captions…'),
       );
       await tester.pumpAndSettle();
       expect(

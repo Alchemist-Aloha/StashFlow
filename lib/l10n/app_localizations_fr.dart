@@ -47,23 +47,40 @@ class AppLocalizationsFr extends AppLocalizations {
   String get local_captions_configure => 'Transcription et traduction';
 
   @override
-  String get local_captions_remote => 'Utiliser une API compatible OpenAI';
+  String get local_captions_transcription => 'Transcription';
 
   @override
-  String get local_captions_remote_help =>
-      'Envoie l’audio et le texte des sous-titres au serveur ci-dessous au lieu d’utiliser les modèles téléchargés.';
+  String get local_captions_translation => 'Traduction';
 
   @override
-  String get local_captions_remote_speech =>
-      'Transcrire avec une API compatible OpenAI';
+  String get local_captions_transcribe_with => 'Transcrire avec';
+
+  @override
+  String get local_captions_translate_with => 'Traduire avec';
+
+  @override
+  String get local_captions_engine_local => 'Sur l’appareil';
+
+  @override
+  String get local_captions_engine_api => 'API compatible OpenAI';
+
+  @override
+  String get local_captions_engine_subtitles =>
+      'Ignorer – traduire les sous-titres existants';
+
+  @override
+  String get local_captions_engine_off => 'Ignorer';
+
+  @override
+  String get local_captions_subtitle_input => 'Sous-titres à traduire';
+
+  @override
+  String get local_captions_subtitles_help =>
+      'La traduction lit des sous-titres déjà fournis par la scène au lieu d’analyser le son.';
 
   @override
   String get local_captions_remote_speech_help =>
       'Envoie l\'audio au serveur au lieu d\'utiliser un modèle vocal téléchargé.';
-
-  @override
-  String get local_captions_remote_translate =>
-      'Traduire avec une API compatible OpenAI';
 
   @override
   String get local_captions_remote_translate_help =>
@@ -71,7 +88,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get local_captions_remote_source_required =>
-      'Choisissez la langue parlée : les modèles de traduction téléchargés en ont besoin lorsque l\'API transcrit.';
+      'Choisissez la langue source : les modèles de traduction téléchargés en ont besoin.';
 
   @override
   String get local_captions_remote_url => 'URL de base de l’API';
@@ -292,11 +309,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => 'Sous-titres sur l’appareil';
+  String get local_captions_title => 'Sous-titres générés';
 
   @override
   String get local_captions_help =>
-      'Téléchargez des modèles vocaux et de traduction compatibles. Le son et le texte restent sur cet appareil. Les téléchargements peuvent utiliser les données mobiles ; le démarrage et les sauts nécessitent une préparation.';
+      'Transcrivez le son ou traduisez des sous-titres pendant la lecture, sur cet appareil ou via un serveur compatible OpenAI. Les téléchargements peuvent utiliser des données mobiles ; le démarrage et les sauts demandent un temps de préparation.';
 
   @override
   String get local_captions_speech_models => 'Modèles vocaux';
@@ -334,10 +351,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Téléchargez un modèle de traduction adapté aux langues source et de sortie.';
 
   @override
-  String get local_captions_transcribe => 'Transcrire le son';
-
-  @override
-  String get local_captions_translate => 'Traduire le son';
+  String get local_captions_transcribe => 'Générer des sous-titres…';
 
   @override
   String get local_captions_preparing => 'Génération des sous-titres…';

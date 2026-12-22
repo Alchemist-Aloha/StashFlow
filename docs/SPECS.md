@@ -41,9 +41,11 @@ StashFlow uses feature-oriented layers under `lib/features/`:
   It cannot depend on features or application composition.
 - `lib/app/` composes features, including configuration backup registration
   and the application lock gate. Domain code cannot depend on presentation.
-- Standalone libraries in `packages/` have their own tests and no dependency
-  on the application. `dart scripts/check_architecture.dart` checks these
-  import boundaries, including conditional imports and exports.
+- Standalone libraries (`offline_video_captions`, `webvtt_sprites`,
+  `marian_native`) are published on pub.dev from their own repositories, with
+  their own tests and no dependency on the application.
+  `dart scripts/check_architecture.dart` checks the application's import
+  boundaries, including conditional imports and exports.
 
 Repositories validate GraphQL results consistently and expose domain objects.
 Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
@@ -1191,7 +1193,8 @@ quantized operators. If accelerated recognizer creation fails, the worker
 retries once on the CPU; Silero VAD always runs on the CPU.
 
 The shared subtitle menu is available even without server captions, including
-the feed. Transcription, with or without translation, is opt-in and session-scoped and disables
+the feed. Its "Generate captions…" action opens the configuration dialog.
+Generation, with or without translation, is opt-in and session-scoped and disables
 the selected server subtitle track. None or selecting a server track stops
 generation. Web and casting cannot generate subtitles. Native inline,
 fullscreen, feed and PiP surfaces share timed Flutter-rendered cues and existing
@@ -1216,9 +1219,20 @@ be accepted before opening media. ASR (sherpa-onnx) and translation
 Google ML Kit, or extra FFmpeg distribution is involved; cloud inference only
 happens when the user opts into an OpenAI-compatible API.
 
-Two independent opt-in switches move transcription ("Transcribe with
-OpenAI-compatible API") and translation ("Translate with OpenAI-compatible
-API") from downloaded models to a user-supplied base URL (http or https, no URL credentials), a
+The dialog and the Playback settings card group options by stage. A
+"Transcribe with" and a "Translate with" dropdown each pick On device,
+OpenAI-compatible API or Skip, and only the chosen engine's models or server
+fields follow. Both stages cannot be skipped. Skipping transcription
+translates one of the scene's server subtitles instead of audio: the dialog
+offers that choice only when the scene has captions, lists them (preferring the
+selected track), and takes the subtitle's language code as the source when it
+is a known language. The authenticated Stash caption, always served as WebVTT,
+is fetched once through the media client, parsed into timed text cues (markup
+stripped, lines joined), and each window's cues, clipped to it, are
+translated by the API or a translation-only worker, then shown like generated
+captions. In Playback settings, engine choices and model selections save at
+once; server fields save with their button. The API engine sends
+transcription or translation to a user-supplied base URL (http or https, no URL credentials), a
 transcription model (default `whisper-1`, called through
 `/audio/transcriptions` with `verbose_json` segments; each HTTP 400 first drops
 the `language` hint, for auto-detecting models such as OpenASR's Qwen3-ASR, then
@@ -1243,15 +1257,13 @@ stays on the speech server (for example OpenASR); left empty, translation uses
 the speech server and its key. Each key is sent only to its own host, and the
 translation key is stored only while a separate URL is set. Settings saved
 before the split, with one switch, keep both stages on the API.
-The same endpoint form, with both switches and a Save button, is in Playback
-settings. The same decoder, windows, languages, delay and bilingual
+The same decoder, windows, languages, delay and bilingual
 options apply; local thread, acceleration and VAD settings do not. Each window
 is uploaded as 16 kHz mono WAV, near-silent windows are skipped, and segments
 with a high no-speech probability are dropped. The API key lives in secure
 storage, is sent only as a bearer token to the configured host, never follows
 redirects, and is not backed up; the endpoint settings are. Applying a
-configuration with both stages local turns both switches off without losing
-the endpoint fields.
+configuration with no API stage keeps the endpoint fields.
 Initial generation and uncached seeks show preparation status; real-time
 throughput and accuracy depend on hardware and models, not guaranteed latency.
 

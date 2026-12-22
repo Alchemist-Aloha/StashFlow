@@ -19,6 +19,13 @@ const captionManifestsPreference = 'local_caption_model_manifests';
 const captionOptionsPreference = 'local_caption_options';
 const captionRemotePreference = 'local_caption_remote';
 
+/// Whether translation reads an existing subtitle instead of transcribing.
+const captionFromSubtitlesPreference = 'local_caption_from_subtitles';
+
+/// Where a caption stage runs. [off] skips the stage: skipped transcription
+/// means translation reads an existing subtitle track instead.
+enum CaptionEngine { local, api, off }
+
 /// Secure-storage key; never written to preferences or backups.
 const captionRemoteApiKey = 'local_caption_remote_api_key';
 
@@ -59,6 +66,7 @@ class LocalCaptionSettings {
     this.translation,
     this.options = const CaptionOptions(),
     this.remote = const OpenAiCaptionConfig(),
+    this.fromSubtitles = false,
     this.downloading,
     this.progress = 0,
     this.loading = true,
@@ -72,6 +80,9 @@ class LocalCaptionSettings {
   /// OpenAI-compatible endpoint; its switches move transcription and
   /// translation off the device independently.
   final OpenAiCaptionConfig remote;
+
+  /// Skips transcription; translation reads a subtitle the scene provides.
+  final bool fromSubtitles;
   final double progress;
   final bool loading, error;
   LocalCaptionModel? find(String? id) {
@@ -87,9 +98,25 @@ class LocalCaptionSettings {
     for (final id in installed)
       if (find(id) != null) find(id)!,
   ];
-  bool get canTranscribe => remote.enabled
-      ? remote.isValid
-      : model != null && !model!.isTranslation && installed.contains(selected);
+  CaptionEngine get speechEngine => fromSubtitles
+      ? CaptionEngine.off
+      : remote.enabled
+      ? CaptionEngine.api
+      : CaptionEngine.local;
+
+  CaptionEngine get translationEngine => !options.translate
+      ? CaptionEngine.off
+      : remote.translationEnabled
+      ? CaptionEngine.api
+      : CaptionEngine.local;
+
+  /// Whether audio can be transcribed; false while reading subtitles.
+  bool get canTranscribe => switch (speechEngine) {
+    CaptionEngine.off => false,
+    CaptionEngine.api => remote.isValid,
+    CaptionEngine.local =>
+      model != null && !model!.isTranslation && installed.contains(selected),
+  };
 
   /// The language local translation starts from; [speech] is null when the
   /// API transcribes, which reports no language under `auto`.
@@ -133,9 +160,9 @@ class LocalCaptionSettings {
   }
 
   bool get canTranslate {
-    if (!canTranscribe) return false;
+    if (!fromSubtitles && !canTranscribe) return false;
     if (remote.translationEnabled) return remote.isValid;
-    final speech = remote.enabled ? null : model;
+    final speech = speechEngine == CaptionEngine.local ? model : null;
     return sourceFor(speech, options) == options.outputLanguage ||
         translationsFor(speech, options).isNotEmpty;
   }
@@ -183,6 +210,7 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
       remote:
           OpenAiCaptionConfig.parse(prefs.getString(captionRemotePreference)) ??
           const OpenAiCaptionConfig(),
+      fromSubtitles: prefs.getBool(captionFromSubtitlesPreference) ?? false,
       loading: localCaptionsSupported,
     );
   }
@@ -196,6 +224,7 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     bool clearTranslation = false,
     CaptionOptions? options,
     OpenAiCaptionConfig? remote,
+    bool? fromSubtitles,
     String? downloading,
     bool clearDownload = false,
     double? progress,
@@ -210,6 +239,7 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
       translation: clearTranslation ? null : translation ?? state.translation,
       options: options ?? state.options,
       remote: remote ?? state.remote,
+      fromSubtitles: fromSubtitles ?? state.fromSubtitles,
       downloading: clearDownload ? null : downloading ?? state.downloading,
       progress: progress ?? state.progress,
       loading: loading ?? state.loading,
@@ -321,13 +351,16 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
   }
 
   /// Applies a dialog draft atomically, so active sessions cannot use half a
-  /// pair. A null [speechId] transcribes through [remote]; otherwise the
-  /// downloaded model transcribes. [remote]'s translation switch picks API or
-  /// downloaded translation independently. Without [remote], neither stage
-  /// uses the API and saved endpoint fields and keys stay as they are.
+  /// pair. A null [speechId] transcribes through [remote], or, with
+  /// [fromSubtitles], skips transcription and translates a scene subtitle;
+  /// otherwise the downloaded model transcribes. [remote]'s translation
+  /// switch picks API or downloaded translation independently. Without
+  /// [remote], neither stage uses the API and saved endpoint fields and keys
+  /// stay as they are.
   Future<void> configure(
     String? speechId,
     CaptionOptions options, {
+    bool fromSubtitles = false,
     String? translationId,
     bool automaticTranslation = false,
     OpenAiCaptionConfig? remote,
@@ -335,11 +368,12 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     String translationApiKey = '',
   }) async {
     final endpoint = (remote ?? state.remote).copyWith(
-      enabled: speechId == null,
+      enabled: speechId == null && !fromSubtitles,
       translationEnabled: remote?.translationEnabled ?? false,
     );
     final speech = speechId == null ? null : state.find(speechId);
     if (!options.isValid ||
+        fromSubtitles && (speechId != null || !options.translate) ||
         (endpoint.anyEnabled && (remote == null || !endpoint.isValid)) ||
         speechId != null &&
             (speech == null ||
@@ -366,12 +400,14 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
       translation: translationId,
       clearTranslation: automaticTranslation,
       remote: endpoint,
+      fromSubtitles: fromSubtitles,
     );
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString(
       captionRemotePreference,
       jsonEncode(endpoint.toJson()),
     );
+    await prefs.setBool(captionFromSubtitlesPreference, fromSubtitles);
     if (speechId != null) {
       await prefs.setString(captionModelPreference, speechId);
     }
@@ -383,6 +419,39 @@ class LocalCaptionSettingsNotifier extends Notifier<LocalCaptionSettings> {
     await prefs.setString(
       captionOptionsPreference,
       jsonEncode(options.toJson()),
+    );
+  }
+
+  /// Picks where each stage runs, keeping models, endpoint fields and keys.
+  /// At least one stage must run.
+  Future<void> setEngines(
+    CaptionEngine speech,
+    CaptionEngine translation,
+  ) async {
+    if (speech == CaptionEngine.off && translation == CaptionEngine.off) {
+      throw ArgumentError('Nothing to generate');
+    }
+    final remote = state.remote.copyWith(
+      enabled: speech == CaptionEngine.api,
+      translationEnabled: translation == CaptionEngine.api,
+    );
+    final options = state.options.copyWith(
+      translate: translation != CaptionEngine.off,
+    );
+    _update(
+      remote: remote,
+      options: options,
+      fromSubtitles: speech == CaptionEngine.off,
+    );
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(captionRemotePreference, jsonEncode(remote.toJson()));
+    await prefs.setString(
+      captionOptionsPreference,
+      jsonEncode(options.toJson()),
+    );
+    await prefs.setBool(
+      captionFromSubtitlesPreference,
+      speech == CaptionEngine.off,
     );
   }
 

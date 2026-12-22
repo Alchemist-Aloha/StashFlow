@@ -17,10 +17,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  offline_video_captions:
-    path: packages/offline_video_captions
-  webvtt_sprites:
-    path: packages/webvtt_sprites
+  offline_video_captions: ^0.2.0
+  webvtt_sprites: ^0.1.0
   flutter_localizations:
     sdk: flutter
   intl: ^0.20.2

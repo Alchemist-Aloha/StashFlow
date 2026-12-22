@@ -25,6 +25,7 @@ class OpenAiCaptionFields extends StatefulWidget {
     required this.apiKey,
     this.speechModel,
     this.translation,
+    this.speechServerAbove = false,
     super.key,
   }) : assert(speechModel != null || translation != null);
   final TextEditingController url, apiKey;
@@ -36,6 +37,12 @@ class OpenAiCaptionFields extends StatefulWidget {
   /// is offered only alongside API transcription, matching
   /// [OpenAiCaptionConfig.separateTranslationServer].
   final OpenAiTranslationControllers? translation;
+
+  /// Whether another instance already shows [url] and [apiKey] for API
+  /// transcription, so this one offers only the optional separate server.
+  final bool speechServerAbove;
+
+  bool get _speechServer => speechModel != null || speechServerAbove;
 
   @override
   State<OpenAiCaptionFields> createState() => _OpenAiCaptionFieldsState();
@@ -53,7 +60,7 @@ class _OpenAiCaptionFieldsState extends State<OpenAiCaptionFields> {
   Future<void> _check(_Check check) async {
     final translation = check == _chat ? widget.translation : null;
     final separate =
-        widget.speechModel != null &&
+        widget._speechServer &&
         translation != null &&
         translation.url.text.trim() != '';
     final url = separate ? translation.url.text : widget.url.text;
@@ -182,12 +189,14 @@ class _OpenAiCaptionFieldsState extends State<OpenAiCaptionFields> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _text(
-          widget.url,
-          l10n.local_captions_remote_url,
-          keyboard: TextInputType.url,
-        ),
-        _text(widget.apiKey, l10n.local_captions_remote_key, secret: true),
+        if (!widget.speechServerAbove) ...[
+          _text(
+            widget.url,
+            l10n.local_captions_remote_url,
+            keyboard: TextInputType.url,
+          ),
+          _text(widget.apiKey, l10n.local_captions_remote_key, secret: true),
+        ],
         if (widget.speechModel case final speechModel?) ...[
           _checkRow(_speech, const ValueKey('caption-remote-check')),
           _model(
@@ -197,7 +206,7 @@ class _OpenAiCaptionFieldsState extends State<OpenAiCaptionFields> {
           ),
         ],
         if (translation != null) ...[
-          if (widget.speechModel != null) ...[
+          if (widget._speechServer) ...[
             _text(
               translation.url,
               l10n.local_captions_remote_translation_url,

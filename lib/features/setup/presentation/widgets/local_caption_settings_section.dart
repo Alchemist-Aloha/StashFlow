@@ -12,124 +12,24 @@ import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../../playback/data/local_captions/openai_caption_client.dart';
 import '../../../playback/presentation/providers/local_caption_settings.dart';
 import '../../../playback/presentation/providers/local_captions_provider.dart';
+import '../../../playback/presentation/widgets/caption_engine_field.dart';
 import '../../../playback/presentation/widgets/local_caption_labels.dart';
 import '../../../playback/presentation/widgets/openai_caption_fields.dart';
 import 'caption_model_picker.dart';
 import 'settings_page_shell.dart';
 
-/// Searchable live catalogs plus offline management of installed snapshots.
-class LocalCaptionSettingsSection extends ConsumerWidget {
+/// Generated captions, grouped by stage: where transcription and translation
+/// run, then that engine's models or server. Engine choices and model
+/// selections save at once; server fields save with their button.
+class LocalCaptionSettingsSection extends ConsumerStatefulWidget {
   const LocalCaptionSettingsSection({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(localCaptionSettingsProvider);
-    final notifier = ref.read(localCaptionSettingsProvider.notifier);
-    return SettingsSectionCard(
-      title: context.l10n.local_captions_title,
-      subtitle: localCaptionsSupported
-          ? context.l10n.local_captions_help
-          : context.l10n.local_captions_unsupported,
-      child: !localCaptionsSupported
-          ? const SizedBox.shrink()
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(context.l10n.local_captions_catalog_help),
-                SizedBox(height: context.dimensions.spacingLarge),
-                if (state.loading) const LinearProgressIndicator(),
-                const CaptionModelPicker(translation: false),
-                SizedBox(height: context.dimensions.spacingLarge),
-                const CaptionModelPicker(translation: true),
-                if (state.downloaded.isNotEmpty)
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    initiallyExpanded: true,
-                    title: Text(context.l10n.local_captions_downloaded),
-                    children: [
-                      for (final model in state.downloaded)
-                        _tile(context, ref, model, state),
-                    ],
-                  ),
-                if (state.model != null &&
-                    state.translationModel != null &&
-                    !state.canTranslate)
-                  Text(context.l10n.local_captions_mismatch),
-                if (state.error) ...[
-                  Text(
-                    context.l10n.local_captions_model_error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      onPressed: notifier.refresh,
-                      child: Text(context.l10n.common_retry),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-    );
-  }
-
-  Widget _tile(
-    BuildContext context,
-    WidgetRef ref,
-    LocalCaptionModel model,
-    LocalCaptionSettings state,
-  ) {
-    final selected =
-        (model.isTranslation ? state.translation : state.selected) == model.id;
-    final busy = state.downloading != null || state.loading;
-    final notifier = ref.read(localCaptionSettingsProvider.notifier);
-    return ListTile(
-      key: ValueKey('caption-model-${model.id}'),
-      contentPadding: EdgeInsets.zero,
-      selected: selected,
-      leading: Icon(selected ? Icons.check_circle : Icons.circle_outlined),
-      title: Text(localCaptionModelLabel(context, model)),
-      subtitle: Text(model.repository),
-      onTap: busy || selected ? null : () => notifier.select(model.id),
-      trailing: PopupMenuButton<String>(
-        tooltip: context.l10n.common_settings,
-        onSelected: (value) async {
-          if (value == 'select') {
-            await notifier.select(model.id);
-          } else {
-            await ref.read(localCaptionsProvider.notifier).stop();
-            await notifier.delete(model);
-          }
-        },
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: 'select',
-            enabled: !busy && !selected,
-            child: Text(context.l10n.local_captions_select),
-          ),
-          PopupMenuItem(
-            value: 'delete',
-            enabled: !busy,
-            child: Text(context.l10n.common_delete),
-          ),
-        ],
-      ),
-    );
-  }
+  ConsumerState<LocalCaptionSettingsSection> createState() =>
+      _LocalCaptionSettingsSectionState();
 }
 
-/// Edits the saved OpenAI-compatible endpoint used by generated captions.
-class OpenAiCaptionSettingsSection extends ConsumerStatefulWidget {
-  const OpenAiCaptionSettingsSection({super.key});
-  @override
-  ConsumerState<OpenAiCaptionSettingsSection> createState() =>
-      _OpenAiCaptionSettingsSectionState();
-}
-
-class _OpenAiCaptionSettingsSectionState
-    extends ConsumerState<OpenAiCaptionSettingsSection> {
-  late bool _enabled, _translationEnabled;
+class _LocalCaptionSettingsSectionState
+    extends ConsumerState<LocalCaptionSettingsSection> {
   late final TextEditingController _url,
       _apiKey,
       _speechModel,
@@ -143,8 +43,6 @@ class _OpenAiCaptionSettingsSectionState
   void initState() {
     super.initState();
     final remote = ref.read(localCaptionSettingsProvider).remote;
-    _enabled = remote.enabled;
-    _translationEnabled = remote.translationEnabled;
     _url = TextEditingController(text: remote.baseUrl);
     _apiKey = TextEditingController();
     _speechModel = TextEditingController(text: remote.speechModel);
@@ -191,21 +89,20 @@ class _OpenAiCaptionSettingsSectionState
     super.dispose();
   }
 
-  OpenAiCaptionConfig get _draft => OpenAiCaptionConfig(
-    enabled: _enabled,
-    translationEnabled: _translationEnabled,
+  /// Server fields over the saved engine choices.
+  OpenAiCaptionConfig _draft(OpenAiCaptionConfig saved) => saved.copyWith(
     baseUrl: _url.text.trim(),
     speechModel: _speechModel.text.trim(),
     translationModel: _chatModel.text.trim(),
     translationBaseUrl: _chatUrl.text.trim(),
   );
 
-  /// What [saveRemote] stores for the translation key.
+  /// What [LocalCaptionSettingsNotifier.saveRemote] stores for the
+  /// translation key.
   String get _chatKeyDraft =>
       _chatUrl.text.trim().isEmpty ? '' : _chatKey.text.trim();
 
-  Future<void> _save() async {
-    final draft = _draft;
+  Future<void> _save(OpenAiCaptionConfig draft) async {
     final key = _apiKey.text.trim();
     final chatKey = _chatKeyDraft;
     setState(() => _saving = true);
@@ -222,59 +119,180 @@ class _OpenAiCaptionSettingsSectionState
 
   @override
   Widget build(BuildContext context) {
-    final saved = ref.watch(localCaptionSettingsProvider).remote;
-    final draft = _draft;
+    final state = ref.watch(localCaptionSettingsProvider);
+    final notifier = ref.read(localCaptionSettingsProvider.notifier);
+    final l10n = context.l10n;
+    final space = context.dimensions.spacingMedium;
+    if (!localCaptionsSupported) {
+      return SettingsSectionCard(
+        title: l10n.local_captions_title,
+        subtitle: l10n.local_captions_unsupported,
+        child: const SizedBox.shrink(),
+      );
+    }
+    final speech = state.speechEngine, translation = state.translationEngine;
+    final draft = _draft(state.remote);
+    final usesApi = draft.anyEnabled;
     final dirty =
-        draft.toJson().toString() != saved.toJson().toString() ||
+        draft.toJson().toString() != state.remote.toJson().toString() ||
         _apiKey.text.trim() != _savedKey ||
         _chatKeyDraft != _savedChatKey;
+    List<Widget> downloaded(bool translations) => [
+      for (final model in state.downloaded)
+        if (model.isTranslation == translations) _tile(context, model, state),
+    ];
+    final speechModels = downloaded(false),
+        translationModels = downloaded(true);
     return SettingsSectionCard(
-      title: context.l10n.local_captions_remote,
-      subtitle: context.l10n.local_captions_remote_help,
+      title: l10n.local_captions_title,
+      subtitle: l10n.local_captions_help,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings-caption-remote'),
-            contentPadding: EdgeInsets.zero,
-            value: _enabled,
-            title: Text(context.l10n.local_captions_remote_speech),
-            subtitle: Text(context.l10n.local_captions_remote_speech_help),
-            onChanged: (value) => setState(() => _enabled = value),
-          ),
-          SwitchListTile.adaptive(
-            key: const ValueKey('settings-caption-remote-translation'),
-            contentPadding: EdgeInsets.zero,
-            value: _translationEnabled,
-            title: Text(context.l10n.local_captions_remote_translate),
-            subtitle: Text(context.l10n.local_captions_remote_translate_help),
-            onChanged: (value) => setState(() => _translationEnabled = value),
-          ),
-          OpenAiCaptionFields(
-            url: _url,
-            apiKey: _apiKey,
-            speechModel: _speechModel,
-            translation: OpenAiTranslationControllers(
-              url: _chatUrl,
-              apiKey: _chatKey,
-              model: _chatModel,
+          if (state.loading) const LinearProgressIndicator(),
+          CaptionGroupHeader(l10n.local_captions_transcription),
+          SizedBox(height: space),
+          CaptionEngineField(
+            key: const ValueKey('settings-caption-speech-engine'),
+            translation: false,
+            value: speech,
+            onChanged: (engine) => notifier.setEngines(
+              engine,
+              engine == CaptionEngine.off && translation == CaptionEngine.off
+                  ? CaptionEngine.local
+                  : translation,
             ),
           ),
-          if (!draft.isValid)
-            Padding(
-              padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
-              child: Text(
-                context.l10n.local_captions_remote_invalid,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
+          if (speech == CaptionEngine.local) ...[
+            SizedBox(height: space),
+            Text(l10n.local_captions_catalog_help),
+            SizedBox(height: space),
+            const CaptionModelPicker(translation: false),
+            if (speechModels.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                initiallyExpanded: true,
+                title: Text(l10n.local_captions_speech_models),
+                children: speechModels,
+              ),
+          ],
+          if (speech == CaptionEngine.api)
+            OpenAiCaptionFields(
+              url: _url,
+              apiKey: _apiKey,
+              speechModel: _speechModel,
+            ),
+          Divider(height: context.dimensions.spacingLarge * 2),
+          CaptionGroupHeader(l10n.local_captions_translation),
+          SizedBox(height: space),
+          CaptionEngineField(
+            key: const ValueKey('settings-caption-translation-engine'),
+            translation: true,
+            value: translation,
+            allowOff: speech != CaptionEngine.off,
+            onChanged: (engine) => notifier.setEngines(speech, engine),
+          ),
+          if (translation == CaptionEngine.local) ...[
+            SizedBox(height: space),
+            const CaptionModelPicker(translation: true),
+            if (translationModels.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                initiallyExpanded: true,
+                title: Text(l10n.local_captions_translation_models),
+                children: translationModels,
+              ),
+            if (state.canTranscribe &&
+                state.translationModel != null &&
+                !state.canTranslate)
+              Text(l10n.local_captions_mismatch),
+          ],
+          if (translation == CaptionEngine.api)
+            OpenAiCaptionFields(
+              url: _url,
+              apiKey: _apiKey,
+              translation: OpenAiTranslationControllers(
+                url: _chatUrl,
+                apiKey: _chatKey,
+                model: _chatModel,
+              ),
+              speechServerAbove: speech == CaptionEngine.api,
+            ),
+          if (usesApi) ...[
+            if (!draft.isValid)
+              Padding(
+                padding: EdgeInsets.only(top: context.dimensions.spacingSmall),
+                child: Text(
+                  l10n.local_captions_remote_invalid,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            SizedBox(height: space),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FilledButton(
+                onPressed: draft.isValid && dirty && !_saving
+                    ? () => _save(draft)
+                    : null,
+                child: Text(l10n.common_save),
               ),
             ),
-          SizedBox(height: context.dimensions.spacingMedium),
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
-              onPressed: draft.isValid && dirty && !_saving ? _save : null,
-              child: Text(context.l10n.common_save),
+          ],
+          if (state.error) ...[
+            Text(
+              l10n.local_captions_model_error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: notifier.refresh,
+                child: Text(l10n.common_retry),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    LocalCaptionModel model,
+    LocalCaptionSettings state,
+  ) {
+    final selected =
+        (model.isTranslation ? state.translation : state.selected) == model.id;
+    final busy = state.downloading != null || state.loading;
+    final notifier = ref.read(localCaptionSettingsProvider.notifier);
+    return ListTile(
+      key: ValueKey('caption-model-${model.id}'),
+      contentPadding: EdgeInsets.zero,
+      selected: selected,
+      leading: Icon(selected ? Icons.check_circle : Icons.circle_outlined),
+      title: Text(localCaptionModelLabel(context, model)),
+      subtitle: Text(model.repository),
+      onTap: busy || selected ? null : () => notifier.select(model.id),
+      trailing: PopupMenuButton<String>(
+        tooltip: context.l10n.common_settings,
+        onSelected: (value) async {
+          if (value == 'select') {
+            await notifier.select(model.id);
+          } else {
+            await ref.read(localCaptionsProvider.notifier).stop();
+            await notifier.delete(model);
+          }
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: 'select',
+            enabled: !busy && !selected,
+            child: Text(context.l10n.local_captions_select),
+          ),
+          PopupMenuItem(
+            value: 'delete',
+            enabled: !busy,
+            child: Text(context.l10n.common_delete),
           ),
         ],
       ),

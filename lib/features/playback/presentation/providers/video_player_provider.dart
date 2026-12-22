@@ -466,6 +466,14 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   Future<void> togglePip({double? aspectRatio}) =>
       _pip.togglePip(aspectRatio: aspectRatio);
 
+  /// The authenticated URL of one of the active scene's subtitles; never log it.
+  String? subtitleUrlFor(String languageCode, String? captionType) {
+    final scene = state.activeScene;
+    return scene == null
+        ? null
+        : _sources.subtitleUrl(scene, languageCode, captionType);
+  }
+
   Future<void> setSubtitle(String? languageCode, {String? captionType}) async {
     if (!ref.mounted) return;
     final scene = state.activeScene;

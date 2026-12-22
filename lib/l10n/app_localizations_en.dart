@@ -47,23 +47,40 @@ class AppLocalizationsEn extends AppLocalizations {
   String get local_captions_configure => 'Transcription and translation';
 
   @override
-  String get local_captions_remote => 'Use OpenAI-compatible API';
+  String get local_captions_transcription => 'Transcription';
 
   @override
-  String get local_captions_remote_help =>
-      'Sends audio and subtitle text to the server below instead of using downloaded models.';
+  String get local_captions_translation => 'Translation';
 
   @override
-  String get local_captions_remote_speech =>
-      'Transcribe with OpenAI-compatible API';
+  String get local_captions_transcribe_with => 'Transcribe with';
+
+  @override
+  String get local_captions_translate_with => 'Translate with';
+
+  @override
+  String get local_captions_engine_local => 'On device';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI-compatible API';
+
+  @override
+  String get local_captions_engine_subtitles =>
+      'Skip – translate existing subtitles';
+
+  @override
+  String get local_captions_engine_off => 'Skip';
+
+  @override
+  String get local_captions_subtitle_input => 'Subtitle to translate';
+
+  @override
+  String get local_captions_subtitles_help =>
+      'Translation reads a subtitle the scene already has instead of listening to the audio.';
 
   @override
   String get local_captions_remote_speech_help =>
       'Sends audio to the server instead of using a downloaded speech model.';
-
-  @override
-  String get local_captions_remote_translate =>
-      'Translate with OpenAI-compatible API';
 
   @override
   String get local_captions_remote_translate_help =>
@@ -71,7 +88,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get local_captions_remote_source_required =>
-      'Choose the spoken language: downloaded translation models need it when the API transcribes.';
+      'Choose the source language: downloaded translation models need it.';
 
   @override
   String get local_captions_remote_url => 'API base URL';
@@ -290,11 +307,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => 'On-device subtitles';
+  String get local_captions_title => 'Generated captions';
 
   @override
   String get local_captions_help =>
-      'Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.';
+      'Transcribe audio or translate subtitles while you watch, on this device or through an OpenAI-compatible server. Downloads may use mobile data; starting and seeking need preparation time.';
 
   @override
   String get local_captions_speech_models => 'Speech models';
@@ -332,10 +349,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download a translation model matching the source and output languages.';
 
   @override
-  String get local_captions_transcribe => 'Transcribe audio';
-
-  @override
-  String get local_captions_translate => 'Translate audio';
+  String get local_captions_transcribe => 'Generate captions…';
 
   @override
   String get local_captions_preparing => 'Generating captions…';

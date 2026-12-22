@@ -45,21 +45,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_configure => '받아쓰기 및 번역';
 
   @override
-  String get local_captions_remote => 'OpenAI 호환 API 사용';
+  String get local_captions_transcription => '전사';
 
   @override
-  String get local_captions_remote_help =>
-      '다운로드한 모델 대신 오디오와 자막 텍스트를 아래 서버로 보냅니다.';
+  String get local_captions_translation => '번역';
 
   @override
-  String get local_captions_remote_speech => 'OpenAI 호환 API로 전사';
+  String get local_captions_transcribe_with => '전사 방식';
+
+  @override
+  String get local_captions_translate_with => '번역 방식';
+
+  @override
+  String get local_captions_engine_local => '이 기기';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 호환 API';
+
+  @override
+  String get local_captions_engine_subtitles => '건너뛰기 – 기존 자막 번역';
+
+  @override
+  String get local_captions_engine_off => '건너뛰기';
+
+  @override
+  String get local_captions_subtitle_input => '번역할 자막';
+
+  @override
+  String get local_captions_subtitles_help => '오디오를 분석하지 않고 장면의 기존 자막을 번역합니다.';
 
   @override
   String get local_captions_remote_speech_help =>
       '다운로드한 음성 모델 대신 오디오를 서버로 보냅니다.';
-
-  @override
-  String get local_captions_remote_translate => 'OpenAI 호환 API로 번역';
 
   @override
   String get local_captions_remote_translate_help =>
@@ -67,7 +84,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get local_captions_remote_source_required =>
-      '말하는 언어를 선택하세요. API로 전사할 때 다운로드한 번역 모델에 필요합니다.';
+      '원본 언어를 선택하세요. 다운로드한 번역 모델에 필요합니다.';
 
   @override
   String get local_captions_remote_url => 'API 기본 URL';
@@ -277,11 +294,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '기기 내 자막';
+  String get local_captions_title => '생성 자막';
 
   @override
   String get local_captions_help =>
-      '음성 모델과 호환되는 번역 모델을 다운로드하세요. 오디오와 텍스트는 이 기기에만 남습니다. 다운로드 시 모바일 데이터가 사용될 수 있으며 시작과 탐색 후 준비 시간이 필요합니다.';
+      '시청 중에 오디오를 전사하거나 자막을 번역합니다. 이 기기 또는 OpenAI 호환 서버에서 처리합니다. 다운로드에 모바일 데이터가 사용될 수 있으며 시작과 탐색에는 준비 시간이 필요합니다.';
 
   @override
   String get local_captions_speech_models => '음성 모델';
@@ -318,10 +335,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_mismatch => '원본 언어와 출력 언어에 맞는 번역 모델을 다운로드하세요.';
 
   @override
-  String get local_captions_transcribe => '오디오 받아쓰기';
-
-  @override
-  String get local_captions_translate => '오디오 번역';
+  String get local_captions_transcribe => '자막 생성…';
 
   @override
   String get local_captions_preparing => '자막 생성 중…';

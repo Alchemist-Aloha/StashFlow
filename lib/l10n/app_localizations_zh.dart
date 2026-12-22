@@ -44,27 +44,44 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_configure => '转录与翻译';
 
   @override
-  String get local_captions_remote => '使用 OpenAI 兼容 API';
+  String get local_captions_transcription => '转写';
 
   @override
-  String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
+  String get local_captions_translation => '翻译';
 
   @override
-  String get local_captions_remote_speech => '使用 OpenAI 兼容 API 转写';
+  String get local_captions_transcribe_with => '转写方式';
+
+  @override
+  String get local_captions_translate_with => '翻译方式';
+
+  @override
+  String get local_captions_engine_local => '本机';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 兼容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '跳过（翻译现有字幕）';
+
+  @override
+  String get local_captions_engine_off => '跳过';
+
+  @override
+  String get local_captions_subtitle_input => '要翻译的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音频，直接翻译场景已有的字幕。';
 
   @override
   String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
-
-  @override
-  String get local_captions_remote_translate => '使用 OpenAI 兼容 API 翻译';
 
   @override
   String get local_captions_remote_translate_help =>
       '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
 
   @override
-  String get local_captions_remote_source_required =>
-      '请选择语音语言：由 API 转写时，已下载的翻译模型需要它。';
+  String get local_captions_remote_source_required => '请选择源语言：已下载的翻译模型需要它。';
 
   @override
   String get local_captions_remote_url => 'API 基础 URL';
@@ -273,11 +290,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '设备端字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '下载语音模型和匹配的翻译模型。音频和文本仅在此设备上处理。下载可能消耗移动数据；启动和跳转后需要准备时间。';
+      '观看时转写音频或翻译字幕，可在本机处理，也可通过 OpenAI 兼容服务器。下载可能消耗移动数据；开始播放和跳转需要准备时间。';
 
   @override
   String get local_captions_speech_models => '语音模型';
@@ -313,10 +330,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_mismatch => '请下载匹配源语言和输出语言的翻译模型。';
 
   @override
-  String get local_captions_transcribe => '转录音频';
-
-  @override
-  String get local_captions_translate => '翻译音频';
+  String get local_captions_transcribe => '生成字幕…';
 
   @override
   String get local_captions_preparing => '正在生成字幕…';
@@ -4291,27 +4305,44 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_configure => '转录与翻译';
 
   @override
-  String get local_captions_remote => '使用 OpenAI 兼容 API';
+  String get local_captions_transcription => '转写';
 
   @override
-  String get local_captions_remote_help => '将音频和字幕文本发送到下方服务器，而不使用已下载的模型。';
+  String get local_captions_translation => '翻译';
 
   @override
-  String get local_captions_remote_speech => '使用 OpenAI 兼容 API 转写';
+  String get local_captions_transcribe_with => '转写方式';
+
+  @override
+  String get local_captions_translate_with => '翻译方式';
+
+  @override
+  String get local_captions_engine_local => '本机';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 兼容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '跳过（翻译现有字幕）';
+
+  @override
+  String get local_captions_engine_off => '跳过';
+
+  @override
+  String get local_captions_subtitle_input => '要翻译的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音频，直接翻译场景已有的字幕。';
 
   @override
   String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
-
-  @override
-  String get local_captions_remote_translate => '使用 OpenAI 兼容 API 翻译';
 
   @override
   String get local_captions_remote_translate_help =>
       '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
 
   @override
-  String get local_captions_remote_source_required =>
-      '请选择语音语言：由 API 转写时，已下载的翻译模型需要它。';
+  String get local_captions_remote_source_required => '请选择源语言：已下载的翻译模型需要它。';
 
   @override
   String get local_captions_remote_url => 'API 基础 URL';
@@ -4520,11 +4551,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get local_captions_title => '设备端字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '下载语音模型和匹配的翻译模型。音频和文本仅在此设备上处理。下载可能消耗移动数据；启动和跳转后需要准备时间。';
+      '观看时转写音频或翻译字幕，可在本机处理，也可通过 OpenAI 兼容服务器。下载可能消耗移动数据；开始播放和跳转需要准备时间。';
 
   @override
   String get local_captions_speech_models => '语音模型';
@@ -4560,10 +4591,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_mismatch => '请下载匹配源语言和输出语言的翻译模型。';
 
   @override
-  String get local_captions_transcribe => '转录音频';
-
-  @override
-  String get local_captions_translate => '翻译音频';
+  String get local_captions_transcribe => '生成字幕…';
 
   @override
   String get local_captions_preparing => '正在生成字幕…';
@@ -8538,27 +8566,44 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_configure => '轉錄與翻譯';
 
   @override
-  String get local_captions_remote => '使用 OpenAI 相容 API';
+  String get local_captions_transcription => '轉寫';
 
   @override
-  String get local_captions_remote_help => '將音訊和字幕文字傳送到下方伺服器，而不使用已下載的模型。';
+  String get local_captions_translation => '翻譯';
 
   @override
-  String get local_captions_remote_speech => '使用 OpenAI 相容 API 轉寫';
+  String get local_captions_transcribe_with => '轉寫方式';
+
+  @override
+  String get local_captions_translate_with => '翻譯方式';
+
+  @override
+  String get local_captions_engine_local => '本機';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 相容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '略過（翻譯現有字幕）';
+
+  @override
+  String get local_captions_engine_off => '略過';
+
+  @override
+  String get local_captions_subtitle_input => '要翻譯的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音訊，直接翻譯場景既有的字幕。';
 
   @override
   String get local_captions_remote_speech_help => '將音訊傳送到伺服器，而不使用已下載的語音模型。';
-
-  @override
-  String get local_captions_remote_translate => '使用 OpenAI 相容 API 翻譯';
 
   @override
   String get local_captions_remote_translate_help =>
       '將字幕文字傳送到聊天伺服器，而不使用已下載的翻譯模型。';
 
   @override
-  String get local_captions_remote_source_required =>
-      '請選擇語音語言：由 API 轉寫時，已下載的翻譯模型需要它。';
+  String get local_captions_remote_source_required => '請選擇來源語言：已下載的翻譯模型需要它。';
 
   @override
   String get local_captions_remote_url => 'API 基礎 URL';
@@ -8767,11 +8812,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get local_captions_title => '裝置端字幕';
+  String get local_captions_title => '產生的字幕';
 
   @override
   String get local_captions_help =>
-      '下載語音模型與相符的翻譯模型。音訊與文字僅在此裝置上處理。下載可能使用行動數據；啟動與跳轉後需要準備時間。';
+      '觀看時轉寫音訊或翻譯字幕，可在本機處理，也可透過 OpenAI 相容伺服器。下載可能耗用行動數據；開始播放與跳轉需要準備時間。';
 
   @override
   String get local_captions_speech_models => '語音模型';
@@ -8807,10 +8852,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_mismatch => '請下載符合來源語言與輸出語言的翻譯模型。';
 
   @override
-  String get local_captions_transcribe => '轉錄音訊';
-
-  @override
-  String get local_captions_translate => '翻譯音訊';
+  String get local_captions_transcribe => '產生字幕…';
 
   @override
   String get local_captions_preparing => '正在產生字幕…';

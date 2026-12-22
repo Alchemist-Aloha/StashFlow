@@ -71,7 +71,17 @@ class SceneSubtitleMenu extends ConsumerWidget {
                 !identical(current.player, controller.player)) {
               return;
             }
-            final draft = await showCaptionTuningDialog(context);
+            final draft = await showCaptionTuningDialog(
+              context,
+              subtitles: scene.captions,
+              selectedSubtitle: scene.captions
+                  .where(
+                    (c) =>
+                        c.languageCode == current.selectedSubtitleLanguage &&
+                        c.captionType == current.selectedSubtitleType,
+                  )
+                  .firstOrNull,
+            );
             if (draft == null || !context.mounted) return;
             if (draft.manageModels) {
               _openSettings(context, ref);
@@ -86,9 +96,20 @@ class SceneSubtitleMenu extends ConsumerWidget {
             final localTranslation =
                 draft.mode == LocalCaptionMode.translate &&
                 draft.remote?.translationEnabled != true;
+            final subtitle = draft.subtitle;
+            final subtitleUrl = subtitle == null
+                ? null
+                : ref
+                      .read(playerStateProvider.notifier)
+                      .subtitleUrlFor(
+                        subtitle.languageCode,
+                        subtitle.captionType,
+                      );
+            if (subtitle != null && subtitleUrl == null) return;
             await settings.configure(
               draft.speechId,
               draft.options,
+              fromSubtitles: subtitle != null,
               translationId: localTranslation ? draft.translationId : null,
               automaticTranslation:
                   localTranslation && draft.translationId == null,
@@ -102,7 +123,7 @@ class SceneSubtitleMenu extends ConsumerWidget {
                 !identical(afterSave.player, controller.player)) {
               return;
             }
-            await notifier.setMode(draft.mode);
+            await notifier.setMode(draft.mode, subtitleUrl: subtitleUrl);
           } else {
             await notifier.stop();
             if (!context.mounted) return;

@@ -19,6 +19,7 @@ import 'package:stash_app_flutter/features/setup/presentation/widgets/local_capt
 import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/caption_tuning_dialog.dart';
 
 import '../../helpers/test_helpers.dart';
+import 'caption_test_helpers.dart';
 
 class _Store extends CaptionModelStore {
   _Store() : super(Directory.systemTemp, Dio());
@@ -219,6 +220,45 @@ void main() {
     expect(settings.canTranslate, isTrue);
     expect(settings.remote.chatBaseUrl, 'http://lan:8081/v1');
 
+    // Subtitles: nothing transcribes; translation reads a scene track.
+    await notifier.configure(
+      null,
+      toChinese,
+      fromSubtitles: true,
+      translationId: 'marian-en-zh',
+    );
+    settings = container.read(localCaptionSettingsProvider);
+    expect(
+      (settings.speechEngine, settings.translationEngine),
+      (CaptionEngine.off, CaptionEngine.local),
+    );
+    expect(settings.canTranscribe, isFalse);
+    expect(settings.canTranslate, isTrue);
+    expect(
+      ProviderContainer.test(overrides: overrides)
+          .read(localCaptionSettingsProvider)
+          .fromSubtitles,
+      isTrue,
+    );
+    expect(
+      () => notifier.configure(
+        null,
+        toChinese.copyWith(translate: false),
+        fromSubtitles: true,
+      ),
+      throwsArgumentError,
+    );
+    await notifier.setEngines(CaptionEngine.api, CaptionEngine.off);
+    settings = container.read(localCaptionSettingsProvider);
+    expect(
+      (settings.speechEngine, settings.translationEngine),
+      (CaptionEngine.api, CaptionEngine.off),
+    );
+    expect(
+      () => notifier.setEngines(CaptionEngine.off, CaptionEngine.off),
+      throwsArgumentError,
+    );
+
     // Both local again: switches clear, endpoint fields survive a restart.
     await notifier.configure('zipformer-en', toChinese);
     final restored = ProviderContainer.test(overrides: overrides);
@@ -364,10 +404,11 @@ void main() {
       }
 
       await download(false, 'zipformer-en');
-      final toggle = find.widgetWithText(SwitchListTile, 'Translate audio');
-      await tester.ensureVisible(toggle);
-      await tester.tap(toggle);
-      await tester.pumpAndSettle();
+      await pickCaptionEngine(
+        tester,
+        'caption-translation-engine',
+        'On device',
+      );
       await download(true, 'marian-en-zh');
       expect(
         tester
@@ -572,6 +613,11 @@ void main() {
           }
 
           await choose(0, 'zipformer-en', 'zipformer-en');
+          await pickCaptionEngine(
+            tester,
+            'settings-caption-translation-engine',
+            'On device',
+          );
           await choose(1, 'Chinese', 'marian-en-zh');
           expect(tester.takeException(), isNull);
         },
