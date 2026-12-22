@@ -81,6 +81,7 @@ void main() {
                   subtitle: null,
                   imagePath: null,
                   route: '/performers/performer/p1',
+                  entity: null,
                 ),
               ],
             ),

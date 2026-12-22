@@ -264,7 +264,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
     }
 
     _lastRandomTagId = randomTag.id;
-    unawaited(context.push('/tags/tag/${randomTag.id}'));
+    unawaited(context.push('/tags/tag/${randomTag.id}', extra: randomTag));
   }
 
   @override
@@ -317,7 +317,7 @@ class _TagsPageState extends ConsumerState<TagsPage> {
         color: Theme.of(context).colorScheme.primaryContainer
             .withValues(alpha: 0.3),
         child: ListTile(
-          onTap: () => context.push('/tags/tag/${tag.id}'),
+          onTap: () => context.push('/tags/tag/${tag.id}', extra: tag),
           title: Text(
             tag.name,
             style: context.textTheme.bodyLarge?.copyWith(

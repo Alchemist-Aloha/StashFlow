@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../core/utils/async_value_extensions.dart';
 import '../widgets/performer_placeholder.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -41,12 +42,37 @@ import '../../../../core/utils/app_log_store.dart';
 
 class PerformerDetailsPage extends ConsumerWidget {
   final String performerId;
-  const PerformerDetailsPage({required this.performerId, super.key});
+  const PerformerDetailsPage({
+    required this.performerId,
+    this.listCopy,
+    super.key,
+  });
+
+  /// The already loaded list entry, shown until the full details arrive. It
+  /// lacks some of their fields.
+  final Performer? listCopy;
 
   Widget _buildSectionContainer(BuildContext context, Widget child) {
     return SectionPanel(
       margin: EdgeInsets.only(bottom: context.dimensions.spacingMedium),
       child: child,
+    );
+  }
+
+  /// Edits the loaded performer: saving the list's copy could clear what it lacks.
+  Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
+    final Performer performer;
+    try {
+      performer = await ref.read(performerDetailsProvider(performerId).future);
+    } on Object {
+      return; // The page itself shows the failed load.
+    }
+    if (!context.mounted) return;
+    unawaited(
+      context.push(
+        '/performers/performer/${performer.id}/edit',
+        extra: performer,
+      ),
     );
   }
 
@@ -63,7 +89,12 @@ class PerformerDetailsPage extends ConsumerWidget {
       return;
     }
 
-    unawaited(context.push('/performers/performer/${randomPerformer.id}'));
+    unawaited(
+      context.push(
+        '/performers/performer/${randomPerformer.id}',
+        extra: randomPerformer,
+      ),
+    );
   }
 
   int? _calculateAge(String? birthdate) {
@@ -121,336 +152,339 @@ class PerformerDetailsPage extends ConsumerWidget {
               child: const Icon(Icons.casino_outlined),
             )
           : null,
-      body: performerAsync.when(
-        data: (performer) {
-          final age = _calculateAge(performer.birthdate);
-          return RefreshIndicator(
-            edgeOffset: topInset,
-            onRefresh: () async {
-              await ref
-                  .read(performerRepositoryProvider)
-                  .getPerformerById(performerId, refresh: true);
-              ref.invalidate(performerDetailsProvider(performerId));
-              ref.invalidate(
-                entityMediaPreviewProvider(
-                  EntityMediaFilterKind.performer,
-                  performerId,
-                ),
-              );
-              ref.invalidate(
-                entityGalleryPreviewProvider(
-                  EntityGalleryFilterKind.performer,
-                  performerId,
-                ),
-              );
-              ref.invalidate(
-                entityImagePreviewProvider(
-                  EntityGalleryFilterKind.performer,
-                  performerId,
-                ),
-              );
-              await Future.wait([
-                ref.read(performerDetailsProvider(performerId).future),
-                ref.read(
-                  entityMediaPreviewProvider(
-                    EntityMediaFilterKind.performer,
-                    performerId,
-                  ).future,
-                ),
-                ref.read(
-                  entityGalleryPreviewProvider(
-                    EntityGalleryFilterKind.performer,
-                    performerId,
-                  ).future,
-                ),
-                ref.read(
-                  entityImagePreviewProvider(
-                    EntityGalleryFilterKind.performer,
-                    performerId,
-                  ).future,
-                ),
-              ]);
-            },
-            child: DetailPageScrollView(
-              padding: EdgeInsets.only(
-                top: topInset,
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
-              header: Container(
-                height: 300,
-                width: double.infinity,
-                color: context.colors.surfaceVariant,
-                child: StashImage(
-                  imageUrl: performer.imagePath,
-                  placeholderAsset: performerPlaceholderAsset(
-                    performer.id,
-                    performer.gender,
-                  ),
-                  fit: BoxFit.contain,
-                  memCacheWidth: 600,
-                ),
-              ),
-              children: [
-                Text(
-                  performer.name,
-                  style: context.textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                    color: context.colors.onSurface,
-                  ),
-                ),
-                if (performer.disambiguation != null)
-                  Text(
-                    performer.disambiguation!,
-                    style: context.textTheme.titleMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
+      body: performerAsync
+          .orWhileLoading(listCopy)
+          .when(
+            data: (performer) {
+              final age = _calculateAge(performer.birthdate);
+              return RefreshIndicator(
+                edgeOffset: topInset,
+                onRefresh: () async {
+                  await ref
+                      .read(performerRepositoryProvider)
+                      .getPerformerById(performerId, refresh: true);
+                  ref.invalidate(performerDetailsProvider(performerId));
+                  ref.invalidate(
+                    entityMediaPreviewProvider(
+                      EntityMediaFilterKind.performer,
+                      performerId,
                     ),
-                  ),
-                if (performer.aliasList.isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingSmall / 2),
-                  Text(
-                    performer.aliasList.join(', '),
-                    style: context.textTheme.bodyMedium?.copyWith(
-                      color: context.colors.onSurfaceVariant,
+                  );
+                  ref.invalidate(
+                    entityGalleryPreviewProvider(
+                      EntityGalleryFilterKind.performer,
+                      performerId,
                     ),
+                  );
+                  ref.invalidate(
+                    entityImagePreviewProvider(
+                      EntityGalleryFilterKind.performer,
+                      performerId,
+                    ),
+                  );
+                  await Future.wait([
+                    ref.read(performerDetailsProvider(performerId).future),
+                    ref.read(
+                      entityMediaPreviewProvider(
+                        EntityMediaFilterKind.performer,
+                        performerId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityGalleryPreviewProvider(
+                        EntityGalleryFilterKind.performer,
+                        performerId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityImagePreviewProvider(
+                        EntityGalleryFilterKind.performer,
+                        performerId,
+                      ).future,
+                    ),
+                  ]);
+                },
+                child: DetailPageScrollView(
+                  padding: EdgeInsets.only(
+                    top: topInset,
+                    bottom: MediaQuery.paddingOf(context).bottom,
                   ),
-                ],
-                const SizedBox(height: AppTheme.spacingSmall),
-                Wrap(
-                  spacing: context.dimensions.spacingSmall,
-                  runSpacing: context.dimensions.spacingSmall,
-                  children: [
-                    if (performer.gender != null)
-                      _buildChip(context, performer.gender!),
-                    if (age != null) _buildChip(context, '$age'),
-                    if (performer.birthdate != null)
-                      _buildChip(context, performer.birthdate!),
-                    if (performer.country != null)
-                      _buildChip(context, performer.country!),
-                    if (performer.ethnicity != null)
-                      _buildChip(context, performer.ethnicity!),
-                    if (performer.heightCm != null)
-                      _buildChip(context, '${performer.heightCm} cm'),
-                    if (performer.eyeColor != null)
-                      _buildChip(context, performer.eyeColor!),
-                    if (performer.hairColor != null)
-                      _buildChip(context, performer.hairColor!),
-                  ],
-                ),
-                SizedBox(height: context.dimensions.spacingSmall),
-                Row(
-                  key: const Key('performer_actions'),
-                  children: [
-                    IconButton(
-                      key: const Key('performer_action_favorite'),
-                      icon: Icon(
-                        performer.favorite
-                            ? Icons.favorite
-                            : Icons.favorite_border,
+                  header: Container(
+                    height: 300,
+                    width: double.infinity,
+                    color: context.colors.surfaceVariant,
+                    child: StashImage(
+                      imageUrl: performer.imagePath,
+                      placeholderAsset: performerPlaceholderAsset(
+                        performer.id,
+                        performer.gender,
                       ),
-                      tooltip: performer.favorite
-                          ? context.l10n.common_remove_favorite
-                          : context.l10n.common_add_favorite,
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(performerRepositoryProvider)
-                              .setPerformerFavorite(
-                                performer.id,
-                                !performer.favorite,
+                      fit: BoxFit.contain,
+                      memCacheWidth: 600,
+                    ),
+                  ),
+                  children: [
+                    Text(
+                      performer.name,
+                      style: context.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: context.colors.onSurface,
+                      ),
+                    ),
+                    if (performer.disambiguation != null)
+                      Text(
+                        performer.disambiguation!,
+                        style: context.textTheme.titleMedium?.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    if (performer.aliasList.isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingSmall / 2),
+                      Text(
+                        performer.aliasList.join(', '),
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          color: context.colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: AppTheme.spacingSmall),
+                    Wrap(
+                      spacing: context.dimensions.spacingSmall,
+                      runSpacing: context.dimensions.spacingSmall,
+                      children: [
+                        if (performer.gender != null)
+                          _buildChip(context, performer.gender!),
+                        if (age != null) _buildChip(context, '$age'),
+                        if (performer.birthdate != null)
+                          _buildChip(context, performer.birthdate!),
+                        if (performer.country != null)
+                          _buildChip(context, performer.country!),
+                        if (performer.ethnicity != null)
+                          _buildChip(context, performer.ethnicity!),
+                        if (performer.heightCm != null)
+                          _buildChip(context, '${performer.heightCm} cm'),
+                        if (performer.eyeColor != null)
+                          _buildChip(context, performer.eyeColor!),
+                        if (performer.hairColor != null)
+                          _buildChip(context, performer.hairColor!),
+                      ],
+                    ),
+                    SizedBox(height: context.dimensions.spacingSmall),
+                    Row(
+                      key: const Key('performer_actions'),
+                      children: [
+                        IconButton(
+                          key: const Key('performer_action_favorite'),
+                          icon: Icon(
+                            performer.favorite
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                          ),
+                          tooltip: performer.favorite
+                              ? context.l10n.common_remove_favorite
+                              : context.l10n.common_add_favorite,
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(performerRepositoryProvider)
+                                  .setPerformerFavorite(
+                                    performer.id,
+                                    !performer.favorite,
+                                  );
+                              ref.invalidate(
+                                performerDetailsProvider(performer.id),
                               );
-                          ref.invalidate(
-                            performerDetailsProvider(performer.id),
-                          );
-                          ref.invalidate(performerListProvider);
-                        } on Object catch (e, stackTrace) {
-                          AppLogStore.instance.addError(
-                            'build',
-                            e,
-                            stackTrace,
-                            source: 'performer_details_page',
-                          );
-                          // This operation also reports invalid results through StateError.
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.l10n.details_failed_update_favorite(
-                                    e.toString(),
+                              ref.invalidate(performerListProvider);
+                            } on Object catch (e, stackTrace) {
+                              AppLogStore.instance.addError(
+                                'build',
+                                e,
+                                stackTrace,
+                                source: 'performer_details_page',
+                              );
+                              // This operation also reports invalid results through StateError.
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.l10n
+                                          .details_failed_update_favorite(
+                                            e.toString(),
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                        SizedBox(width: context.dimensions.spacingSmall),
+                        RatingButton(
+                          key: const Key('performer_action_rating'),
+                          rating100: performer.rating100,
+                          onRatingSelected: (rating) async {
+                            try {
+                              final repository = ref.read(
+                                performerRepositoryProvider,
+                              );
+                              await repository.updatePerformer(
+                                id: performer.id,
+                                input: {'rating100': rating},
+                              );
+                              await repository.getPerformerById(
+                                performer.id,
+                                refresh: true,
+                              );
+                              if (!context.mounted) return;
+                              ref.invalidate(
+                                performerDetailsProvider(performer.id),
+                              );
+                              ref.invalidate(performerListProvider);
+                            } on Object catch (error, stackTrace) {
+                              AppLogStore.instance.addError(
+                                'build',
+                                error,
+                                stackTrace,
+                                source: 'performer_details_page',
+                              );
+                              // This operation also reports invalid results through StateError.
+                              if (!context.mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    context.l10n.details_failed_update_rating(
+                                      '$error',
+                                    ),
                                   ),
                                 ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    SizedBox(width: context.dimensions.spacingSmall),
-                    RatingButton(
-                      key: const Key('performer_action_rating'),
-                      rating100: performer.rating100,
-                      onRatingSelected: (rating) async {
-                        try {
-                          final repository = ref.read(
-                            performerRepositoryProvider,
-                          );
-                          await repository.updatePerformer(
-                            id: performer.id,
-                            input: {'rating100': rating},
-                          );
-                          await repository.getPerformerById(
-                            performer.id,
-                            refresh: true,
-                          );
-                          if (!context.mounted) return;
-                          ref.invalidate(
-                            performerDetailsProvider(performer.id),
-                          );
-                          ref.invalidate(performerListProvider);
-                        } on Object catch (error, stackTrace) {
-                          AppLogStore.instance.addError(
-                            'build',
-                            error,
-                            stackTrace,
-                            source: 'performer_details_page',
-                          );
-                          // This operation also reports invalid results through StateError.
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                context.l10n.details_failed_update_rating(
-                                  '$error',
-                                ),
-                              ),
-                            ),
-                          );
-                        }
-                      },
-                    ),
-                    SizedBox(width: context.dimensions.spacingSmall),
-                    IconButton(
-                      key: const Key('performer_action_edit'),
-                      tooltip: context.l10n.common_edit,
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => context.push(
-                        '/performers/performer/${performer.id}/edit',
-                        extra: performer,
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.dimensions.spacingMedium),
-                if (performer.tagNames.isNotEmpty) ...[
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionHeader(
-                          title: context.l10n.details_tags,
-                          padding: EdgeInsets.zero,
+                              );
+                            }
+                          },
                         ),
-                        const SizedBox(height: AppTheme.spacingSmall),
-                        Wrap(
-                          spacing: AppTheme.spacingSmall,
-                          runSpacing: AppTheme.spacingSmall,
-                          children: List.generate(performer.tagNames.length, (
-                            index,
-                          ) {
-                            return ActionChip(
-                              label: Text(
-                                performer.tagNames[index],
-                                style: context.textTheme.bodySmall,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                              onPressed: () {
-                                if (index < performer.tagIds.length) {
-                                  unawaited(
-                                    context.push(
-                                      '/tags/tag/${performer.tagIds[index]}',
-                                    ),
-                                  );
-                                }
-                              },
-                            );
-                          }),
+                        SizedBox(width: context.dimensions.spacingSmall),
+                        IconButton(
+                          key: const Key('performer_action_edit'),
+                          tooltip: context.l10n.common_edit,
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _openEditor(context, ref),
                         ),
                       ],
                     ),
-                  ),
-                ],
-                if (performer.urls.isNotEmpty) ...[
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [EntityLinksSection(urls: performer.urls)],
+                    SizedBox(height: context.dimensions.spacingMedium),
+                    if (performer.tagNames.isNotEmpty) ...[
+                      _buildSectionContainer(
+                        context,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(
+                              title: context.l10n.details_tags,
+                              padding: EdgeInsets.zero,
+                            ),
+                            const SizedBox(height: AppTheme.spacingSmall),
+                            Wrap(
+                              spacing: AppTheme.spacingSmall,
+                              runSpacing: AppTheme.spacingSmall,
+                              children: List.generate(performer.tagNames.length, (
+                                index,
+                              ) {
+                                return ActionChip(
+                                  label: Text(
+                                    performer.tagNames[index],
+                                    style: context.textTheme.bodySmall,
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () {
+                                    if (index < performer.tagIds.length) {
+                                      unawaited(
+                                        context.push(
+                                          '/tags/tag/${performer.tagIds[index]}',
+                                        ),
+                                      );
+                                    }
+                                  },
+                                );
+                              }),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (performer.urls.isNotEmpty) ...[
+                      _buildSectionContainer(
+                        context,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [EntityLinksSection(urls: performer.urls)],
+                        ),
+                      ),
+                    ],
+                    if (_attributes(context, performer) case final attributes
+                        when attributes.isNotEmpty ||
+                            (performer.details?.trim().isNotEmpty ??
+                                false)) ...[
+                      _buildSectionContainer(
+                        context,
+                        _PerformerDetailsSection(
+                          key: ValueKey(performer.id),
+                          attributes: attributes,
+                          details: performer.details ?? '',
+                        ),
+                      ),
+                    ],
+                    if (mediaAsync.maybeWhen(
+                      data: (scenes) => scenes.isNotEmpty,
+                      orElse: () => true,
+                    ))
+                      EntityScenesSection(
+                        scenes: mediaAsync,
+                        queueId: PlaybackQueueIds.performerStrip(performer.id),
+                        location: '/performers/performer/${performer.id}/media',
+                      ),
+                    EntityGalleriesSection(
+                      galleries: galleriesAsync,
+                      location:
+                          '/performers/performer/${performer.id}/galleries',
                     ),
-                  ),
-                ],
-                if (_attributes(context, performer) case final attributes
-                    when attributes.isNotEmpty ||
-                        (performer.details?.trim().isNotEmpty ?? false)) ...[
-                  _buildSectionContainer(
-                    context,
-                    _PerformerDetailsSection(
-                      key: ValueKey(performer.id),
-                      attributes: attributes,
-                      details: performer.details ?? '',
+                    EntityImagesSection(
+                      kind: EntityGalleryFilterKind.performer,
+                      entityId: performer.id,
                     ),
-                  ),
-                ],
-                if (mediaAsync.maybeWhen(
-                  data: (scenes) => scenes.isNotEmpty,
-                  orElse: () => true,
-                ))
-                  EntityScenesSection(
-                    scenes: mediaAsync,
-                    queueId: PlaybackQueueIds.performerStrip(performer.id),
-                    location: '/performers/performer/${performer.id}/media',
-                  ),
-                EntityGalleriesSection(
-                  galleries: galleriesAsync,
-                  location: '/performers/performer/${performer.id}/galleries',
+                    for (final (kind, title, icon) in [
+                      (
+                        RelatedEntityKind.groups,
+                        context.l10n.groups_title,
+                        Icons.group_work,
+                      ),
+                      (
+                        RelatedEntityKind.performers,
+                        context.l10n.details_appears_with,
+                        Icons.person_outline,
+                      ),
+                    ])
+                      RelatedEntitiesSection(
+                        title: title,
+                        fallbackIcon: icon,
+                        collapsedCount: kind == RelatedEntityKind.performers
+                            ? 5
+                            : null,
+                        query: (
+                          kind: kind,
+                          owner: RelatedEntityOwner.performer,
+                          id: performer.id,
+                        ),
+                      ),
+                  ],
                 ),
-                EntityImagesSection(
-                  kind: EntityGalleryFilterKind.performer,
-                  entityId: performer.id,
-                ),
-                for (final (kind, title, icon) in [
-                  (
-                    RelatedEntityKind.groups,
-                    context.l10n.groups_title,
-                    Icons.group_work,
-                  ),
-                  (
-                    RelatedEntityKind.performers,
-                    context.l10n.details_appears_with,
-                    Icons.person_outline,
-                  ),
-                ])
-                  RelatedEntitiesSection(
-                    title: title,
-                    fallbackIcon: icon,
-                    collapsedCount: kind == RelatedEntityKind.performers
-                        ? 5
-                        : null,
-                    query: (
-                      kind: kind,
-                      owner: RelatedEntityOwner.performer,
-                      id: performer.id,
-                    ),
-                  ),
-              ],
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => ErrorStateView(
+              message: context.requestErrorMessage(err),
+              onRetry: () =>
+                  ref.invalidate(performerDetailsProvider(performerId)),
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => ErrorStateView(
-          message: context.requestErrorMessage(err),
-          onRetry: () => ref.invalidate(performerDetailsProvider(performerId)),
-        ),
-      ),
+          ),
     );
   }
 

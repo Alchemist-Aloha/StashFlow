@@ -16,10 +16,11 @@ void _openRelated(
   BuildContext context,
   String route, {
   required bool closesSheet,
+  Object? entity,
 }) {
   final router = GoRouter.of(context);
   if (closesSheet) Navigator.of(context).pop();
-  unawaited(router.push(route));
+  unawaited(router.push(route, extra: entity));
 }
 
 /// A tappable row that opens a related entity's details page, such as a parent
@@ -33,6 +34,7 @@ class RelatedEntityTile extends ConsumerWidget {
     required this.fallbackIcon,
     this.imagePath,
     this.subtitle,
+    this.entity,
     this.closesSheet = false,
     super.key,
   });
@@ -48,6 +50,9 @@ class RelatedEntityTile extends ConsumerWidget {
   final IconData fallbackIcon;
   final String? imagePath;
   final String? subtitle;
+
+  /// The entity behind [route] when already loaded, for its page to show.
+  final Object? entity;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -73,7 +78,12 @@ class RelatedEntityTile extends ConsumerWidget {
           ? null
           : Text(description),
       trailing: const Icon(Icons.chevron_right),
-      onTap: () => _openRelated(context, route, closesSheet: closesSheet),
+      onTap: () => _openRelated(
+        context,
+        route,
+        closesSheet: closesSheet,
+        entity: entity,
+      ),
     );
   }
 }
@@ -166,6 +176,7 @@ class _RelatedEntitiesSectionState
                     title: entity.title,
                     subtitle: entity.subtitle,
                     route: entity.route,
+                    entity: entity.entity,
                     imagePath: entity.imagePath,
                     fallbackIcon: widget.fallbackIcon,
                   ),

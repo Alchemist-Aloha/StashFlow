@@ -92,6 +92,12 @@ RouteBase _scopedImageBrowserRoute({
   ],
 );
 
+/// The entity a list already loaded, when it opened this page.
+T? _listCopy<T extends Object>(GoRouterState state) => switch (state.extra) {
+  final T copy => copy,
+  _ => null,
+};
+
 GoRoute _sceneEditRoute() => GoRoute(
   path: 'edit',
   builder: (context, state) {
@@ -113,7 +119,10 @@ GoRoute _performerEditRoute() => GoRoute(
     if (extra is Performer) {
       return PerformerEditPage(performer: extra);
     }
-    return PerformerDetailsPage(performerId: state.pathParameters['id']!);
+    return PerformerDetailsPage(
+      performerId: state.pathParameters['id']!,
+      listCopy: _listCopy(state),
+    );
   },
 );
 
@@ -124,7 +133,10 @@ GoRoute _studioEditRoute() => GoRoute(
     if (extra is Studio) {
       return StudioEditPage(studio: extra);
     }
-    return StudioDetailsPage(studioId: state.pathParameters['id']!);
+    return StudioDetailsPage(
+      studioId: state.pathParameters['id']!,
+      listCopy: _listCopy(state),
+    );
   },
 );
 
@@ -230,6 +242,7 @@ GoRouter router(Ref ref) {
                     path: 'performer/:id',
                     builder: (context, state) => PerformerDetailsPage(
                       performerId: state.pathParameters['id']!,
+                      listCopy: _listCopy(state),
                     ),
                     routes: [
                       _performerEditRoute(),
@@ -263,6 +276,7 @@ GoRouter router(Ref ref) {
                     path: 'studio/:id',
                     builder: (context, state) => StudioDetailsPage(
                       studioId: state.pathParameters['id']!,
+                      listCopy: _listCopy(state),
                     ),
                     routes: [
                       _studioEditRoute(),
@@ -294,8 +308,10 @@ GoRouter router(Ref ref) {
                 routes: [
                   GoRoute(
                     path: 'tag/:id',
-                    builder: (context, state) =>
-                        TagDetailsPage(tagId: state.pathParameters['id']!),
+                    builder: (context, state) => TagDetailsPage(
+                      tagId: state.pathParameters['id']!,
+                      listCopy: _listCopy(state),
+                    ),
                     routes: [
                       GoRoute(
                         path: 'media',
@@ -343,8 +359,10 @@ GoRouter router(Ref ref) {
                 routes: [
                   GoRoute(
                     path: 'group/:id',
-                    builder: (context, state) =>
-                        GroupDetailsPage(groupId: state.pathParameters['id']!),
+                    builder: (context, state) => GroupDetailsPage(
+                      groupId: state.pathParameters['id']!,
+                      listCopy: _listCopy(state),
+                    ),
                     routes: [
                       GoRoute(
                         path: 'media',
@@ -424,8 +442,10 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/performer/:id',
-        builder: (context, state) =>
-            PerformerDetailsPage(performerId: state.pathParameters['id']!),
+        builder: (context, state) => PerformerDetailsPage(
+          performerId: state.pathParameters['id']!,
+          listCopy: _listCopy(state),
+        ),
         routes: [
           _performerEditRoute(),
           GoRoute(
@@ -446,8 +466,10 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/studio/:id',
-        builder: (context, state) =>
-            StudioDetailsPage(studioId: state.pathParameters['id']!),
+        builder: (context, state) => StudioDetailsPage(
+          studioId: state.pathParameters['id']!,
+          listCopy: _listCopy(state),
+        ),
         routes: [
           _studioEditRoute(),
           GoRoute(
@@ -468,8 +490,10 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/tag/:id',
-        builder: (context, state) =>
-            TagDetailsPage(tagId: state.pathParameters['id']!),
+        builder: (context, state) => TagDetailsPage(
+          tagId: state.pathParameters['id']!,
+          listCopy: _listCopy(state),
+        ),
         routes: [
           GoRoute(
             path: 'media',
@@ -489,8 +513,10 @@ GoRouter router(Ref ref) {
       ),
       GoRoute(
         path: '/group/:id',
-        builder: (context, state) =>
-            GroupDetailsPage(groupId: state.pathParameters['id']!),
+        builder: (context, state) => GroupDetailsPage(
+          groupId: state.pathParameters['id']!,
+          listCopy: _listCopy(state),
+        ),
         routes: [
           GoRoute(
             path: 'media',

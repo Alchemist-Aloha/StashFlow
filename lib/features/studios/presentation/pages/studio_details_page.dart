@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/utils/async_value_extensions.dart';
 import '../../../related_entities/presentation/providers/related_entities_provider.dart';
 import '../../../../core/presentation/widgets/entity_links_section.dart';
 import '../../../../core/presentation/widgets/meta_row.dart';
@@ -37,13 +38,29 @@ import '../../../../core/utils/app_log_store.dart';
 
 class StudioDetailsPage extends ConsumerWidget {
   final String studioId;
-  const StudioDetailsPage({required this.studioId, super.key});
+  const StudioDetailsPage({required this.studioId, this.listCopy, super.key});
+
+  /// The already loaded list entry, shown until the full details arrive. It
+  /// lacks some of their fields.
+  final Studio? listCopy;
 
   Widget _buildSectionContainer(BuildContext context, Widget child) {
     return SectionPanel(
       margin: EdgeInsets.only(bottom: context.dimensions.spacingMedium),
       child: child,
     );
+  }
+
+  /// Edits the loaded studio: saving the list's copy could clear what it lacks.
+  Future<void> _openEditor(BuildContext context, WidgetRef ref) async {
+    final Studio studio;
+    try {
+      studio = await ref.read(studioDetailsProvider(studioId).future);
+    } on Object {
+      return; // The page itself shows the failed load.
+    }
+    if (!context.mounted) return;
+    unawaited(context.push('/studios/studio/${studio.id}/edit', extra: studio));
   }
 
   Future<void> _openRandomStudio(BuildContext context, WidgetRef ref) async {
@@ -59,7 +76,9 @@ class StudioDetailsPage extends ConsumerWidget {
       return;
     }
 
-    unawaited(context.push('/studios/studio/${randomStudio.id}'));
+    unawaited(
+      context.push('/studios/studio/${randomStudio.id}', extra: randomStudio),
+    );
   }
 
   Future<void> _updateRating(
@@ -125,265 +144,271 @@ class StudioDetailsPage extends ConsumerWidget {
               child: const Icon(Icons.casino_outlined),
             )
           : null,
-      body: studioAsync.when(
-        data: (studio) {
-          return RefreshIndicator(
-            edgeOffset: topInset,
-            onRefresh: () async {
-              // Bypass the GraphQL cache so the details provider reloads fresh data.
-              await ref
-                  .read(studioRepositoryProvider)
-                  .getStudioById(studioId, refresh: true);
-              ref.invalidate(studioDetailsProvider(studioId));
-              ref.invalidate(
-                entityMediaPreviewProvider(
-                  EntityMediaFilterKind.studio,
-                  studioId,
-                ),
-              );
-              ref.invalidate(
-                entityGalleryPreviewProvider(
-                  EntityGalleryFilterKind.studio,
-                  studioId,
-                ),
-              );
-              ref.invalidate(
-                entityImagePreviewProvider(
-                  EntityGalleryFilterKind.studio,
-                  studioId,
-                ),
-              );
-              await Future.wait([
-                ref.read(studioDetailsProvider(studioId).future),
-                ref.read(
-                  entityMediaPreviewProvider(
-                    EntityMediaFilterKind.studio,
-                    studioId,
-                  ).future,
-                ),
-                ref.read(
-                  entityGalleryPreviewProvider(
-                    EntityGalleryFilterKind.studio,
-                    studioId,
-                  ).future,
-                ),
-                ref.read(
-                  entityImagePreviewProvider(
-                    EntityGalleryFilterKind.studio,
-                    studioId,
-                  ).future,
-                ),
-              ]);
-            },
-            child: DetailPageScrollView(
-              padding: EdgeInsets.only(
-                top: topInset,
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
-              header:
-                  studio.imagePath != null &&
-                      studio.imagePath!.isNotEmpty &&
-                      !studio.imagePath!.contains('default=true')
-                  ? Container(
-                      height: 200,
-                      width: double.infinity,
-                      color: context.colors.surfaceVariant,
-                      child: StashImage(
-                        imageUrl: studio.imagePath!,
-                        fit: BoxFit.contain,
-                        memCacheWidth: 600,
-                      ),
-                    )
-                  : null,
-              children: [
-                Row(
+      body: studioAsync
+          .orWhileLoading(listCopy)
+          .when(
+            data: (studio) {
+              return RefreshIndicator(
+                edgeOffset: topInset,
+                onRefresh: () async {
+                  // Bypass the GraphQL cache so the details provider reloads fresh data.
+                  await ref
+                      .read(studioRepositoryProvider)
+                      .getStudioById(studioId, refresh: true);
+                  ref.invalidate(studioDetailsProvider(studioId));
+                  ref.invalidate(
+                    entityMediaPreviewProvider(
+                      EntityMediaFilterKind.studio,
+                      studioId,
+                    ),
+                  );
+                  ref.invalidate(
+                    entityGalleryPreviewProvider(
+                      EntityGalleryFilterKind.studio,
+                      studioId,
+                    ),
+                  );
+                  ref.invalidate(
+                    entityImagePreviewProvider(
+                      EntityGalleryFilterKind.studio,
+                      studioId,
+                    ),
+                  );
+                  await Future.wait([
+                    ref.read(studioDetailsProvider(studioId).future),
+                    ref.read(
+                      entityMediaPreviewProvider(
+                        EntityMediaFilterKind.studio,
+                        studioId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityGalleryPreviewProvider(
+                        EntityGalleryFilterKind.studio,
+                        studioId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityImagePreviewProvider(
+                        EntityGalleryFilterKind.studio,
+                        studioId,
+                      ).future,
+                    ),
+                  ]);
+                },
+                child: DetailPageScrollView(
+                  padding: EdgeInsets.only(
+                    top: topInset,
+                    bottom: MediaQuery.paddingOf(context).bottom,
+                  ),
+                  header:
+                      studio.imagePath != null &&
+                          studio.imagePath!.isNotEmpty &&
+                          !studio.imagePath!.contains('default=true')
+                      ? Container(
+                          height: 200,
+                          width: double.infinity,
+                          color: context.colors.surfaceVariant,
+                          child: StashImage(
+                            imageUrl: studio.imagePath!,
+                            fit: BoxFit.contain,
+                            memCacheWidth: 600,
+                          ),
+                        )
+                      : null,
                   children: [
-                    Expanded(
-                      child: Text(
-                        studio.name,
-                        style: context.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: context.colors.onSurface,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: context.dimensions.spacingSmall),
-                Row(
-                  key: const Key('studio_actions'),
-                  children: [
-                    IconButton(
-                      key: const Key('studio_action_favorite'),
-                      icon: Icon(
-                        studio.favorite
-                            ? Icons.favorite
-                            : Icons.favorite_border,
-                      ),
-                      tooltip: studio.favorite
-                          ? context.l10n.common_remove_favorite
-                          : context.l10n.common_add_favorite,
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(studioRepositoryProvider)
-                              .setStudioFavorite(studio.id, !studio.favorite);
-                          ref.invalidate(studioDetailsProvider(studio.id));
-                          ref.invalidate(studioListProvider);
-                        } on Object catch (e, stackTrace) {
-                          AppLogStore.instance.addError(
-                            'build',
-                            e,
-                            stackTrace,
-                            source: 'studio_details_page',
-                          );
-                          // This operation also reports invalid results through StateError.
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.l10n.details_failed_update_favorite(
-                                    e.toString(),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                    SizedBox(width: context.dimensions.spacingSmall),
-                    RatingButton(
-                      key: const Key('studio_action_rating'),
-                      rating100: studio.rating100,
-                      onRatingSelected: (rating) =>
-                          _updateRating(context, ref, studio, rating),
-                    ),
-                    SizedBox(width: context.dimensions.spacingSmall),
-                    IconButton(
-                      key: const Key('studio_action_edit'),
-                      tooltip: context.l10n.common_edit,
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => context.push(
-                        '/studios/studio/${studio.id}/edit',
-                        extra: studio,
-                      ),
-                    ),
-                  ],
-                ),
-                if (studio.aliases.isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingSmall),
-                  MetaRow(
-                    label: context.l10n.common_aliases,
-                    value: studio.aliases.join(', '),
-                  ),
-                ],
-                if (studio.tags.isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingMedium),
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
                       children: [
-                        SectionHeader(
-                          title: context.l10n.details_tags,
-                          padding: EdgeInsets.zero,
-                        ),
-                        SizedBox(height: context.dimensions.spacingSmall),
-                        EntityLinkChips(
-                          links: [
-                            for (final tag in studio.tags)
-                              (label: tag.name, route: '/tags/tag/${tag.id}'),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (studio.urls.isNotEmpty)
-                  _buildSectionContainer(
-                    context,
-                    // The server may repeat a URL; list each once.
-                    EntityLinksSection(urls: studio.urls.toSet().toList()),
-                  ),
-                if (studio.details != null &&
-                    studio.details!.trim().isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingMedium),
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SectionHeader(
-                          title: context.l10n.common_details,
-                          padding: EdgeInsets.zero,
-                        ),
-                        SizedBox(height: context.dimensions.spacingSmall),
-                        Text(
-                          studio.details!,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.colors.onSurfaceVariant,
+                        Expanded(
+                          child: Text(
+                            studio.name,
+                            style: context.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: context.colors.onSurface,
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ],
-                if (studio.parentStudio != null ||
-                    studio.childStudios.isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingMedium),
-                  _buildHierarchySection(context, studio),
-                ],
-                if (mediaAsync.maybeWhen(
-                  data: (scenes) => scenes.isNotEmpty,
-                  orElse: () => true,
-                )) ...[
-                  SizedBox(height: context.dimensions.spacingMedium),
-                  EntityScenesSection(
-                    scenes: mediaAsync,
-                    queueId: PlaybackQueueIds.studioStrip(studio.id),
-                    location: '/studios/studio/${studio.id}/media',
-                  ),
-                ],
-                EntityGalleriesSection(
-                  galleries: galleriesAsync,
-                  location: '/studios/studio/${studio.id}/galleries',
-                ),
-                EntityImagesSection(
-                  kind: EntityGalleryFilterKind.studio,
-                  entityId: studio.id,
-                ),
-                for (final (kind, title, icon) in [
-                  (
-                    RelatedEntityKind.performers,
-                    context.l10n.performers_title,
-                    Icons.person_outline,
-                  ),
-                  (
-                    RelatedEntityKind.groups,
-                    context.l10n.groups_title,
-                    Icons.group_work,
-                  ),
-                ])
-                  RelatedEntitiesSection(
-                    title: title,
-                    fallbackIcon: icon,
-                    query: (
-                      kind: kind,
-                      owner: RelatedEntityOwner.studio,
-                      id: studio.id,
+                    SizedBox(height: context.dimensions.spacingSmall),
+                    Row(
+                      key: const Key('studio_actions'),
+                      children: [
+                        IconButton(
+                          key: const Key('studio_action_favorite'),
+                          icon: Icon(
+                            studio.favorite
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                          ),
+                          tooltip: studio.favorite
+                              ? context.l10n.common_remove_favorite
+                              : context.l10n.common_add_favorite,
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(studioRepositoryProvider)
+                                  .setStudioFavorite(
+                                    studio.id,
+                                    !studio.favorite,
+                                  );
+                              ref.invalidate(studioDetailsProvider(studio.id));
+                              ref.invalidate(studioListProvider);
+                            } on Object catch (e, stackTrace) {
+                              AppLogStore.instance.addError(
+                                'build',
+                                e,
+                                stackTrace,
+                                source: 'studio_details_page',
+                              );
+                              // This operation also reports invalid results through StateError.
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.l10n
+                                          .details_failed_update_favorite(
+                                            e.toString(),
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                        ),
+                        SizedBox(width: context.dimensions.spacingSmall),
+                        RatingButton(
+                          key: const Key('studio_action_rating'),
+                          rating100: studio.rating100,
+                          onRatingSelected: (rating) =>
+                              _updateRating(context, ref, studio, rating),
+                        ),
+                        SizedBox(width: context.dimensions.spacingSmall),
+                        IconButton(
+                          key: const Key('studio_action_edit'),
+                          tooltip: context.l10n.common_edit,
+                          icon: const Icon(Icons.edit_outlined),
+                          onPressed: () => _openEditor(context, ref),
+                        ),
+                      ],
                     ),
-                  ),
-              ],
+                    if (studio.aliases.isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingSmall),
+                      MetaRow(
+                        label: context.l10n.common_aliases,
+                        value: studio.aliases.join(', '),
+                      ),
+                    ],
+                    if (studio.tags.isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingMedium),
+                      _buildSectionContainer(
+                        context,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(
+                              title: context.l10n.details_tags,
+                              padding: EdgeInsets.zero,
+                            ),
+                            SizedBox(height: context.dimensions.spacingSmall),
+                            EntityLinkChips(
+                              links: [
+                                for (final tag in studio.tags)
+                                  (
+                                    label: tag.name,
+                                    route: '/tags/tag/${tag.id}',
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (studio.urls.isNotEmpty)
+                      _buildSectionContainer(
+                        context,
+                        // The server may repeat a URL; list each once.
+                        EntityLinksSection(urls: studio.urls.toSet().toList()),
+                      ),
+                    if (studio.details != null &&
+                        studio.details!.trim().isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingMedium),
+                      _buildSectionContainer(
+                        context,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(
+                              title: context.l10n.common_details,
+                              padding: EdgeInsets.zero,
+                            ),
+                            SizedBox(height: context.dimensions.spacingSmall),
+                            Text(
+                              studio.details!,
+                              style: context.textTheme.bodyMedium?.copyWith(
+                                color: context.colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (studio.parentStudio != null ||
+                        studio.childStudios.isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingMedium),
+                      _buildHierarchySection(context, studio),
+                    ],
+                    if (mediaAsync.maybeWhen(
+                      data: (scenes) => scenes.isNotEmpty,
+                      orElse: () => true,
+                    )) ...[
+                      SizedBox(height: context.dimensions.spacingMedium),
+                      EntityScenesSection(
+                        scenes: mediaAsync,
+                        queueId: PlaybackQueueIds.studioStrip(studio.id),
+                        location: '/studios/studio/${studio.id}/media',
+                      ),
+                    ],
+                    EntityGalleriesSection(
+                      galleries: galleriesAsync,
+                      location: '/studios/studio/${studio.id}/galleries',
+                    ),
+                    EntityImagesSection(
+                      kind: EntityGalleryFilterKind.studio,
+                      entityId: studio.id,
+                    ),
+                    for (final (kind, title, icon) in [
+                      (
+                        RelatedEntityKind.performers,
+                        context.l10n.performers_title,
+                        Icons.person_outline,
+                      ),
+                      (
+                        RelatedEntityKind.groups,
+                        context.l10n.groups_title,
+                        Icons.group_work,
+                      ),
+                    ])
+                      RelatedEntitiesSection(
+                        title: title,
+                        fallbackIcon: icon,
+                        query: (
+                          kind: kind,
+                          owner: RelatedEntityOwner.studio,
+                          id: studio.id,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => ErrorStateView(
+              message: context.requestErrorMessage(err),
+              onRetry: () => ref.invalidate(studioDetailsProvider(studioId)),
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => ErrorStateView(
-          message: context.requestErrorMessage(err),
-          onRetry: () => ref.invalidate(studioDetailsProvider(studioId)),
-        ),
-      ),
+          ),
     );
   }
 

@@ -89,6 +89,7 @@ void main() {
                 subtitle: '',
                 imagePath: null,
                 route: '/performers/performer/p$i',
+                entity: null,
               ),
           ],
         ),

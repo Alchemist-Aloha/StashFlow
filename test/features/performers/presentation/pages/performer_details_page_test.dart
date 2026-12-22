@@ -100,6 +100,7 @@ void main() {
               subtitle: null,
               imagePath: null,
               route: '/performers/performer/related',
+              entity: null,
             ),
           ];
         }),
@@ -346,6 +347,7 @@ void main() {
                   subtitle: null,
                   imagePath: null,
                   route: '/performers/performer/p2',
+                  entity: null,
                 ),
               ],
             ),
@@ -538,6 +540,7 @@ void main() {
                   route: kind == RelatedEntityKind.performers
                       ? '/performers/performer/$i'
                       : '/groups/group/$i',
+                  entity: null,
                 ),
             ],
           ),

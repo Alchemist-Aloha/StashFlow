@@ -313,7 +313,7 @@ class _GroupsPageState extends ConsumerState<GroupsPage> {
                       .ceil(),
             ),
           ),
-          onTap: () => context.push('/groups/group/${group.id}'),
+          onTap: () => context.push('/groups/group/${group.id}', extra: group),
           title: Text(
             group.name.isEmpty ? context.l10n.groups_unnamed : group.name,
             style: context.textTheme.bodyLarge?.copyWith(

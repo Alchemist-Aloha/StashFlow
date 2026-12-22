@@ -208,7 +208,9 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
     }
 
     _lastRandomPerformerId = random.id;
-    unawaited(context.push('/performers/performer/${random.id}'));
+    unawaited(
+      context.push('/performers/performer/${random.id}', extra: random),
+    );
   }
 
   void _showSortPanel() {
@@ -386,7 +388,10 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
         return PerformerCard(
           performer: performer,
           memCacheWidth: memCacheWidth,
-          onTap: () => context.push('/performers/performer/${performer.id}'),
+          onTap: () => context.push(
+            '/performers/performer/${performer.id}',
+            extra: performer,
+          ),
         );
       },
       loadingItemBuilder: (context, isGrid, index) =>

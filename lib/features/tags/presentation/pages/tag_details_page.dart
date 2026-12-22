@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/utils/async_value_extensions.dart';
+import '../../domain/entities/tag.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +38,11 @@ import '../../../../core/utils/app_log_store.dart';
 
 class TagDetailsPage extends ConsumerWidget {
   final String tagId;
-  const TagDetailsPage({required this.tagId, super.key});
+  const TagDetailsPage({required this.tagId, this.listCopy, super.key});
+
+  /// The already loaded list entry, shown until the full details arrive. It
+  /// lacks some of their fields.
+  final Tag? listCopy;
 
   Widget _buildSectionContainer(BuildContext context, Widget child) {
     return SectionPanel(
@@ -57,7 +63,7 @@ class TagDetailsPage extends ConsumerWidget {
       return;
     }
 
-    unawaited(context.push('/tags/tag/${randomTag.id}'));
+    unawaited(context.push('/tags/tag/${randomTag.id}', extra: randomTag));
   }
 
   @override
@@ -90,236 +96,250 @@ class TagDetailsPage extends ConsumerWidget {
               child: const Icon(Icons.casino_outlined),
             )
           : null,
-      body: tagAsync.when(
-        data: (tag) {
-          return RefreshIndicator(
-            edgeOffset: topInset,
-            onRefresh: () async {
-              // Bypass the GraphQL cache so the details provider reloads fresh data.
-              await ref
-                  .read(tagRepositoryProvider)
-                  .getTagById(tagId, refresh: true);
-              ref.invalidate(tagDetailsProvider(tagId));
-              ref.invalidate(
-                entityMediaPreviewProvider(EntityMediaFilterKind.tag, tagId),
-              );
-              ref.invalidate(
-                entityGalleryPreviewProvider(
-                  EntityGalleryFilterKind.tag,
-                  tagId,
-                ),
-              );
-              ref.invalidate(
-                entityImagePreviewProvider(EntityGalleryFilterKind.tag, tagId),
-              );
-              await Future.wait([
-                ref.read(tagDetailsProvider(tagId).future),
-                ref.read(
-                  entityMediaPreviewProvider(
-                    EntityMediaFilterKind.tag,
-                    tagId,
-                  ).future,
-                ),
-                ref.read(
-                  entityGalleryPreviewProvider(
-                    EntityGalleryFilterKind.tag,
-                    tagId,
-                  ).future,
-                ),
-                ref.read(
-                  entityImagePreviewProvider(
-                    EntityGalleryFilterKind.tag,
-                    tagId,
-                  ).future,
-                ),
-              ]);
-            },
-            child: DetailPageScrollView(
-              padding: EdgeInsets.only(
-                top: topInset,
-                bottom: MediaQuery.paddingOf(context).bottom,
-              ),
-              header:
-                  tag.imagePath != null &&
-                      tag.imagePath!.isNotEmpty &&
-                      !tag.imagePath!.contains('default=true')
-                  ? Container(
-                      height: 200,
-                      width: double.infinity,
-                      color: context.colors.surfaceVariant,
-                      child: StashImage(
-                        imageUrl: tag.imagePath!,
-                        fit: BoxFit.contain,
-                        memCacheWidth: 600,
-                      ),
-                    )
-                  : null,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tag.name,
-                        style: context.textTheme.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: context.colors.onSurface,
-                        ),
-                      ),
+      body: tagAsync
+          .orWhileLoading(listCopy)
+          .when(
+            data: (tag) {
+              return RefreshIndicator(
+                edgeOffset: topInset,
+                onRefresh: () async {
+                  // Bypass the GraphQL cache so the details provider reloads fresh data.
+                  await ref
+                      .read(tagRepositoryProvider)
+                      .getTagById(tagId, refresh: true);
+                  ref.invalidate(tagDetailsProvider(tagId));
+                  ref.invalidate(
+                    entityMediaPreviewProvider(
+                      EntityMediaFilterKind.tag,
+                      tagId,
                     ),
-                    IconButton.filledTonal(
-                      icon: Icon(
-                        tag.favorite ? Icons.favorite : Icons.favorite_border,
-                      ),
-                      tooltip: tag.favorite
-                          ? context.l10n.common_remove_favorite
-                          : context.l10n.common_add_favorite,
-                      onPressed: () async {
-                        try {
-                          await ref
-                              .read(tagRepositoryProvider)
-                              .setTagFavorite(tag.id, !tag.favorite);
-                          ref.invalidate(tagDetailsProvider(tag.id));
-                          ref.invalidate(tagListProvider);
-                        } on Object catch (e, stackTrace) {
-                          AppLogStore.instance.addError(
-                            'build',
-                            e,
-                            stackTrace,
-                            source: 'tag_details_page',
-                          );
-                          // This operation also reports invalid results through StateError.
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  context.l10n.details_failed_update_favorite(
-                                    e.toString(),
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                        }
-                      },
+                  );
+                  ref.invalidate(
+                    entityGalleryPreviewProvider(
+                      EntityGalleryFilterKind.tag,
+                      tagId,
                     ),
-                  ],
-                ),
-                if (tag.aliases.isNotEmpty) ...[
-                  SizedBox(height: context.dimensions.spacingSmall),
-                  MetaRow(
-                    label: context.l10n.common_aliases,
-                    value: tag.aliases.join(', '),
+                  );
+                  ref.invalidate(
+                    entityImagePreviewProvider(
+                      EntityGalleryFilterKind.tag,
+                      tagId,
+                    ),
+                  );
+                  await Future.wait([
+                    ref.read(tagDetailsProvider(tagId).future),
+                    ref.read(
+                      entityMediaPreviewProvider(
+                        EntityMediaFilterKind.tag,
+                        tagId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityGalleryPreviewProvider(
+                        EntityGalleryFilterKind.tag,
+                        tagId,
+                      ).future,
+                    ),
+                    ref.read(
+                      entityImagePreviewProvider(
+                        EntityGalleryFilterKind.tag,
+                        tagId,
+                      ).future,
+                    ),
+                  ]);
+                },
+                child: DetailPageScrollView(
+                  padding: EdgeInsets.only(
+                    top: topInset,
+                    bottom: MediaQuery.paddingOf(context).bottom,
                   ),
-                ],
-                for (final (title, relations) in [
-                  (context.l10n.tags_field_parent_tags, tag.parents),
-                  (context.l10n.tags_field_child_tags, tag.children),
-                ])
-                  if (relations.isNotEmpty) ...[
-                    SizedBox(height: context.dimensions.spacingMedium),
-                    _buildSectionContainer(
-                      context,
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SectionHeader(title: title, padding: EdgeInsets.zero),
-                          SizedBox(height: context.dimensions.spacingSmall),
-                          EntityLinkChips(
-                            links: [
-                              for (final related in relations)
-                                (
-                                  label: related.name,
-                                  route: '/tags/tag/${related.id}',
-                                ),
-                            ],
+                  header:
+                      tag.imagePath != null &&
+                          tag.imagePath!.isNotEmpty &&
+                          !tag.imagePath!.contains('default=true')
+                      ? Container(
+                          height: 200,
+                          width: double.infinity,
+                          color: context.colors.surfaceVariant,
+                          child: StashImage(
+                            imageUrl: tag.imagePath!,
+                            fit: BoxFit.contain,
+                            memCacheWidth: 600,
                           ),
-                        ],
-                      ),
-                    ),
-                  ],
-                if (tag.description != null &&
-                    tag.description!.trim().isNotEmpty) ...[
-                  const SizedBox(height: AppTheme.spacingMedium),
-                  _buildSectionContainer(
-                    context,
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                        )
+                      : null,
+                  children: [
+                    Row(
                       children: [
-                        SectionHeader(
-                          title: context.l10n.common_details,
-                          padding: EdgeInsets.zero,
-                        ),
-                        const SizedBox(height: AppTheme.spacingSmall),
-                        Text(
-                          tag.description!,
-                          style: context.textTheme.bodyMedium?.copyWith(
-                            color: context.colors.onSurfaceVariant,
+                        Expanded(
+                          child: Text(
+                            tag.name,
+                            style: context.textTheme.headlineMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: context.colors.onSurface,
+                            ),
                           ),
+                        ),
+                        IconButton.filledTonal(
+                          icon: Icon(
+                            tag.favorite
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                          ),
+                          tooltip: tag.favorite
+                              ? context.l10n.common_remove_favorite
+                              : context.l10n.common_add_favorite,
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(tagRepositoryProvider)
+                                  .setTagFavorite(tag.id, !tag.favorite);
+                              ref.invalidate(tagDetailsProvider(tag.id));
+                              ref.invalidate(tagListProvider);
+                            } on Object catch (e, stackTrace) {
+                              AppLogStore.instance.addError(
+                                'build',
+                                e,
+                                stackTrace,
+                                source: 'tag_details_page',
+                              );
+                              // This operation also reports invalid results through StateError.
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      context.l10n
+                                          .details_failed_update_favorite(
+                                            e.toString(),
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
                         ),
                       ],
                     ),
-                  ),
-                ],
-                if (mediaAsync.maybeWhen(
-                  data: (scenes) => scenes.isNotEmpty,
-                  orElse: () => true,
-                )) ...[
-                  const SizedBox(height: AppTheme.spacingMedium),
-                  EntityScenesSection(
-                    scenes: mediaAsync,
-                    queueId: PlaybackQueueIds.tagStrip(tag.id),
-                    location: '/tags/tag/${tag.id}/media',
-                  ),
-                ],
-                EntityGalleriesSection(
-                  galleries: galleriesAsync,
-                  location: '/tags/tag/${tag.id}/galleries',
-                ),
-                EntityImagesSection(
-                  kind: EntityGalleryFilterKind.tag,
-                  entityId: tag.id,
-                ),
-                for (final (kind, title, icon) in [
-                  (
-                    RelatedEntityKind.performers,
-                    context.l10n.performers_title,
-                    Icons.person_outline,
-                  ),
-                  (
-                    RelatedEntityKind.studios,
-                    context.l10n.studios_title,
-                    Icons.business_outlined,
-                  ),
-                  (
-                    RelatedEntityKind.groups,
-                    context.l10n.groups_title,
-                    Icons.group_work,
-                  ),
-                  (
-                    RelatedEntityKind.markers,
-                    context.l10n.markers_title,
-                    Icons.bookmark_outline,
-                  ),
-                ])
-                  RelatedEntitiesSection(
-                    title: title,
-                    fallbackIcon: icon,
-                    query: (
-                      kind: kind,
-                      owner: RelatedEntityOwner.tag,
-                      id: tag.id,
+                    if (tag.aliases.isNotEmpty) ...[
+                      SizedBox(height: context.dimensions.spacingSmall),
+                      MetaRow(
+                        label: context.l10n.common_aliases,
+                        value: tag.aliases.join(', '),
+                      ),
+                    ],
+                    for (final (title, relations) in [
+                      (context.l10n.tags_field_parent_tags, tag.parents),
+                      (context.l10n.tags_field_child_tags, tag.children),
+                    ])
+                      if (relations.isNotEmpty) ...[
+                        SizedBox(height: context.dimensions.spacingMedium),
+                        _buildSectionContainer(
+                          context,
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SectionHeader(
+                                title: title,
+                                padding: EdgeInsets.zero,
+                              ),
+                              SizedBox(height: context.dimensions.spacingSmall),
+                              EntityLinkChips(
+                                links: [
+                                  for (final related in relations)
+                                    (
+                                      label: related.name,
+                                      route: '/tags/tag/${related.id}',
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    if (tag.description != null &&
+                        tag.description!.trim().isNotEmpty) ...[
+                      const SizedBox(height: AppTheme.spacingMedium),
+                      _buildSectionContainer(
+                        context,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SectionHeader(
+                              title: context.l10n.common_details,
+                              padding: EdgeInsets.zero,
+                            ),
+                            const SizedBox(height: AppTheme.spacingSmall),
+                            Text(
+                              tag.description!,
+                              style: context.textTheme.bodyMedium?.copyWith(
+                                color: context.colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (mediaAsync.maybeWhen(
+                      data: (scenes) => scenes.isNotEmpty,
+                      orElse: () => true,
+                    )) ...[
+                      const SizedBox(height: AppTheme.spacingMedium),
+                      EntityScenesSection(
+                        scenes: mediaAsync,
+                        queueId: PlaybackQueueIds.tagStrip(tag.id),
+                        location: '/tags/tag/${tag.id}/media',
+                      ),
+                    ],
+                    EntityGalleriesSection(
+                      galleries: galleriesAsync,
+                      location: '/tags/tag/${tag.id}/galleries',
                     ),
-                  ),
-              ],
+                    EntityImagesSection(
+                      kind: EntityGalleryFilterKind.tag,
+                      entityId: tag.id,
+                    ),
+                    for (final (kind, title, icon) in [
+                      (
+                        RelatedEntityKind.performers,
+                        context.l10n.performers_title,
+                        Icons.person_outline,
+                      ),
+                      (
+                        RelatedEntityKind.studios,
+                        context.l10n.studios_title,
+                        Icons.business_outlined,
+                      ),
+                      (
+                        RelatedEntityKind.groups,
+                        context.l10n.groups_title,
+                        Icons.group_work,
+                      ),
+                      (
+                        RelatedEntityKind.markers,
+                        context.l10n.markers_title,
+                        Icons.bookmark_outline,
+                      ),
+                    ])
+                      RelatedEntitiesSection(
+                        title: title,
+                        fallbackIcon: icon,
+                        query: (
+                          kind: kind,
+                          owner: RelatedEntityOwner.tag,
+                          id: tag.id,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+            loading: () => const Center(child: CircularProgressIndicator()),
+            error: (err, stack) => ErrorStateView(
+              message: context.requestErrorMessage(err),
+              onRetry: () => ref.invalidate(tagDetailsProvider(tagId)),
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => ErrorStateView(
-          message: context.requestErrorMessage(err),
-          onRetry: () => ref.invalidate(tagDetailsProvider(tagId)),
-        ),
-      ),
+          ),
     );
   }
 }

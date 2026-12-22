@@ -295,7 +295,9 @@ class _StudiosPageState extends ConsumerState<StudiosPage> {
     }
 
     _lastRandomStudioId = randomStudio.id;
-    unawaited(context.push('/studios/studio/${randomStudio.id}'));
+    unawaited(
+      context.push('/studios/studio/${randomStudio.id}', extra: randomStudio),
+    );
   }
 
   @override
@@ -350,7 +352,8 @@ class _StudiosPageState extends ConsumerState<StudiosPage> {
         color: Theme.of(context).colorScheme.primaryContainer
             .withValues(alpha: 0.3),
         child: ListTile(
-          onTap: () => context.push('/studios/studio/${studio.id}'),
+          onTap: () =>
+              context.push('/studios/studio/${studio.id}', extra: studio),
           title: Text(
             studio.name,
             style: context.textTheme.bodyLarge?.copyWith(

@@ -1455,6 +1455,9 @@ Queue invariants:
   navigation while the full details load, and start playback from it. That copy
   has no details text, markers or groups, so the editor must wait for the loaded
   scene. Changing servers clears the queues, because IDs repeat across servers.
+- Performer, studio, tag and group pages opened from a list, a related-entity row
+  or random navigation receive the loaded entry as the route's `extra` and show
+  it until their details arrive. Their editors also wait for the full details.
 - Saving the outgoing scene's progress must not delay the switch. The position
   is read before the switch and the request runs in the background.
 

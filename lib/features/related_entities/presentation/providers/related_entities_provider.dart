@@ -24,6 +24,9 @@ typedef RelatedEntity = ({
   String? subtitle,
   String? imagePath,
   String route,
+
+  /// The loaded entity, for its page to show at once; null for markers.
+  Object? entity,
 });
 
 /// Which related entities to load: [kind] linked to the [owner] entity [id].
@@ -70,6 +73,7 @@ final relatedEntitiesProvider = FutureProvider.autoDispose
                   subtitle: p.disambiguation,
                   imagePath: p.imagePath,
                   route: '/performers/performer/${p.id}',
+                  entity: p,
                 ),
           ];
         case RelatedEntityKind.studios:
@@ -89,6 +93,7 @@ final relatedEntitiesProvider = FutureProvider.autoDispose
                 subtitle: null,
                 imagePath: s.imagePath,
                 route: '/studios/studio/${s.id}',
+                entity: s,
               ),
           ];
         case RelatedEntityKind.groups:
@@ -116,6 +121,7 @@ final relatedEntitiesProvider = FutureProvider.autoDispose
                 subtitle: g.date,
                 imagePath: g.frontImagePath,
                 route: '/groups/group/${g.id}',
+                entity: g,
               ),
           ];
         case RelatedEntityKind.markers:
@@ -134,6 +140,7 @@ final relatedEntitiesProvider = FutureProvider.autoDispose
                 subtitle: m.sceneTitle,
                 imagePath: m.screenshot,
                 route: SceneNavigation.detailsPath(m.sceneId, start: m.seconds),
+                entity: null,
               ),
           ];
       }
