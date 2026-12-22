@@ -1,10 +1,7 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
-import '../../../../core/utils/app_log_store.dart';
 import '../../../playback/domain/playback_activity.dart';
 import '../../../playback/domain/playback_source.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
@@ -143,28 +140,4 @@ String? resolveSceneSubtitleUrl({
     apiKey,
     server: server,
   );
-}
-
-/// Owns the details route used by queue changes and fullscreen exit.
-abstract final class ScenePlaybackNavigation {
-  static String detailsPath(String id) => '/scenes/scene/$id';
-
-  /// Pushed pages can leave the reported URL at the tab root. Inspect the
-  /// router's actual top page before replacing an existing details route.
-  static void syncBackground(BuildContext context, String id) {
-    final router = GoRouter.of(context);
-    final segments = router.state.uri.pathSegments;
-    if ((segments.length >= 3 &&
-            segments[0] == 'scenes' &&
-            segments[1] == 'scene' &&
-            segments[2] == id) ||
-        (segments.length >= 2 && segments[0] == 'scene' && segments[1] == id)) {
-      return;
-    }
-    AppLogStore.instance.add(
-      'PlayerState: syncing background to scene $id',
-      source: 'player_provider',
-    );
-    router.go(detailsPath(id));
-  }
 }

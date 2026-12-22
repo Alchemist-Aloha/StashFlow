@@ -122,11 +122,10 @@ class PlaybackQueue extends _$PlaybackQueue {
     return PlaybackQueueState();
   }
 
-  /// Updates the current sequence of scenes.
+  /// Replaces a queue's sequence and selects [initialIndex].
   ///
-  /// An [initialIndex] of -1 keeps the selected scene by ID if it is still
-  /// present. A refresh can refill or reorder the page without changing what
-  /// the player is navigating from.
+  /// An [initialIndex] of -1 is a refresh of the same list: it keeps the
+  /// selected scene by ID, see [PlaybackQueueSnapshot.refreshed].
   void setSequence(
     List<Scene> scenes,
     int initialIndex, {
@@ -134,98 +133,45 @@ class PlaybackQueue extends _$PlaybackQueue {
     bool activate = true,
   }) {
     final targetQueueId = queueId ?? state.activeQueueId;
-    final targetQueue =
+    final previous =
         state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
-
-    AppLogStore.instance.add(
-      'PlaybackQueue setSequence: queue=$targetQueueId scenes=${scenes.length}, initialIndex=$initialIndex, currentState=(index=${targetQueue.currentIndex}, seqLen=${targetQueue.sequence.length}), activate=$activate',
-      source: 'playback_queue',
-    );
-
-    // Same-list / subset detection logic:
-    // If the new list matches our current sequence's start, we avoid resetting the index
-    // if the caller passed -1 (which usually means "just refresh the data").
-    if (targetQueue.sequence.length >= scenes.length &&
-        scenes.isNotEmpty &&
-        targetQueue.sequence.isNotEmpty) {
-      if (targetQueue.sequence[0].id == scenes[0].id) {
-        AppLogStore.instance.add(
-          'PlaybackQueue setSequence: detected same/subset list for queue=$targetQueueId (first scene match), early return (initialIndex=$initialIndex)',
-          source: 'playback_queue',
-        );
-        final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
-          state.queues,
-        );
-        if (initialIndex != -1) {
-          nextQueues[targetQueueId] = targetQueue.copyWith(
+    final next = initialIndex == -1
+        ? previous.refreshed(scenes)
+        : PlaybackQueueSnapshot<Scene>(
+            sequence: scenes,
             currentIndex: initialIndex,
           );
-        }
-        state = state.copyWith(
-          activeQueueId: activate ? targetQueueId : null,
-          queues: nextQueues,
-        );
-        return;
-      }
-    }
-
-    var nextIndex = initialIndex;
-    final previousIndex = targetQueue.currentIndex;
-    if (initialIndex == -1 &&
-        previousIndex >= 0 &&
-        previousIndex < targetQueue.sequence.length) {
-      final selectedId = targetQueue.sequence[previousIndex].id;
-      nextIndex = scenes.indexWhere((scene) => scene.id == selectedId);
-    }
-
-    final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
-      state.queues,
-    );
-    nextQueues[targetQueueId] = PlaybackQueueSnapshot<Scene>(
-      sequence: scenes,
-      currentIndex: nextIndex,
-    );
 
     AppLogStore.instance.add(
-      'PlaybackQueue setSequence: updating queue=$targetQueueId and setting index to $nextIndex',
+      'PlaybackQueue setSequence: queue=$targetQueueId scenes=${scenes.length}, initialIndex=$initialIndex, previous=(index=${previous.currentIndex}, seqLen=${previous.sequence.length}), next=(index=${next.currentIndex}, seqLen=${next.sequence.length}), activate=$activate',
       source: 'playback_queue',
     );
     state = state.copyWith(
       activeQueueId: activate ? targetQueueId : null,
-      queues: nextQueues,
+      queues: {...state.queues, targetQueueId: next},
     );
   }
 
-  /// Activates a retained queue without changing its sequence.
-  void activateQueue(String queueId) {
-    if (!state.queues.containsKey(queueId)) return;
-    state = state.copyWith(activeQueueId: queueId);
+  /// Returns to the retained queue that supplied [sceneId], so replaying an
+  /// earlier scene does not continue in a later scene's queue. Scenes that no
+  /// queue has selected, such as random ones, leave the active queue alone.
+  void activateQueueForScene(String sceneId) {
+    if (state.activeQueue.indexOf(sceneId) >= 0) return;
+    for (final MapEntry(key: queueId, value: queue)
+        in state.queues.entries.toList().reversed) {
+      final index = queue.currentIndex;
+      if (index < 0 || index >= queue.sequence.length) continue;
+      if (queue.sequence[index].id != sceneId) continue;
+      state = state.copyWith(activeQueueId: queueId);
+      return;
+    }
   }
 
+  /// Selects [sceneId] in [scenes], the list it was picked from.
   void setSequenceForScene(String queueId, List<Scene> scenes, String sceneId) {
     final index = scenes.indexWhere((scene) => scene.id == sceneId);
     if (index == -1) return;
     setSequence(scenes, index, queueId: queueId);
-  }
-
-  /// Appends new scenes to the existing sequence.
-  /// Typically used for infinite scroll/pagination.
-  void updateSequence(List<Scene> scenes, {String? queueId}) {
-    final targetQueueId = queueId ?? state.activeQueueId;
-    final targetQueue =
-        state.queues[targetQueueId] ?? const PlaybackQueueSnapshot<Scene>();
-
-    AppLogStore.instance.add(
-      'PlaybackQueue updateSequence: queue=$targetQueueId adding ${scenes.length} scenes to current ${targetQueue.sequence.length}',
-      source: 'playback_queue',
-    );
-    final nextQueues = Map<String, PlaybackQueueSnapshot<Scene>>.from(
-      state.queues,
-    );
-    nextQueues[targetQueueId] = targetQueue.copyWith(
-      sequence: [...targetQueue.sequence, ...scenes],
-    );
-    state = state.copyWith(queues: nextQueues);
   }
 
   /// Explicitly sets the current index in the queue.
@@ -291,68 +237,6 @@ class PlaybackQueue extends _$PlaybackQueue {
         activeQueueId: state.activeQueueId,
         queues: nextQueues,
       );
-    }
-  }
-
-  /// Returns the next scene in the sequence, if any.
-  Scene? getNextScene() {
-    AppLogStore.instance.add(
-      'PlaybackQueue getNextScene: queue=${state.activeQueueId} current=${state.currentIndex}, total=${state.sequence.length}',
-      source: 'playback_queue',
-    );
-    if (state.currentIndex >= 0 &&
-        state.currentIndex < state.sequence.length - 1) {
-      final nextScene = state.sequence[state.currentIndex + 1];
-      AppLogStore.instance.add(
-        'PlaybackQueue getNextScene: nextIndex=${state.currentIndex + 1}, returning ${nextScene.id}',
-        source: 'playback_queue',
-      );
-      return nextScene;
-    }
-    if (state.currentIndex >= 0) {
-      AppLogStore.instance.add(
-        'PlaybackQueue getNextScene: currentIndex=${state.currentIndex} is at or beyond end of sequence (len=${state.sequence.length})',
-        source: 'playback_queue',
-      );
-    } else {
-      AppLogStore.instance.add(
-        'PlaybackQueue getNextScene: currentIndex=${state.currentIndex} is invalid',
-        source: 'playback_queue',
-      );
-    }
-    return null;
-  }
-
-  /// Increments the current index. This should be called *after*
-  /// confirming that a next scene is available and playback has started.
-  void playNext() {
-    final nextIndex = state.currentIndex + 1;
-    AppLogStore.instance.add(
-      'PlaybackQueue playNext: queue=${state.activeQueueId} nextIndex=$nextIndex, total=${state.sequence.length}',
-      source: 'playback_queue',
-    );
-    if (nextIndex < state.sequence.length) {
-      state = state.copyWith(currentIndex: nextIndex);
-    }
-  }
-
-  /// Returns the previous scene in the sequence, if any.
-  Scene? getPreviousScene() {
-    if (state.currentIndex > 0) {
-      return state.sequence[state.currentIndex - 1];
-    }
-    return null;
-  }
-
-  /// Decrements the current index.
-  void playPrevious() {
-    final prevIndex = state.currentIndex - 1;
-    AppLogStore.instance.add(
-      'PlaybackQueue playPrevious: queue=${state.activeQueueId} prevIndex=$prevIndex',
-      source: 'playback_queue',
-    );
-    if (prevIndex >= 0) {
-      state = state.copyWith(currentIndex: prevIndex);
     }
   }
 }

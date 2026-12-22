@@ -7,6 +7,7 @@ import '../../../performers/domain/entities/performer_filter.dart';
 import '../../../performers/presentation/providers/performer_list_provider.dart';
 import '../../../scenes/domain/entities/scene_marker.dart';
 import '../../../scenes/presentation/providers/scene_marker_list_provider.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 import '../../../studios/domain/entities/studio_filter.dart';
 import '../../../studios/presentation/providers/studio_list_provider.dart';
 
@@ -132,7 +133,7 @@ final relatedEntitiesProvider = FutureProvider.autoDispose
                 title: m.title.isEmpty ? (m.primaryTagName ?? '') : m.title,
                 subtitle: m.sceneTitle,
                 imagePath: m.screenshot,
-                route: '/scenes/scene/${m.sceneId}',
+                route: SceneNavigation.detailsPath(m.sceneId, start: m.seconds),
               ),
           ];
       }

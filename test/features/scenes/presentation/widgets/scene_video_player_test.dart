@@ -27,6 +27,9 @@ class MockPlayerState extends PlayerState {
   static Scene? initialActiveScene;
   static mk.Player? initialPlayer;
   static int fullscreenEntryRequests = 0;
+  static String? lastStreamUrl;
+  static Duration? lastPosition;
+  static Duration? lastSeek;
 
   @override
   GlobalPlayerState build() =>
@@ -47,8 +50,13 @@ class MockPlayerState extends PlayerState {
     bool force = false,
   }) async {
     lastPlayedSceneId = scene.id;
+    lastStreamUrl = streamUrl;
+    lastPosition = initialPosition;
     state = state.copyWith(activeScene: scene, isPlaying: true);
   }
+
+  @override
+  Future<void> seek(Duration position) async => lastSeek = position;
 
   void setVideoSize(int width, int height) {
     state = state.copyWith(videoWidth: width, videoHeight: height);
@@ -524,6 +532,77 @@ void main() {
 
     expect(player.playCalls, 0);
   });
+
+  Widget app(Widget home, StreamResolver resolver) => ProviderScope(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      playerStateProvider.overrideWith(MockPlayerState.new),
+      streamResolverProvider.overrideWithValue(resolver),
+      streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
+      mediaHeadersProvider.overrideWithValue(const {}),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: Scaffold(body: home),
+    ),
+  );
+
+  testWidgets('a slow stream never plays under the scene that replaced it', (
+    tester,
+  ) async {
+    MockPlayerState.lastPlayedSceneId = null;
+    final requests = {
+      's1': Completer<StreamChoice?>(),
+      's2': Completer<StreamChoice?>(),
+    };
+    Future<StreamChoice?> resolver(Scene scene) => requests[scene.id]!.future;
+    void complete(String id) => requests[id]!.complete(
+      StreamChoice(url: 'http://test.com/$id.mp4', mimeType: 'video/mp4'),
+    );
+    final second = testScene.copyWith(id: 's2');
+    await tester.pumpWidget(
+      app(SceneVideoPlayer(scene: testScene, autoPlayOnMount: true), resolver),
+    );
+    await tester.pump();
+    await tester.pumpWidget(
+      app(SceneVideoPlayer(scene: second, autoPlayOnMount: true), resolver),
+    );
+    await tester.pump();
+
+    complete('s1');
+    await tester.pump();
+    expect(MockPlayerState.lastPlayedSceneId, isNull);
+    complete('s2');
+    await tester.pump();
+    expect(MockPlayerState.lastPlayedSceneId, 's2');
+    expect(MockPlayerState.lastStreamUrl, 'http://test.com/s2.mp4');
+  });
+
+  for (final active in [false, true]) {
+    testWidgets('a requested start position is used (active=$active)', (
+      tester,
+    ) async {
+      MockPlayerState.lastPosition = null;
+      MockPlayerState.lastSeek = null;
+      final scene = testScene.copyWith(resumeTime: 90);
+      MockPlayerState.initialActiveScene = active ? scene : null;
+      const start = Duration(milliseconds: 12500);
+      await tester.pumpWidget(
+        app(
+          SceneVideoPlayer(
+            scene: scene,
+            autoPlayOnMount: true,
+            startPosition: start,
+          ),
+          mockStreamResolver,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(MockPlayerState.lastPosition, active ? isNull : start);
+      expect(MockPlayerState.lastSeek, active ? start : isNull);
+    });
+  }
 
   testWidgets('top-level scene alias always starts the navigated scene', (
     tester,

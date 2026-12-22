@@ -24,6 +24,7 @@ import '../../../playback/presentation/providers/playback_session_controller.dar
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../providers/scene_details_provider.dart';
 import '../providers/scene_list_provider.dart';
+import '../scene_navigation.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../setup/presentation/providers/main_page_orientation_provider.dart';
 import '../../data/repositories/stream_resolver.dart';
@@ -292,10 +293,12 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
     final playerNotifier = ref.read(playerStateProvider.notifier);
     final queue = ref.read(playbackQueueProvider);
     if (queue.activeQueueId != PlaybackQueueIds.main ||
-        queue.currentIndex != _currentIndex) {
+        queue.currentIndex != _currentIndex ||
+        _currentIndex >= queue.sequence.length ||
+        queue.sequence[_currentIndex].id != currentSceneId) {
       ref
           .read(playbackQueueProvider.notifier)
-          .setIndex(_currentIndex, queueId: PlaybackQueueIds.main);
+          .setSequenceForScene(PlaybackQueueIds.main, scenes, currentSceneId);
     }
 
     // 1. If global player is already playing this scene, it might be returning from DetailsPage.
@@ -765,7 +768,7 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
 
       if (mounted) {
         // Navigate to details THEN set global fullscreen state
-        context.go('/scenes/scene/${widget.scene.id}');
+        context.go(SceneNavigation.detailsPath(widget.scene.id));
         ref.read(playerStateProvider.notifier).setFullScreen(true);
         ref
             .read(playerStateProvider.notifier)
@@ -1149,7 +1152,9 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
                                       if (context.mounted) {
                                         unawaited(
                                           context.push(
-                                            '/scenes/scene/${widget.scene.id}',
+                                            SceneNavigation.detailsPath(
+                                              widget.scene.id,
+                                            ),
                                           ),
                                         );
                                       }

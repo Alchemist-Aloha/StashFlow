@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
+import 'package:stash_app_flutter/features/playback/domain/playback_queue.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
@@ -119,45 +120,108 @@ void main() {
 
         queue.setSequence([previous, current, next], -1);
 
-        expect(queue.getPreviousScene(), previous);
-        expect(queue.getNextScene(), next);
+        expect(queue.state.activeQueue.adjacent('current', -1), previous);
+        expect(queue.state.activeQueue.adjacent('current', 1), next);
 
         queue.setSequence([next, previous], -1);
 
-        expect(queue.getPreviousScene(), isNull);
-        expect(queue.getNextScene(), isNull);
+        expect(queue.state.activeQueue.adjacent('current', -1), isNull);
+        expect(queue.state.activeQueue.adjacent('current', 1), isNull);
       },
     );
 
-    test('getNextScene returns next scene in sequence', () {
-      final container = createContainer();
-      final scene1 = mockScene(id: '1', title: 'S1');
-      final scene2 = mockScene(id: '2', title: 'S2');
+    group('adjacent', () {
+      final scenes = [
+        for (var i = 1; i <= 4; i++) mockScene(id: '$i', title: 'S$i'),
+      ];
 
-      container.read(playbackQueueProvider.notifier).setSequence([
-        scene1,
-        scene2,
-      ], 0);
+      test('steps from the playing scene, not a stale selection', () {
+        final queue = PlaybackQueueSnapshot(sequence: scenes, currentIndex: 0);
+        expect(queue.adjacent('3', 1)?.id, '4');
+        expect(queue.adjacent('3', -1)?.id, '2');
+      });
 
-      final next = container
-          .read(playbackQueueProvider.notifier)
-          .getNextScene();
-      expect(next?.id, '2');
+      test('continues from the selection for a scene outside the queue', () {
+        final queue = PlaybackQueueSnapshot(sequence: scenes, currentIndex: 1);
+        expect(queue.adjacent('random', 1)?.id, '3');
+        expect(queue.adjacent(null, -1)?.id, '1');
+      });
+
+      test('returns null at the boundaries and without a position', () {
+        final queue = PlaybackQueueSnapshot(sequence: scenes);
+        expect(queue.adjacent('1', -1), isNull);
+        expect(queue.adjacent('4', 1), isNull);
+        expect(queue.adjacent('missing', 1), isNull);
+      });
     });
 
-    test('playNext increments index', () {
+    test(
+      'picking from a changed list replaces a queue with the same first scene',
+      () {
+        final container = createContainer();
+        addTearDown(container.dispose);
+        final [a, b, c] = [
+          for (final id in ['a', 'b', 'c']) mockScene(id: id, title: id),
+        ];
+        final queue = container.read(playbackQueueProvider.notifier);
+        queue.setSequence([a, b, c], 0);
+
+        queue.setSequenceForScene(PlaybackQueueIds.main, [a, c], 'c');
+
+        expect(queue.state.sequence, [a, c]);
+        expect(queue.state.currentIndex, 1);
+      },
+    );
+
+    test('refresh replaces a reordered queue with the same first scene', () {
       final container = createContainer();
-      final scene1 = mockScene(id: '1', title: 'S1');
-      final scene2 = mockScene(id: '2', title: 'S2');
+      addTearDown(container.dispose);
+      final [a, b, c] = [
+        for (final id in ['a', 'b', 'c']) mockScene(id: id, title: id),
+      ];
+      final queue = container.read(playbackQueueProvider.notifier);
+      queue.setSequence([a, b, c], 1);
 
-      container.read(playbackQueueProvider.notifier).setSequence([
-        scene1,
-        scene2,
-      ], 0);
-      container.read(playbackQueueProvider.notifier).playNext();
+      queue.setSequence([a, c, b], -1);
 
-      final state = container.read(playbackQueueProvider);
-      expect(state.currentIndex, 1);
+      expect(queue.state.sequence, [a, c, b]);
+      expect(queue.state.currentIndex, 2);
+    });
+
+    test('reloading the first page keeps the pages behind the selection', () {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final scenes = [
+        for (var i = 0; i < 6; i++) mockScene(id: '$i', title: '$i'),
+      ];
+      final queue = container.read(playbackQueueProvider.notifier);
+      queue.setSequence(scenes, 4);
+
+      queue.setSequence(scenes.take(2).toList(), -1);
+      expect(queue.state.sequence, scenes);
+      expect(queue.state.currentIndex, 4);
+
+      // Loading page two again must not append its scenes twice.
+      queue.setSequence(scenes.take(4).toList(), -1);
+      expect(queue.state.sequence, scenes);
+
+      queue.setSequence(const [], -1);
+      expect(queue.state.sequence, isEmpty);
+    });
+
+    test('replaying a scene returns to the queue that supplied it', () {
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final main = mockScene(id: 'main', title: 'Main');
+      final related = mockScene(id: 'related', title: 'Related');
+      final queue = container.read(playbackQueueProvider.notifier);
+      queue.setSequence([main], 0);
+      queue.setSequence([related], 0, queueId: 'scene:main:strip');
+
+      queue.activateQueueForScene('random');
+      expect(queue.state.activeQueueId, 'scene:main:strip');
+      queue.activateQueueForScene('main');
+      expect(queue.state.activeQueueId, PlaybackQueueIds.main);
     });
 
     test('setIndex ignores negative and out-of-range indexes', () {
@@ -192,50 +256,6 @@ void main() {
       expect(container.read(playbackQueueProvider).currentIndex, 1);
     });
 
-    test('getPreviousScene and playPrevious handle boundaries', () {
-      final container = createContainer();
-      final scene1 = mockScene(id: '1', title: 'S1');
-      final scene2 = mockScene(id: '2', title: 'S2');
-      container.read(playbackQueueProvider.notifier).setSequence([
-        scene1,
-        scene2,
-      ], 0);
-
-      expect(
-        container.read(playbackQueueProvider.notifier).getPreviousScene(),
-        isNull,
-      );
-
-      container.read(playbackQueueProvider.notifier).playPrevious();
-      expect(container.read(playbackQueueProvider).currentIndex, 0);
-
-      container.read(playbackQueueProvider.notifier).setIndex(1);
-      expect(
-        container.read(playbackQueueProvider.notifier).getPreviousScene()?.id,
-        '1',
-      );
-
-      container.read(playbackQueueProvider.notifier).playPrevious();
-      expect(container.read(playbackQueueProvider).currentIndex, 0);
-    });
-
-    test('updateSequence appends items preserving existing order', () {
-      final container = createContainer();
-      final scene1 = mockScene(id: '1', title: 'S1');
-      final scene2 = mockScene(id: '2', title: 'S2');
-      final scene3 = mockScene(id: '3', title: 'S3');
-
-      container.read(playbackQueueProvider.notifier).setSequence([scene1], 0);
-      container.read(playbackQueueProvider.notifier).updateSequence([
-        scene2,
-        scene3,
-      ]);
-
-      final state = container.read(playbackQueueProvider);
-      expect(state.sequence.map((s) => s.id).toList(), ['1', '2', '3']);
-      expect(state.currentIndex, 0);
-    });
-
     test('local queue activation preserves the main scene queue', () {
       final container = createContainer();
       final main1 = mockScene(id: 'main-1', title: 'Main 1');
@@ -258,7 +278,7 @@ void main() {
       var state = container.read(playbackQueueProvider);
       expect(state.sequence, [studio1, studio2]);
       expect(state.currentIndex, 0);
-      expect(queue.getNextScene(), studio2);
+      expect(queue.state.activeQueue.adjacent('studio-1', 1), studio2);
 
       queue.setIndex(1, queueId: PlaybackQueueIds.main);
 
@@ -287,7 +307,12 @@ void main() {
           queueId: PlaybackQueueIds.main,
           activate: false,
         );
-        queue.updateSequence([main3], queueId: PlaybackQueueIds.main);
+        queue.setSequence(
+          [main1, main2, main3],
+          -1,
+          queueId: PlaybackQueueIds.main,
+          activate: false,
+        );
 
         var state = container.read(playbackQueueProvider);
         expect(state.sequence, [studio1, studio2]);
@@ -315,7 +340,9 @@ void main() {
         queueId: PlaybackQueueIds.main,
       );
       queue.setSequence([deleted, local2], 0, queueId: 'studio:s1:strip');
-      queue.activateQueue(PlaybackQueueIds.main);
+      queue.activateQueueForScene('main-1');
+      expect(queue.state.activeQueueId, 'studio:s1:strip');
+      queue.setIndex(1, queueId: PlaybackQueueIds.main);
 
       queue.removeScenes({'deleted'});
 

@@ -18,6 +18,7 @@ import '../../domain/entities/scene_saved_filter_config.dart';
 import '../scene_sort.dart';
 import '../providers/entity_media_filter_scope.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../scene_navigation.dart';
 import 'scene_card.dart';
 import 'scene_filter_panel.dart';
 import 'scene_saved_filter_dialog.dart';
@@ -282,7 +283,7 @@ class _EntitySceneMediaGridState extends ConsumerState<EntitySceneMediaGrid> {
             ref
                 .read(playbackQueueProvider.notifier)
                 .setSequenceForScene(widget.queueId, scenes, item.id);
-            unawaited(context.push('/scenes/scene/${item.id}', extra: true));
+            unawaited(SceneNavigation.open(context, item.id));
           },
         );
       },

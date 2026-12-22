@@ -12,6 +12,7 @@ import '../../../scenes/domain/entities/scene_title_utils.dart';
 import '../providers/playback_queue_provider.dart';
 import '../providers/player_playlist_paging.dart';
 import '../../../scenes/presentation/providers/scene_list_provider.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 
 class PlaylistFloatingPanel extends ConsumerStatefulWidget {
   const PlaylistFloatingPanel({super.key});
@@ -119,7 +120,7 @@ class _PlaylistFloatingPanelState extends ConsumerState<PlaylistFloatingPanel> {
     ref.read(sceneListRandomReturnProvider.notifier).reset();
     Navigator.of(context).pop();
     // Playlist hops share one details destination above the scene list/feed.
-    context.go('/scenes/scene/$sceneId', extra: true);
+    context.go(SceneNavigation.detailsPath(sceneId), extra: true);
   }
 
   @override

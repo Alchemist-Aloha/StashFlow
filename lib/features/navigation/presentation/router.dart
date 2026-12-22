@@ -15,6 +15,7 @@ import '../../scenes/presentation/pages/entity_media_grid_page.dart';
 import '../../scenes/presentation/pages/scene_markers_page.dart';
 import '../../scenes/presentation/pages/scene_tagger_page.dart';
 import '../../scenes/presentation/providers/entity_media_filter_scope.dart';
+import '../../scenes/presentation/scene_navigation.dart';
 import '../../performers/domain/entities/performer.dart';
 import '../../performers/presentation/pages/performers_page.dart';
 import '../../performers/presentation/pages/performer_details_page.dart';
@@ -124,6 +125,9 @@ GoRouter router(Ref ref) {
                         autoPlayOnMount: state.extra is bool
                             ? state.extra as bool
                             : false,
+                        startPosition: SceneNavigation.startPositionOf(
+                          state.uri,
+                        ),
                       ),
                       transitionsBuilder: (
                         context,
@@ -374,6 +378,7 @@ GoRouter router(Ref ref) {
         builder: (context, state) => SceneDetailsPage(
           sceneId: state.pathParameters['id']!,
           autoPlayOnMount: state.extra is bool ? state.extra as bool : false,
+          startPosition: SceneNavigation.startPositionOf(state.uri),
         ),
       ),
       GoRoute(

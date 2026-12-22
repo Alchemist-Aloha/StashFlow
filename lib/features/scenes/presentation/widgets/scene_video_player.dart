@@ -7,15 +7,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../domain/entities/scene.dart';
-import '../providers/scene_list_provider.dart';
 import '../../../playback/presentation/providers/player_view_mode.dart';
 import '../../../playback/presentation/providers/player_settings.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
 import '../../../../core/presentation/providers/keybinds_provider.dart';
-import '../../data/repositories/stream_resolver.dart';
-import '../../../../core/data/graphql/media_headers_provider.dart';
+import '../scene_navigation.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/web_helpers.dart';
@@ -25,48 +23,9 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../../../playback/presentation/widgets/player_surface.dart';
 
-bool _isSceneFullscreenPath(String path, {String? sceneId}) {
-  final segments = Uri.parse(path).pathSegments;
-  if (segments.length < 3) return false;
-  if (segments[0] != 'scenes' || segments[1] != 'fullscreen') return false;
-  if (sceneId != null && segments[2] != sceneId) return false;
-  return true;
-}
-
-String _currentRoutePath(BuildContext context) {
-  if (GoRouter.maybeOf(context) == null) return '';
-  return GoRouterState.of(context).uri.path;
-}
-
-bool _isSceneDetailsPath(String path, {String? sceneId}) {
-  final segments = Uri.parse(path).pathSegments;
-  final String? pathSceneId;
-  if (segments.length >= 3 &&
-      segments[0] == 'scenes' &&
-      segments[1] == 'scene') {
-    pathSceneId = segments[2];
-  } else if (segments.length >= 2 && segments[0] == 'scene') {
-    // Backward-compatible top-level alias used by standalone tools and links.
-    pathSceneId = segments[1];
-  } else {
-    return false;
-  }
-  if (sceneId != null && pathSceneId != sceneId) return false;
-  return true;
-}
-
-// We can add horizontal alignment for subtitle in the future if needed, but for now we'll just use TextAlign for simplicity and rely on padding to achieve the desired horizontal positioning.
-// Alignment _subtitleHorizontalAlignment(String setting) {
-//   switch (setting) {
-//     case 'left':
-//       return Alignment.centerLeft;
-//     case 'right':
-//       return Alignment.centerRight;
-//     case 'center':
-//     default:
-//       return Alignment.center;
-//   }
-// }
+/// The page that hosts [context], or null without a router.
+Uri? _currentLocation(BuildContext context) =>
+    GoRouter.maybeOf(context) == null ? null : GoRouterState.of(context).uri;
 
 /// A comprehensive video player for Stash scenes.
 ///
@@ -77,6 +36,7 @@ class SceneVideoPlayer extends ConsumerStatefulWidget {
   const SceneVideoPlayer({
     required this.scene,
     this.autoPlayOnMount = false,
+    this.startPosition,
     this.maxHeight,
     this.onVerticalDrag,
     super.key,
@@ -87,6 +47,9 @@ class SceneVideoPlayer extends ConsumerStatefulWidget {
 
   /// Whether this mount should force playback even if another scene is active.
   final bool autoPlayOnMount;
+
+  /// Where the first start begins, instead of the saved resume position.
+  final Duration? startPosition;
 
   /// Optional maximum height for the video player container.
   final double? maxHeight;
@@ -104,6 +67,9 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
   bool _isStarting = false;
   bool _preferredFullscreenHandled = false;
 
+  /// The requested start position until playback has used it.
+  late Duration? _pendingStart = widget.startPosition;
+
   @override
   void initState() {
     super.initState();
@@ -118,7 +84,9 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
   void didUpdateWidget(covariant SceneVideoPlayer oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (oldWidget.scene.id != widget.scene.id) {
+    if (oldWidget.scene.id != widget.scene.id ||
+        oldWidget.startPosition != widget.startPosition) {
+      _pendingStart = widget.startPosition;
       _isStarting = false;
       _preferredFullscreenHandled = false;
 
@@ -142,15 +110,14 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
   Future<void> _startPlaybackIfNeeded({bool force = false}) async {
     if (!mounted) return;
 
+    final scene = widget.scene;
     final playerState = ref.read(playerStateProvider);
-    final currentPath = _currentRoutePath(context);
-    final isInFullscreenRoute = _isSceneFullscreenPath(currentPath);
+    final location = _currentLocation(context);
     final isOwningSceneRoute =
-        _isSceneDetailsPath(currentPath, sceneId: widget.scene.id) ||
-        _isSceneFullscreenPath(currentPath, sceneId: widget.scene.id);
+        location != null && SceneNavigation.sceneIdOf(location) == scene.id;
 
     AppLogStore.instance.add(
-      'SceneVideoPlayer._startPlaybackIfNeeded: scene=${widget.scene.id}, force=$force, autoPlayOnMount=${widget.autoPlayOnMount}, activeScene=${playerState.activeScene?.id}, currentPath=$currentPath, isOwningSceneRoute=$isOwningSceneRoute',
+      'SceneVideoPlayer._startPlaybackIfNeeded: scene=${widget.scene.id}, force=$force, autoPlayOnMount=${widget.autoPlayOnMount}, activeScene=${playerState.activeScene?.id}, location=$location, isOwningSceneRoute=$isOwningSceneRoute',
       source: 'scene_video_player',
     );
 
@@ -160,6 +127,11 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
         'SceneVideoPlayer: Scene ${widget.scene.id} already active, resuming if paused',
         source: 'scene_video_player',
       );
+      if (_pendingStart case final start?) {
+        _pendingStart = null;
+        await ref.read(playerStateProvider.notifier).seek(start);
+        if (!mounted) return;
+      }
       if (!ref.read(castServiceProvider).isCasting &&
           playerState.player != null &&
           !playerState.player!.state.playing) {
@@ -190,9 +162,9 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     // Do not let a background scene claim the shared player while fullscreen
     // is active for another scene. That would replace the active scene under
     // the fullscreen route and break fullscreen lifecycle validation.
-    if (!force && (playerState.isFullScreen || isInFullscreenRoute)) {
+    if (!force && playerState.isFullScreen) {
       AppLogStore.instance.add(
-        'SceneVideoPlayer: Skipping playback - fullscreen=${playerState.isFullScreen}, isInFullscreenRoute=$isInFullscreenRoute',
+        'SceneVideoPlayer: Skipping playback - fullscreen is active',
         source: 'scene_video_player',
       );
       return;
@@ -205,33 +177,27 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
 
     setState(() => _isStarting = true);
     try {
-      if (!mounted) return;
-      final resolver = ref.read(streamResolverProvider);
-
-      final choice = await resolver(widget.scene);
-      if (choice != null && mounted) {
-        final mediaHeaders = ref.read(mediaHeadersProvider);
-        final currentPlayerState = ref.read(playerStateProvider);
-        final resumePosition = currentPlayerState.resumePlayPosition
-            ? sceneResumePosition(widget.scene)
-            : null;
-
-        await ref
-            .read(playerStateProvider.notifier)
-            .playScene(
-              widget.scene,
-              choice.url,
-              mimeType: choice.mimeType,
-              streamLabel: choice.label,
-              streamSource: force ? 'manual-start' : 'auto-start',
-              httpHeaders: mediaHeaders,
-              initialPosition: resumePosition,
-            );
-
+      final started = await ref
+          .read(playerStateProvider.notifier)
+          .startScene(
+            scene,
+            source: force ? 'manual-start' : 'auto-start',
+            // This player may have been given another scene while resolving.
+            isWanted: () => mounted && widget.scene.id == scene.id,
+            initialPosition:
+                _pendingStart ??
+                (playerState.resumePlayPosition
+                    ? sceneResumePosition(scene)
+                    : null),
+          );
+      if (started && mounted && widget.scene.id == scene.id) {
+        _pendingStart = null;
         _enterPreferredFullscreenIfNeeded();
       }
     } finally {
-      if (mounted) setState(() => _isStarting = false);
+      if (mounted && widget.scene.id == scene.id) {
+        setState(() => _isStarting = false);
+      }
     }
   }
 
@@ -243,8 +209,11 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     final playerState = ref.read(playerStateProvider);
     if (playerState.activeScene?.id != widget.scene.id) return;
 
-    final currentPath = _currentRoutePath(context);
-    if (!_isSceneDetailsPath(currentPath, sceneId: widget.scene.id)) return;
+    final location = _currentLocation(context);
+    if (location == null ||
+        SceneNavigation.sceneIdOf(location) != widget.scene.id) {
+      return;
+    }
 
     final prefs = ref.read(sharedPreferencesProvider);
     final enterFullscreen =
@@ -315,25 +284,21 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     if (!mounted) return;
 
     var playerState = ref.read(playerStateProvider);
-    // We check both state and path for maximum robustness.
-    // If we are in fullscreen state OR on the fullscreen path, we want to exit.
-    final currentPath = _currentRoutePath(context);
-    final isInFullscreenPath = _isSceneFullscreenPath(currentPath);
 
     AppLogStore.instance.add(
-      'SceneVideoPlayer [${widget.scene.id}] _toggleFullScreen: path=$currentPath stateFS=${playerState.isFullScreen} inFSPath=$isInFullscreenPath',
+      'SceneVideoPlayer [${widget.scene.id}] _toggleFullScreen: fullscreen=${playerState.isFullScreen}',
       source: 'SceneVideoPlayer',
     );
 
     if (kIsWeb) {
-      if (playerState.isFullScreen || isInFullscreenPath) {
+      if (playerState.isFullScreen) {
         unawaited(exitWebFullScreen());
       } else {
         unawaited(enterWebFullScreen());
       }
     }
 
-    if (playerState.isFullScreen || isInFullscreenPath) {
+    if (playerState.isFullScreen) {
       AppLogStore.instance.add(
         'SceneVideoPlayer [${widget.scene.id}] exiting fullscreen via global state',
         source: 'SceneVideoPlayer',
@@ -369,20 +334,11 @@ class _SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     }
   }
 
-  Future<void> _openRandomScene() async {
-    final randomScene = await ref
-        .read(sceneListProvider.notifier)
-        .getRandomScene(excludeSceneId: widget.scene.id);
-    if (!mounted || randomScene == null) return;
+  Future<void> _openRandomScene() => ref
+      .read(sceneRandomNavigationProvider)
+      .open(context, excludeSceneId: widget.scene.id);
 
-    final router = GoRouter.of(context);
-    unawaited(router.push('/scenes/scene/${randomScene.id}', extra: true));
-  }
-
-  void _goBack() {
-    final router = GoRouter.maybeOf(context);
-    if (router != null && router.canPop()) router.pop();
-  }
+  void _goBack() => SceneNavigation.back(context);
 
   /// Sizes inline content to [aspectRatio], capped at
   /// [SceneVideoPlayer.maxHeight]. A capped box keeps the full available width

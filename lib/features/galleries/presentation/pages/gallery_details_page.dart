@@ -14,6 +14,7 @@ import '../../../images/presentation/pages/images_page.dart';
 import '../../../images/presentation/providers/image_browser_context.dart';
 import '../../../images/presentation/providers/image_list_provider.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
 import '../../domain/entities/gallery.dart';
 import '../providers/gallery_details_provider.dart';
@@ -539,8 +540,7 @@ class _CompactGalleryDetails extends ConsumerWidget {
                     key: const Key('gallery_linked_scenes'),
                     scenes: scenes,
                     queueId: PlaybackQueueIds.galleryScenes(gallery.id),
-                    onTap: (scene) =>
-                        context.push('/scenes/scene/${scene.id}', extra: true),
+                    onTap: (scene) => SceneNavigation.open(context, scene.id),
                   ),
                 ],
               ],

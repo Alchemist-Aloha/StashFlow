@@ -51,13 +51,13 @@ import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../providers/scene_list_provider.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import 'scene_info_page.dart';
-import '../../data/repositories/stream_resolver.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../widgets/scene_performer_title.dart';
 import '../widgets/scene_video_player.dart';
 import '../widgets/scene_strip.dart';
+import '../scene_navigation.dart';
 import '../../../galleries/presentation/providers/gallery_details_provider.dart';
 import '../../../galleries/presentation/widgets/gallery_strip.dart';
 import '../../../../core/utils/gal_error_message.dart';
@@ -74,28 +74,17 @@ part 'scene_panel_layout.dart';
 /// * Related media strips (scenes from the same studio, performers, etc.).
 /// * Direct file information.
 ///
-/// It also handles sophisticated navigation logic:
-/// * Listens to [playerStateProvider] via top-level ShellPage to auto-navigate to the next scene when the current one ends.
-/// Pops the immersive fullscreen view automatically when playback transitions to a new scene.
-
-bool shouldRouteToNextScene(
-  String currentPageSceneId,
-  Scene? previousActiveScene,
-  String? lastKnownActiveSceneId,
-  Scene? nextScene,
-) {
-  final previousId = previousActiveScene?.id ?? lastKnownActiveSceneId;
-  return nextScene != null &&
-      nextScene.id != currentPageSceneId &&
-      previousId == currentPageSceneId;
-}
-
+/// `ShellPage` replaces this page when playback moves on to another scene.
 class SceneDetailsPage extends ConsumerStatefulWidget {
   final String sceneId;
   final bool autoPlayOnMount;
+
+  /// Where playback starts, such as a marker, instead of the resume position.
+  final Duration? startPosition;
   const SceneDetailsPage({
     required this.sceneId,
     this.autoPlayOnMount = false,
+    this.startPosition,
     super.key,
   });
 
@@ -123,37 +112,13 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   );
   TvFocusScopeNode? _tvSceneFocusScopeNode;
 
-  void _swipeToScene(String sceneId, int delta) {
-    final queue = ref.read(playbackQueueProvider);
-    final index = queue.sequence.indexWhere((scene) => scene.id == sceneId);
-    final targetIndex = index + delta;
-    if (index < 0 || targetIndex < 0 || targetIndex >= queue.sequence.length) {
-      return;
-    }
-    if (queue.currentIndex != index) {
-      ref.read(playbackQueueProvider.notifier).setIndex(index);
-    }
-    if (delta > 0) {
-      unawaited(ref.read(playerStateProvider.notifier).playNext());
-    } else {
-      unawaited(ref.read(playerStateProvider.notifier).playPrevious());
-    }
-  }
+  void _swipeToScene(String sceneId, int delta) => unawaited(
+    ref.read(playerStateProvider.notifier).playAdjacentTo(sceneId, delta),
+  );
 
-  Future<void> _openRandomScene(BuildContext context) async {
-    final randomScene = await ref
-        .read(sceneListProvider.notifier)
-        .getRandomScene(excludeSceneId: widget.sceneId);
-    if (!context.mounted) return;
-
-    if (randomScene == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.scenes_no_random)));
-      return;
-    }
-
-    unawaited(context.push('/scenes/scene/${randomScene.id}', extra: true));
-  }
+  Future<void> _openRandomScene(BuildContext context) => ref
+      .read(sceneRandomNavigationProvider)
+      .open(context, excludeSceneId: widget.sceneId);
 
   void _showSceneDetailsSheet(Scene scene) {
     setState(() => _showInfoPanel = true);
@@ -189,17 +154,12 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
     unawaited(() async {
       try {
-        final choice = await ref.read(streamResolverProvider)(scene);
-        if (!mounted || choice == null) return;
-        await notifier.playScene(
+        final started = await notifier.startScene(
           scene,
-          choice.url,
-          mimeType: choice.mimeType,
-          streamLabel: choice.label,
-          streamSource: 'tv-manual-fullscreen',
-          httpHeaders: ref.read(mediaHeadersProvider),
+          source: 'tv-manual-fullscreen',
+          isWanted: () => mounted,
         );
-        if (mounted) notifier.requestEnterFullscreen();
+        if (started && mounted) notifier.requestEnterFullscreen();
       } on Object catch (e, stackTrace) {
         AppLogStore.instance.addError(
           'enterFullscreenForScene',
@@ -385,6 +345,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                                 key: _playerKey,
                                 scene: scene,
                                 autoPlayOnMount: widget.autoPlayOnMount,
+                                startPosition: widget.startPosition,
                                 maxHeight: constraints.maxHeight * 0.56,
                               ),
                             ),
@@ -468,6 +429,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                     key: _playerKey,
                     scene: scene,
                     autoPlayOnMount: widget.autoPlayOnMount,
+                    startPosition: widget.startPosition,
                     maxHeight: maxHeight,
                     onVerticalDrag: onVerticalDrag,
                   ),
@@ -641,8 +603,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final style = isWide
         ? context.textTheme.headlineMedium
         : context.textTheme.headlineSmall;
-    final queue = ref.watch(playbackQueueProvider);
-    final index = queue.sequence.indexWhere((item) => item.id == scene.id);
+    final queue = ref.watch(playbackQueueProvider).activeQueue;
+    final index = queue.indexOf(scene.id);
     return SceneSwipeTitle(
       canGoPrevious: index > 0,
       canGoNext: index >= 0 && index < queue.sequence.length - 1,
@@ -1289,18 +1251,17 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       if (ref.read(playerStateProvider).activeScene?.id == scene.id) {
         await notifier.seek(position);
       } else {
-        final choice = await ref.read(streamResolverProvider)(scene);
-        if (!mounted) return;
-        if (choice == null) throw StateError('No stream URL found');
-        await notifier.playScene(
+        final started = await notifier.startScene(
           scene,
-          choice.url,
-          mimeType: choice.mimeType,
-          streamLabel: choice.label,
-          streamSource: 'manual-start',
-          httpHeaders: ref.read(mediaHeadersProvider),
+          source: 'manual-start',
+          isWanted: () => mounted,
           initialPosition: position,
         );
+        if (!mounted) return;
+        // A page opened meanwhile took over; that is no failure here.
+        if (!started && ModalRoute.of(context)?.isCurrent != false) {
+          throw StateError('Playback did not start');
+        }
       }
     } on Object catch (e, stackTrace) {
       AppLogStore.instance.addError(
@@ -1499,10 +1460,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                         sceneId: scene.id,
                         studioId: scene.studioId!,
                       ),
-                      onTap: (selectedScene) => context.push(
-                        '/scenes/scene/${selectedScene.id}',
-                        extra: true,
-                      ),
+                      onTap: (selectedScene) =>
+                          SceneNavigation.open(context, selectedScene.id),
                     ),
                   ],
                 ),
@@ -1564,10 +1523,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                             sceneId: scene.id,
                             performerId: performerId,
                           ),
-                          onTap: (selectedScene) => context.push(
-                            '/scenes/scene/${selectedScene.id}',
-                            extra: true,
-                          ),
+                          onTap: (selectedScene) =>
+                              SceneNavigation.open(context, selectedScene.id),
                         ),
                       ],
                     ),

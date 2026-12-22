@@ -14,6 +14,7 @@ import '../../domain/entities/scene_saved_filter_config.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../providers/scene_list_provider.dart';
+import '../scene_navigation.dart';
 import '../../../playback/presentation/providers/player_view_mode.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../widgets/scene_card.dart';
@@ -168,27 +169,22 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
 
   /// Opens the "Casino mode" random scene view.
   Future<void> _openRandomScene() async {
-    final randomScene = await ref
-        .read(sceneListProvider.notifier)
-        .getRandomScene(excludeSceneId: _lastRandomSceneId);
-    if (!mounted || randomScene == null) return;
-
-    _lastRandomSceneId = randomScene.id;
-    await context.push<void>('/scenes/scene/${randomScene.id}', extra: true);
+    final scene = await ref
+        .read(sceneRandomNavigationProvider)
+        .open(context, excludeSceneId: _lastRandomSceneId);
+    if (scene != null) _lastRandomSceneId = scene.id;
   }
 
-  Future<void> _openScene(Scene scene, int index, int itemCount) async {
+  void _openScene(Scene scene, List<Scene> scenes) {
     ref.read(sceneListRandomReturnProvider.notifier).reset();
     AppLogStore.instance.add(
-      'ScenesPage: Scene card tapped: ${scene.id}, index=$index, total=$itemCount',
+      'ScenesPage: Scene card tapped: ${scene.id}, total=${scenes.length}',
       source: 'scenes_page',
     );
-    if (index != -1) {
-      ref
-          .read(playbackQueueProvider.notifier)
-          .setIndex(index, queueId: PlaybackQueueIds.main);
-    }
-    await context.push<void>('/scenes/scene/${scene.id}', extra: true);
+    ref
+        .read(playbackQueueProvider.notifier)
+        .setSequenceForScene(PlaybackQueueIds.main, scenes, scene.id);
+    unawaited(SceneNavigation.open(context, scene.id));
   }
 
   void _restoreSceneFocus() {
@@ -371,14 +367,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
     final hasActiveFilters =
         filterActive || organizedFilter != OrganizedFilter.all;
 
-    // ⚡ Bolt: Hoist scene lookup map out of the itemBuilder loop.
-    // Why: Previously, every item built during scrolling performed an O(N) indexWhere lookup,
-    // causing O(N^2) complexity and potential frame drops.
-    // Impact: Reduces lookup from O(N) to O(1), significantly improving scrolling performance.
     final scenes = scenesAsync.value ?? [];
-    final sceneIndexMap = {
-      for (var i = 0; i < scenes.length; i++) scenes[i].id: i,
-    };
 
     // ⚡ Bolt: Hoist routing layout variables out of the itemBuilder loop.
     // Why: Looking up the router via InheritedWidget causes redundant O(1) traversals
@@ -476,7 +465,6 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       ),
       padding: GridUtils.defaultPadding(context),
       itemBuilder: (context, scene, memCacheWidth, memCacheHeight) {
-        final index = sceneIndexMap[scene.id] ?? -1;
         final focused = scene.id == _focusedSceneId;
 
         // Keep masonry parent data when the return-focus target changes key.
@@ -490,7 +478,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
             memCacheHeight: memCacheHeight,
             useHero: isAtRoot,
             focusNode: focused ? _returnedSceneFocusNode : null,
-            onTap: () => _openScene(scene, index, scenes.length),
+            onTap: () => _openScene(scene, scenes),
           ),
         );
       },

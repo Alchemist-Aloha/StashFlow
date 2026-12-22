@@ -689,17 +689,9 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
     final playbackSpeed = value.rate;
     final isFullScreen = playerState.isFullScreen;
     final compact = !isFullScreen;
-    final queueState = ref.watch(playbackQueueProvider);
-    final nextScene =
-        (queueState.currentIndex >= 0 &&
-            queueState.currentIndex < queueState.sequence.length - 1)
-        ? queueState.sequence[queueState.currentIndex + 1]
-        : null;
-    final previousScene =
-        (queueState.currentIndex > 0 &&
-            queueState.currentIndex < queueState.sequence.length)
-        ? queueState.sequence[queueState.currentIndex - 1]
-        : null;
+    final queue = ref.watch(playbackQueueProvider).activeQueue;
+    final nextScene = queue.adjacent(playerState.activeScene?.id, 1);
+    final previousScene = queue.adjacent(playerState.activeScene?.id, -1);
     final isDesktop = ref.watch(desktopCapabilitiesProvider);
     final isAndroidTv = ref.watch(androidTvModeProvider);
     final ownsTvInput = isAndroidTv && widget.isFullscreenSurface;
@@ -1180,9 +1172,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                   child: ScrubbingPreview(
                                     vttUrl: widget.scene.paths.vtt!,
                                     timeInSeconds: _scrubMs / 1000,
-                                    headers: ref.read(
-                                      mediaHeadersProvider,
-                                    ),
+                                    headers: ref.read(mediaHeadersProvider),
                                     width: 160,
                                     height: 90,
                                   ),

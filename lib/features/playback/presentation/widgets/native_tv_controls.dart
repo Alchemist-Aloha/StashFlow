@@ -188,13 +188,10 @@ extension _TvControls on _NativeVideoControlsState {
         ? castState.remoteIsPlaying
         : widget.controller.player.state.playing;
     final currentRate = widget.controller.player.state.rate;
-    final queueState = ref.read(playbackQueueProvider);
-    final hasPrev =
-        queueState.currentIndex > 0 &&
-        queueState.currentIndex < queueState.sequence.length;
-    final hasNext =
-        queueState.currentIndex >= 0 &&
-        queueState.currentIndex < queueState.sequence.length - 1;
+    final queue = ref.read(playbackQueueProvider).activeQueue;
+    final activeSceneId = ref.read(playerStateProvider).activeScene?.id;
+    final hasPrev = queue.adjacent(activeSceneId, -1) != null;
+    final hasNext = queue.adjacent(activeSceneId, 1) != null;
 
     unawaited(
       showTvQuickMenu(

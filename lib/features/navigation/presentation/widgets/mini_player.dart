@@ -12,6 +12,7 @@ import '../../../../core/presentation/widgets/marquee_text.dart';
 import '../../../scenes/domain/entities/scene_title_utils.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../playback/presentation/widgets/player_surface.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 
 class MiniPlayer extends ConsumerStatefulWidget {
   /// Height of the floating player band.
@@ -90,7 +91,8 @@ class _MiniPlayerState extends ConsumerState<MiniPlayer> {
           ),
         ],
         child: InkWell(
-          onTap: () => context.push('/scenes/scene/${activeScene.id}'),
+          onTap: () =>
+              context.push(SceneNavigation.detailsPath(activeScene.id)),
           child: RepaintBoundary(
             child: Row(
               children: [

@@ -8,7 +8,6 @@ import '../../../studios/presentation/providers/studio_details_provider.dart';
 import '../../../tags/presentation/providers/tag_details_provider.dart';
 import '../../../groups/presentation/providers/group_details_provider.dart';
 import '../providers/entity_media_filter_scope.dart';
-import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../widgets/entity_scene_media_grid.dart';
 
 class EntityMediaGridPage extends ConsumerWidget {
@@ -35,7 +34,7 @@ class EntityMediaGridPage extends ConsumerWidget {
         gridColumnSettingProvider(GridColumnSetting.scene),
       ),
       gridColumnSetting: GridColumnSetting.scene,
-      queueId: _queueId,
+      queueId: entityMediaQueueId(filterKind, entityId),
       onRefresh: () => ref
           .read(entityMediaGridProvider(filterKind, entityId).notifier)
           .refresh(),
@@ -44,15 +43,6 @@ class EntityMediaGridPage extends ConsumerWidget {
           .fetchNextPage(),
     );
   }
-
-  String get _queueId => switch (filterKind) {
-    EntityMediaFilterKind.performer => PlaybackQueueIds.performerMedia(
-      entityId,
-    ),
-    EntityMediaFilterKind.studio => PlaybackQueueIds.studioMedia(entityId),
-    EntityMediaFilterKind.tag => PlaybackQueueIds.tagMedia(entityId),
-    EntityMediaFilterKind.group => PlaybackQueueIds.groupMedia(entityId),
-  };
 
   String _title(BuildContext context, WidgetRef ref) {
     final name = switch (filterKind) {

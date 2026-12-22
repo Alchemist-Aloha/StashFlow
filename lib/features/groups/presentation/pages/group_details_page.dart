@@ -20,6 +20,7 @@ import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../scenes/presentation/providers/entity_media_filter_scope.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
 import '../providers/group_details_provider.dart';
 import '../providers/group_list_provider.dart';
@@ -203,10 +204,8 @@ class GroupDetailsPage extends ConsumerWidget {
                             child: SceneStrip(
                               scenes: scenes,
                               queueId: PlaybackQueueIds.groupStrip(group.id),
-                              onTap: (scene) => context.push(
-                                '/scenes/scene/${scene.id}',
-                                extra: true,
-                              ),
+                              onTap: (scene) =>
+                                  SceneNavigation.open(context, scene.id),
                             ),
                           );
                         },

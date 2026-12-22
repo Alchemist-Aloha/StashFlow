@@ -23,6 +23,7 @@ import '../../../../core/utils/media_handler.dart';
 import '../../../../core/utils/pip_mode.dart';
 import '../../../scenes/domain/entities/scene.dart';
 import '../../../scenes/presentation/providers/scene_playback_adapter.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 import '../../application/audio_focus_controller.dart';
 import '../../application/playback_lifecycle.dart';
 import '../../application/playback_prewarmer.dart';
@@ -44,7 +45,6 @@ import 'player_pip_controller.dart';
 import 'player_settings.dart';
 import 'player_visibility_provider.dart';
 import 'player_view_mode.dart';
-import 'queue_playback_coordinator.dart';
 
 export 'global_player_state.dart';
 
@@ -118,6 +118,9 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   late final PlaybackSources<Scene> _sources = ScenePlaybackSources(ref);
   late final PlaybackPrewarmer<Scene> _prewarmer;
   int _playSceneGeneration = 0;
+
+  /// Identity of the newest [startScene] request.
+  Object? _startRequest;
 
   @override
   GlobalPlayerState build() {
@@ -439,7 +442,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
   }
 
   DesktopPipPlaybackSource _desktopPipSource(VideoController controller) {
-    final queueState = ref.read(playbackQueueProvider);
+    final queue = ref.read(playbackQueueProvider).activeQueue;
     final activeSceneId = state.activeScene?.id;
     return DesktopPipPlaybackSource(
       controller: controller,
@@ -448,20 +451,8 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
         container: ref.container,
         child: SubtitleOverlay(controller: controller),
       ),
-      canPlayPrevious:
-          findQueuePlaybackTarget(
-            queueState: queueState,
-            delta: -1,
-            activeSceneId: activeSceneId,
-          ) !=
-          null,
-      canPlayNext:
-          findQueuePlaybackTarget(
-            queueState: queueState,
-            delta: 1,
-            activeSceneId: activeSceneId,
-          ) !=
-          null,
+      canPlayPrevious: queue.adjacent(activeSceneId, -1) != null,
+      canPlayNext: queue.adjacent(activeSceneId, 1) != null,
     );
   }
 
@@ -697,7 +688,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
     final activeSceneId = state.activeScene?.id;
     if (activeSceneId == null) return;
 
-    ScenePlaybackNavigation.syncBackground(context, activeSceneId);
+    SceneNavigation.syncBackground(context, activeSceneId);
   }
 
   void _replaceRoute(String path) {
@@ -739,6 +730,40 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       ref.read(playbackQueueProvider).activeQueue,
       activeId: state.completionHandledByFeed ? null : state.activeScene?.id,
     );
+  }
+
+  /// Resolves [scene]'s stream and plays it for a page.
+  ///
+  /// Only the newest request starts, so a slow resolution cannot replace a
+  /// scene picked later. [isWanted] is checked after resolving; return false
+  /// once the requesting page is gone or shows another scene.
+  ///
+  /// Returns whether [scene] became the active scene.
+  Future<bool> startScene(
+    Scene scene, {
+    required String source,
+    required bool Function() isWanted,
+    Duration? initialPosition,
+  }) async {
+    final request = _startRequest = Object();
+    final choice = await _sources.resolve(scene);
+    if (choice == null ||
+        !ref.mounted ||
+        _startRequest != request ||
+        !isWanted()) {
+      return false;
+    }
+    ref.read(playbackQueueProvider.notifier).activateQueueForScene(scene.id);
+    await playScene(
+      scene,
+      choice.url,
+      mimeType: choice.mimeType,
+      streamLabel: choice.label,
+      streamSource: source,
+      httpHeaders: ref.read(mediaHeadersProvider),
+      initialPosition: initialPosition,
+    );
+    return ref.mounted && state.activeScene?.id == scene.id;
   }
 
   Future<void> playScene(
@@ -1579,26 +1604,30 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
   Future<bool> playNext() => _stepInQueue(1);
 
+  /// Plays the scene [delta] steps from [sceneId], the scene a details page
+  /// shows, and moves that page along even when another scene is playing.
+  Future<bool> playAdjacentTo(String sceneId, int delta) =>
+      _stepInQueue(delta, fromSceneId: sceneId);
+
   Future<void> playPrevious() async {
     await _stepInQueue(-1);
   }
 
-  Future<bool> _stepInQueue(int delta) async {
+  Future<bool> _stepInQueue(int delta, {String? fromSceneId}) async {
     if (!ref.mounted || _queueTransition != null) return false;
     final queue = ref.read(playbackQueueProvider);
-    final target = findQueuePlaybackTarget(
-      queueState: queue,
-      delta: delta,
-      activeSceneId: state.activeScene?.id,
+    final target = queue.activeQueue.adjacent(
+      fromSceneId ?? state.activeScene?.id,
+      delta,
     );
     if (target == null) return false;
 
     // Capture the surface before startup can briefly mount the mini player.
     return _playQueuedScene(
-      target.scene,
+      target,
       queue.activeQueueId,
       source: delta > 0 ? 'autoplay-next' : 'autoplay-prev',
-      replaceDetails: !_isMiniPlayerVisible,
+      replaceDetails: fromSceneId != null || !_isMiniPlayerVisible,
     );
   }
 
@@ -1688,7 +1717,7 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
 
       queue.findAndSetIndex(scene.id, queueId: queueId);
       if (replaceDetails && state.viewMode != PlayerViewMode.tiktok) {
-        _replaceRoute(ScenePlaybackNavigation.detailsPath(scene.id));
+        _replaceRoute(SceneNavigation.detailsPath(scene.id));
       }
       return true;
     } finally {

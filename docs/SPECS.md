@@ -309,7 +309,14 @@ Random selection must:
   widgets;
 - handle empty and single-result sets without navigation loops;
 - preserve the originating list/filter context when practical;
-- avoid duplicate requests from repeated taps.
+- avoid duplicate requests from repeated taps;
+- report an empty result or a failed request to the user.
+
+`SceneNavigation` (`lib/features/scenes/presentation/scene_navigation.dart`)
+owns the scene details route: build, recognize, and open it there, not with
+literal paths. `SceneRandomNavigation` opens random scenes for every surface.
+An optional `t` query parameter holds the start position in seconds; malformed
+values are ignored. Back on a details page without history opens Scenes.
 
 ### Desktop and web interaction
 
@@ -730,7 +737,8 @@ remain distinct.
 
 Scene marker rows jump playback to the marker's start time, preserving fractional
 seconds. If the scene is not active, selecting a marker starts it at that time
-instead of its saved resume position. The separate delete action only opens
+instead of its saved resume position. Marker cards and related markers open the
+scene at that time too. The separate delete action only opens
 confirmation and must not seek playback.
 
 The scene media section appears when a scene has a cover or a preview. Its
@@ -1378,7 +1386,16 @@ Queue invariants:
   by ID so refreshes (including after deleting the playing scene) retain
   previous/next navigation.
 - Selecting a scene activates the queue that supplied it.
-- Next/previous uses the active queue order.
+- Picking a scene from a list fills its queue from that list as shown.
+  Refreshing or paging a list mirrors it into its queue, so entity grids also
+  grow the open playlist. When a reload returns only the first pages, unchanged,
+  and the selection lies past them, the loaded tail is kept.
+- Next/previous uses the active queue order, starting from the scene that is
+  playing. A scene from outside the queue, such as a random one, continues from
+  the queue's selection. Replaying an earlier scene reactivates the queue whose
+  selection it is. Title swipes start from the scene the page shows.
+- Page starts go through `PlayerState.startScene`: only the newest request may
+  start, and never after its page closed or changed scenes.
 - Playlist selection keeps one scene-details destination above the scene list
   or feed, clearing older scene-details history. Repeated playlist selections
   must return to the list/feed with one Back action after fullscreen exits,

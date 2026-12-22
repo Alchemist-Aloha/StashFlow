@@ -14,7 +14,6 @@ import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
-import '../../../../core/utils/app_log_store.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
@@ -154,26 +153,26 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     // A short page is the last one; this also stops layout-driven paging.
     updatePagination(scenes, kDefaultPageSize, generation);
 
-    // Initialize playback queue sequence with the initial load.
-    // We use index -1 to allow the queue to recover its index if the
-    // user is already playing something and just refreshed the list.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!ref.mounted) return;
-      AppLogStore.instance.add(
-        'SceneList build: initializing playback queue with ${scenes.length} scenes',
-        source: 'scene_list',
-      );
-      ref
-          .read(playbackQueueProvider.notifier)
-          .setSequence(
-            scenes,
-            -1,
-            queueId: PlaybackQueueIds.main,
-            activate: false,
-          );
+      // A query superseded while it loaded must not reach the queue.
+      if (ref.mounted && !state.isLoading) _syncPlaybackQueue();
     });
 
     return scenes;
+  }
+
+  /// Mirrors the loaded list into the main queue, keeping its selection.
+  void _syncPlaybackQueue() {
+    final scenes = state.value;
+    if (scenes == null) return;
+    ref
+        .read(playbackQueueProvider.notifier)
+        .setSequence(
+          scenes,
+          -1,
+          queueId: PlaybackQueueIds.main,
+          activate: false,
+        );
   }
 
   /// Replaces one loaded scene in place, keeping the loaded pages and order.
@@ -237,11 +236,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
         sceneFilter: filter,
       );
     },
-    onLoaded: (nextScenes) {
-      ref
-          .read(playbackQueueProvider.notifier)
-          .updateSequence(nextScenes, queueId: PlaybackQueueIds.main);
-    },
+    onLoaded: (_) => _syncPlaybackQueue(),
   );
 
   Future<Scene?> getRandomScene({

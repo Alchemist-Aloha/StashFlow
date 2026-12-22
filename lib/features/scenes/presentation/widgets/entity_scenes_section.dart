@@ -7,6 +7,7 @@ import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../domain/entities/scene.dart';
+import '../scene_navigation.dart';
 import 'scene_strip.dart';
 
 /// Details-page section previewing an entity's scenes.
@@ -42,8 +43,7 @@ class EntityScenesSection extends StatelessWidget {
               child: SceneStrip(
                 scenes: scenes,
                 queueId: queueId,
-                onTap: (scene) =>
-                    context.push('/scenes/scene/${scene.id}', extra: true),
+                onTap: (scene) => SceneNavigation.open(context, scene.id),
               ),
             ),
             loading: () => const SizedBox(

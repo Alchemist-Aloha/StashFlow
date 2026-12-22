@@ -304,7 +304,11 @@ void main() {
     );
     expect(playCenter, tester.getCenter(find.byType(NativeVideoControls)));
 
-    container.read(playbackQueueProvider.notifier).setIndex(1);
+    // Availability follows the playing scene, here the last of its queue.
+    container.read(playbackQueueProvider.notifier).setSequence([
+      second,
+      first,
+    ], 0);
     await tester.pump();
 
     previous = tester.widget(

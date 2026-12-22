@@ -548,6 +548,73 @@ void main() {
     );
   }
 
+  test('only the newest startScene request plays', () async {
+    final scenes = [createTestScene('1'), createTestScene('2')];
+    const choice = StreamChoice(
+      url: 'https://example.test/stream.mp4',
+      mimeType: 'video/mp4',
+    );
+    final notifier = container.read(playerStateProvider.notifier);
+    final slow = pendingResolution = Completer<StreamChoice?>();
+    final first = notifier.startScene(
+      scenes[0],
+      source: 'test',
+      isWanted: () => true,
+    );
+    pendingResolution = null;
+    resolvedChoice = choice;
+    expect(
+      await notifier.startScene(
+        scenes[1],
+        source: 'test',
+        isWanted: () => true,
+      ),
+      isTrue,
+    );
+    slow.complete(choice);
+    expect(await first, isFalse);
+    expect(container.read(playerStateProvider).activeScene?.id, '2');
+    expect(
+      await notifier.startScene(
+        scenes[0],
+        source: 'test',
+        isWanted: () => false,
+      ),
+      isFalse,
+    );
+    expect(container.read(playerStateProvider).activeScene?.id, '2');
+  });
+
+  test(
+    'a page showing another scene steps from that scene and follows',
+    () async {
+      final scenes = [for (var i = 1; i <= 4; i++) createTestScene('$i')];
+      container.read(playbackQueueProvider.notifier).setSequence(scenes, 3);
+      resolvedChoice = const StreamChoice(
+        url: 'https://example.test/stream.mp4',
+        mimeType: 'video/mp4',
+      );
+      final notifier = container.read(playerStateProvider.notifier);
+      await notifier.attachController(
+        scenes[3],
+        mockPlayer,
+        mockVideoController,
+      );
+      notifier.setMiniPlayerVisible(true);
+      final navigation = <String>[];
+      container.listen(
+        playerStateProvider.select((s) => s.navigationReplacementPath),
+        (_, path) {
+          if (path != null) navigation.add(path);
+        },
+      );
+      expect(await notifier.playAdjacentTo('1', 1), isTrue);
+      expect(container.read(playerStateProvider).activeScene?.id, '2');
+      expect(container.read(playbackQueueProvider).currentIndex, 1);
+      expect(navigation, ['/scenes/scene/2']);
+    },
+  );
+
   test(
     'rapid mixed transport commands start only one queue transition',
     () async {

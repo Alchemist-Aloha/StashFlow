@@ -9,6 +9,7 @@ import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/presentation/providers/saved_list_defaults.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import 'scene_list_provider.dart';
@@ -37,6 +38,17 @@ SceneFilter sceneFilterForEntityMedia({
     ),
   };
 }
+
+/// The playback queue filled by [kind]'s media grid for [entityId].
+String entityMediaQueueId(EntityMediaFilterKind kind, String entityId) =>
+    switch (kind) {
+      EntityMediaFilterKind.performer => PlaybackQueueIds.performerMedia(
+        entityId,
+      ),
+      EntityMediaFilterKind.studio => PlaybackQueueIds.studioMedia(entityId),
+      EntityMediaFilterKind.tag => PlaybackQueueIds.tagMedia(entityId),
+      EntityMediaFilterKind.group => PlaybackQueueIds.groupMedia(entityId),
+    };
 
 /// Names the saved defaults of [kind]'s grids.
 String _listName(EntityMediaFilterKind kind) => 'entity_media_${kind.name}';
@@ -232,6 +244,21 @@ class EntityMediaGrid extends _$EntityMediaGrid with ListPagination<Scene> {
     await loadNextPage(
       perPage: _perPage,
       fetch: (page) => _fetchPage(kind: kind, entityId: entityId, page: page),
+      onLoaded: (_) {
+        // The queue exists once a scene was opened from this grid.
+        final queueId = entityMediaQueueId(kind, entityId);
+        if (!ref.read(playbackQueueProvider).queues.containsKey(queueId)) {
+          return;
+        }
+        ref
+            .read(playbackQueueProvider.notifier)
+            .setSequence(
+              state.requireValue,
+              -1,
+              queueId: queueId,
+              activate: false,
+            );
+      },
     );
   }
 }
