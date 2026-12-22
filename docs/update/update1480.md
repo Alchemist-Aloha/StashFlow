@@ -20,12 +20,28 @@
 - Desktop Picture-in-Picture uses your subtitle size, alignment, and position.
 - In the web app, choosing **None** turns subtitles off, and three or more lines shown at the same time all appear.
 
+## ⚡ Faster Playback and Pages
+
+- Next and Previous are much quicker in the apps. StashFlow gets the neighbouring scenes ready in the background once the current video has buffered enough. This works for direct streams outside the feed.
+- Direct streams start faster on distant servers, especially MKV files, some MP4 files, and videos resumed partway through. This doesn't apply on iOS or the web.
+- With a username and password, videos no longer wait for a sign-in check each time.
+- Scene, performer, studio, tag, and group pages open right away with what a list already loaded, then fill in the rest.
+
+## ⏯️ Player Controls and Navigation
+
+- In Scene Details, swipe down on the video to go fullscreen. If the details panel is raised, the first swipe lowers it.
+- The fullscreen player has new **Rating** and **O-Count** buttons. Hide, move, or reorder them on the **Player controls** page in Playback Settings, where you can also add them to the inline player.
+- Next, Previous, auto-play, and the feed now continue each scene from where you left off, and briefly opening a scene no longer resets its saved position.
+- Next keeps going past the scenes already loaded in a list, and always follows the scene that is playing.
+- Marker cards open the scene at the marker's time.
+- Opening a scene from Scene Tagger and going back returns you to the same results.
+- On Android, seeking just as a video starts no longer jumps back to the earlier position.
+
 ## 🎬 Scenes and Feed
 
 - Rating a scene or adding to its O-count in the feed no longer sends you back to the first page. The feed and scene list keep their place after ratings, O-counts, and edits.
 - StashFlow asks the server for less: watching, rating, or editing a scene no longer reloads the whole list, and random buttons need only one request.
 - The macOS and iOS apps now use a much newer video engine, mpv 0.42 instead of 0.36.
-- Videos have less competition for bandwidth while they start, which helps on slow connections. Preparing the next scene now waits until the current one is showing.
 
 ## 🗂️ Tools and Pickers
 
