@@ -3326,6 +3326,22 @@ class AppLocalizationsJa extends AppLocalizations {
       'アプリがロックされるまでにバックグラウンドに留まることができる時間。';
 
   @override
+  String get settings_security_recents_preview => '最近使ったアプリのプレビュー';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Android の最近使ったアプリ画面での StashFlow の表示方法。';
+
+  @override
+  String get settings_security_recents_hidden => '非表示';
+
+  @override
+  String get settings_security_recents_blurred => 'ぼかし';
+
+  @override
+  String get settings_security_recents_normal => '通常';
+
+  @override
   String get settings_security_set_passcode => 'パスコードを設定する';
 
   @override

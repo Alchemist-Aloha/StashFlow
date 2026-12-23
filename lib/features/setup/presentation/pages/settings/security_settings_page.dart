@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/data/auth/biometric_auth_service.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/app_lock_settings_provider.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/recents_preview_provider.dart';
 
 import '../../widgets/settings_page_shell.dart';
 
@@ -184,6 +186,36 @@ class SecuritySettingsPage extends ConsumerWidget {
                 ],
               ),
             ),
+            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+              SizedBox(height: context.dimensions.spacingMedium),
+              SettingsSectionCard(
+                title: context.l10n.settings_security_recents_preview,
+                subtitle:
+                    context.l10n.settings_security_recents_preview_subtitle,
+                child: SegmentedButton<RecentsPreviewMode>(
+                  segments: [
+                    for (final mode in RecentsPreviewMode.values)
+                      ButtonSegment(
+                        value: mode,
+                        label: Text(switch (mode) {
+                          RecentsPreviewMode.hidden =>
+                            context.l10n.settings_security_recents_hidden,
+                          RecentsPreviewMode.blurred =>
+                            context.l10n.settings_security_recents_blurred,
+                          RecentsPreviewMode.normal =>
+                            context.l10n.settings_security_recents_normal,
+                        }),
+                      ),
+                  ],
+                  selected: {ref.watch(recentsPreviewModeProvider)},
+                  onSelectionChanged: (selection) => unawaited(
+                    ref
+                        .read(recentsPreviewModeProvider.notifier)
+                        .set(selection.single),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

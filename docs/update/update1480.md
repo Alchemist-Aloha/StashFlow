@@ -52,5 +52,7 @@
 
 ## 🔐 Privacy and Security
 
+- On Android, choose what the recent apps screen shows for StashFlow: **Hidden** (the default), **Blurred**, or **Normal**. Find it in **Security** settings under **Recent apps preview**.
+- **Hidden** now also blanks the preview when you open recent apps straight from StashFlow, and works on Android 12 and older.
 - API keys and sign-in details are attached to media requests only when the address belongs to your active Stash server. Preview thumbnails hosted anywhere else are skipped.
 - Playback errors in the debug log no longer include your API key.

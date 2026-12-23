@@ -3286,6 +3286,22 @@ class AppLocalizationsZh extends AppLocalizations {
       '应用程序在锁定之前可以在后台停留多长时间。';
 
   @override
+  String get settings_security_recents_preview => '最近任务预览';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近任务界面中的显示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隐藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
+
+  @override
   String get settings_security_set_passcode => '设置密码';
 
   @override
@@ -7540,6 +7556,22 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '应用程序在锁定之前可以在后台停留多长时间。';
+
+  @override
+  String get settings_security_recents_preview => '最近任务预览';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近任务界面中的显示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隐藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
 
   @override
   String get settings_security_set_passcode => '设置密码';
@@ -11801,6 +11833,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '應用程式在鎖定之前可以在背景停留多長時間。';
+
+  @override
+  String get settings_security_recents_preview => '最近使用的應用程式預覽';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近使用的應用程式畫面中的顯示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隱藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
 
   @override
   String get settings_security_set_passcode => '設定密碼';

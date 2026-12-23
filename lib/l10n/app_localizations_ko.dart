@@ -3325,6 +3325,22 @@ class AppLocalizationsKo extends AppLocalizations {
       '앱이 잠기기 전에 백그라운드에 머무를 수 있는 시간입니다.';
 
   @override
+  String get settings_security_recents_preview => '최근 앱 미리보기';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Android 최근 앱 화면에 StashFlow를 표시하는 방식입니다.';
+
+  @override
+  String get settings_security_recents_hidden => '숨김';
+
+  @override
+  String get settings_security_recents_blurred => '흐리게';
+
+  @override
+  String get settings_security_recents_normal => '일반';
+
+  @override
   String get settings_security_set_passcode => '비밀번호 설정';
 
   @override

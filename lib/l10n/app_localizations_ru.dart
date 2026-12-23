@@ -3454,6 +3454,23 @@ class AppLocalizationsRu extends AppLocalizations {
       'Как долго приложение может оставаться в фоновом режиме перед блокировкой.';
 
   @override
+  String get settings_security_recents_preview =>
+      'Превью в недавних приложениях';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Что Android показывает для StashFlow на экране недавних приложений.';
+
+  @override
+  String get settings_security_recents_hidden => 'Скрыто';
+
+  @override
+  String get settings_security_recents_blurred => 'Размыто';
+
+  @override
+  String get settings_security_recents_normal => 'Обычное';
+
+  @override
   String get settings_security_set_passcode => 'Установить пароль';
 
   @override

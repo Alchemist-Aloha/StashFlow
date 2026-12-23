@@ -3475,6 +3475,23 @@ class AppLocalizationsFr extends AppLocalizations {
       'Combien de temps l\'application peut rester en arrière-plan avant de se verrouiller.';
 
   @override
+  String get settings_security_recents_preview =>
+      'Aperçu dans les applis récentes';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Ce qu\'Android affiche pour StashFlow sur l\'écran des applications récentes.';
+
+  @override
+  String get settings_security_recents_hidden => 'Masqué';
+
+  @override
+  String get settings_security_recents_blurred => 'Flouté';
+
+  @override
+  String get settings_security_recents_normal => 'Normal';
+
+  @override
   String get settings_security_set_passcode => 'Définir le mot de passe';
 
   @override

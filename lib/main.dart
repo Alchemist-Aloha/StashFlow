@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/recents_preview_provider.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -349,6 +350,7 @@ class MyApp extends ConsumerWidget {
     final performerAvatarSize = ref.watch(performerAvatarSizeProvider);
     final fontSizeFactor = ref.watch(appGlobalScaleProvider);
     final isAndroidTv = ref.watch(androidTvModeProvider);
+    ref.watch(recentsPreviewModeProvider);
 
     return MaterialApp.router(
       routerConfig: router,

@@ -29,7 +29,9 @@ open class MainActivity : AudioServiceFragmentActivity() {
 	private val appUpdateChannel = "stash_app_flutter/app_update"
 	private val volumeChannel = "stash_app_flutter/media_volume"
 	private val androidTvChannel = "stash_app_flutter/android_tv"
+	private val recentsPreviewChannel = "stash_app_flutter/recents_preview"
 	private var channel: MethodChannel? = null
+	private val recentsCover = RecentsPreviewCover(this)
 	private var tvChannel: MethodChannel? = null
 	private var pendingMediaVolumeSteps = 0.0
 	// Set by Dart while a scene plays locally and auto-PiP is on.
@@ -40,6 +42,17 @@ open class MainActivity : AudioServiceFragmentActivity() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		applyRecentsScreenshotPolicy()
+		recentsCover.register()
+	}
+
+	override fun onDestroy() {
+		recentsCover.unregister()
+		super.onDestroy()
+	}
+
+	override fun onWindowFocusChanged(hasFocus: Boolean) {
+		super.onWindowFocusChanged(hasFocus)
+		if (hasFocus) recentsCover.hide()
 	}
 
 	override fun onPostResume() {
@@ -128,6 +141,22 @@ open class MainActivity : AudioServiceFragmentActivity() {
 				}
 			}
 
+		MethodChannel(flutterEngine.dartExecutor.binaryMessenger, recentsPreviewChannel)
+			.setMethodCallHandler { call, result ->
+				when (call.method) {
+					"setMode" -> {
+						recentsPreviewMode = when (call.arguments) {
+							"normal" -> RecentsPreviewMode.NORMAL
+							"blurred" -> RecentsPreviewMode.BLURRED
+							else -> RecentsPreviewMode.HIDDEN
+						}
+						applyRecentsScreenshotPolicy()
+						result.success(null)
+					}
+					else -> result.notImplemented()
+				}
+			}
+
 		tvChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, androidTvChannel)
 		tvChannel?.setMethodCallHandler { call, result ->
 			when (call.method) {
@@ -197,8 +226,14 @@ open class MainActivity : AudioServiceFragmentActivity() {
 		}
 	}
 
+	override fun onResume() {
+		super.onResume()
+		recentsCover.hide()
+	}
+
 	override fun onPause() {
 		tvBackDownTime = null
+		recentsCover.onPause()
 		super.onPause()
 	}
 
@@ -337,7 +372,7 @@ open class MainActivity : AudioServiceFragmentActivity() {
 
 	internal fun applyRecentsScreenshotPolicy() {
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			setRecentsScreenshotEnabledCompat(false)
+			setRecentsScreenshotEnabledCompat(recentsPreviewMode == RecentsPreviewMode.NORMAL)
 		}
 	}
 
@@ -349,6 +384,13 @@ open class MainActivity : AudioServiceFragmentActivity() {
 
 	override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
 		super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+		if (isInPictureInPictureMode) recentsCover.hide()
 		channel?.invokeMethod("pipModeChanged", isInPictureInPictureMode)
+	}
+
+	internal companion object {
+		// audio_service keeps the Flutter engine across activity re-creation, so
+		// a new activity must reuse the choice Dart already sent.
+		var recentsPreviewMode = RecentsPreviewMode.HIDDEN
 	}
 }

@@ -3412,6 +3412,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'How long the app can stay in background before locking.';
 
   @override
+  String get settings_security_recents_preview => 'Recent apps preview';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'What Android shows for StashFlow on the recent apps screen.';
+
+  @override
+  String get settings_security_recents_hidden => 'Hidden';
+
+  @override
+  String get settings_security_recents_blurred => 'Blurred';
+
+  @override
+  String get settings_security_recents_normal => 'Normal';
+
+  @override
   String get settings_security_set_passcode => 'Set passcode';
 
   @override

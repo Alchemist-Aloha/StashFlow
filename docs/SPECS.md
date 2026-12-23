@@ -1749,6 +1749,15 @@ remains the fallback. The prompt is shown automatically once per lock, only
 while the app is in the foreground. `MainActivity` must stay a
 `FlutterFragmentActivity` (via `AudioServiceFragmentActivity`) with an
 AppCompat `LaunchTheme` for the system prompt to work.
+On Android, Security Settings chooses what the recent-apps screen shows for the
+app: hidden (default), blurred or normal. The recents card is the live window
+when recents opens over the app, and a stored screenshot otherwise, so
+`RecentsPreviewCover` covers the native window as soon as Android announces
+recents or Home, and on activity pause. In blurred mode on Android 13+ the
+stored screenshot stays disabled until the blurred frame is on screen: a missed
+frame gives a blank card, never a clear one. The notification shade and split
+screen are not covered while in use, and the cover never stays in
+picture-in-picture. User screenshots are not blocked in any mode.
 Each profile can opt into accepting a self-signed HTTPS certificate for its own
 host and port on native platforms. The option defaults to off, is included in
 configuration backups, and cannot override browser certificate validation.

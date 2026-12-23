@@ -3484,6 +3484,23 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cuánto tiempo puede permanecer la aplicación en segundo plano antes de bloquearse.';
 
   @override
+  String get settings_security_recents_preview =>
+      'Vista previa en apps recientes';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Lo que Android muestra de StashFlow en la pantalla de aplicaciones recientes.';
+
+  @override
+  String get settings_security_recents_hidden => 'Oculta';
+
+  @override
+  String get settings_security_recents_blurred => 'Borrosa';
+
+  @override
+  String get settings_security_recents_normal => 'Normal';
+
+  @override
   String get settings_security_set_passcode => 'Establecer contraseña';
 
   @override

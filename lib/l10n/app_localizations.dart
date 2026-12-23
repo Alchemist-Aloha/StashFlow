@@ -6075,6 +6075,36 @@ abstract class AppLocalizations {
   /// **'How long the app can stay in background before locking.'**
   String get settings_security_background_lock_timer_subtitle;
 
+  /// No description provided for @settings_security_recents_preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent apps preview'**
+  String get settings_security_recents_preview;
+
+  /// No description provided for @settings_security_recents_preview_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What Android shows for StashFlow on the recent apps screen.'**
+  String get settings_security_recents_preview_subtitle;
+
+  /// No description provided for @settings_security_recents_hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get settings_security_recents_hidden;
+
+  /// No description provided for @settings_security_recents_blurred.
+  ///
+  /// In en, this message translates to:
+  /// **'Blurred'**
+  String get settings_security_recents_blurred;
+
+  /// No description provided for @settings_security_recents_normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get settings_security_recents_normal;
+
   /// No description provided for @settings_security_set_passcode.
   ///
   /// In en, this message translates to:

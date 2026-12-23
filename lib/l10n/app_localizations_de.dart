@@ -3458,6 +3458,22 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wie lange die App im Hintergrund bleiben kann, bevor sie gesperrt wird.';
 
   @override
+  String get settings_security_recents_preview => 'Vorschau in „Letzte Apps“';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Was Android für StashFlow in der Übersicht der letzten Apps anzeigt.';
+
+  @override
+  String get settings_security_recents_hidden => 'Verborgen';
+
+  @override
+  String get settings_security_recents_blurred => 'Unscharf';
+
+  @override
+  String get settings_security_recents_normal => 'Normal';
+
+  @override
   String get settings_security_set_passcode => 'Passcode festlegen';
 
   @override
