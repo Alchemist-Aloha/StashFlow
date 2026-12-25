@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stash_app_flutter/core/data/auth/biometric_auth_service.dart';
-import 'package:stash_app_flutter/core/presentation/widgets/app_lock_gate.dart';
+import 'package:stash_app_flutter/app/presentation/widgets/app_lock_gate.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/app_lock_settings_provider.dart';
 
 class TestAppLockSettingsNotifier extends AppLockSettingsNotifier {

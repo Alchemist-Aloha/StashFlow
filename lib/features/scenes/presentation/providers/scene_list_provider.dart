@@ -10,13 +10,13 @@ import '../../domain/entities/scene_filter.dart';
 import '../../data/repositories/graphql_scene_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
-import '../../../../core/utils/app_log_store.dart';
-import 'playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../../../../core/domain/entities/filter_options.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 part 'scene_list_provider.g.dart';
 
@@ -42,30 +42,12 @@ class SceneListRandomReturn extends Notifier<bool> {
 }
 
 @Riverpod(keepAlive: true)
-class SceneSort extends _$SceneSort {
-  static const _sortKey = 'scene_sort_field';
-  static const _descKey = 'scene_sort_descending';
+class SceneSort extends _$SceneSort with SavedListSort {
+  @override
+  String get listName => 'scene';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'date';
-    final descending = prefs.getBool(_descKey) ?? true;
-
-    final seed = sort == 'random' ? ref.read(sceneRandomSeedProvider) : null;
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random' ? ref.read(sceneRandomSeedProvider) : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'date', descending: true);
 }
 
 @Riverpod(keepAlive: true)
@@ -83,24 +65,8 @@ class SceneFilterState extends _$SceneFilterState {
   @override
   SceneFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return SceneFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'scene_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return SceneFilter.empty();
-      }
-    }
-    return SceneFilter.empty();
+    return readSavedFilter(prefs, _storageKey, SceneFilter.fromJson) ??
+        SceneFilter.empty();
   }
 
   void update(SceneFilter filter) => state = filter;
@@ -119,16 +85,7 @@ class SceneOrganizedOnly extends _$SceneOrganizedOnly {
   @override
   OrganizedFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final val = prefs.getString(_organizedKey);
-    return OrganizedFilter.values.firstWhere(
-      (e) => e.name == val,
-      orElse: () {
-        // Fallback for migration
-        final oldVal = prefs.getBool('scene_organized_only');
-        if (oldVal == true) return OrganizedFilter.organized;
-        return OrganizedFilter.all;
-      },
-    );
+    return readSavedOrganized(prefs, 'scene');
   }
 
   void set(OrganizedFilter value) => state = value;
@@ -168,8 +125,6 @@ class SceneTiktokLayout extends _$SceneTiktokLayout {
 /// - Synchronizing the initial playback sequence with the [playbackQueueProvider].
 @Riverpod(keepAlive: true)
 class SceneList extends _$SceneList with ListPagination<Scene> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Scene>> build() async {
     final generation = resetPagination();
@@ -187,7 +142,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
 
     final scenes = await repository.findScenes(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
@@ -196,28 +151,37 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     );
 
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(scenes, _perPage, generation);
+    updatePagination(scenes, kDefaultPageSize, generation);
 
-    // Initialize playback queue sequence with the initial load.
-    // We use index -1 to allow the queue to recover its index if the
-    // user is already playing something and just refreshed the list.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!ref.mounted) return;
-      AppLogStore.instance.add(
-        'SceneList build: initializing playback queue with ${scenes.length} scenes',
-        source: 'scene_list',
-      );
-      ref
-          .read(playbackQueueProvider.notifier)
-          .setSequence(
-            scenes,
-            -1,
-            queueId: PlaybackQueueIds.main,
-            activate: false,
-          );
+      // A query superseded while it loaded must not reach the queue.
+      if (ref.mounted && !state.isLoading) _syncPlaybackQueue();
     });
 
     return scenes;
+  }
+
+  /// Mirrors the loaded list into the main queue, keeping its selection.
+  void _syncPlaybackQueue() {
+    final scenes = state.value;
+    if (scenes == null) return;
+    ref
+        .read(playbackQueueProvider.notifier)
+        .setSequence(
+          scenes,
+          -1,
+          queueId: PlaybackQueueIds.main,
+          activate: false,
+        );
+  }
+
+  /// Replaces one loaded scene in place, keeping the loaded pages and order.
+  void changeScene(String id, Scene Function(Scene scene) change) {
+    final scenes = state.value;
+    if (state.isLoading || scenes == null) return;
+    final index = scenes.indexWhere((scene) => scene.id == id);
+    if (index < 0) return;
+    state = AsyncData([...scenes]..[index] = change(scenes[index]));
   }
 
   /// Drops confirmed deletions from the visible list immediately, then reloads
@@ -249,15 +213,8 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(sceneRepositoryProvider);
       final query = ref.read(sceneSearchQueryProvider);
@@ -271,7 +228,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
       }
       return repository.findScenes(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -279,11 +236,7 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
         sceneFilter: filter,
       );
     },
-    onLoaded: (nextScenes) {
-      ref
-          .read(playbackQueueProvider.notifier)
-          .updateSequence(nextScenes, queueId: PlaybackQueueIds.main);
-    },
+    onLoaded: (_) => _syncPlaybackQueue(),
   );
 
   Future<Scene?> getRandomScene({
@@ -302,30 +255,26 @@ class SceneList extends _$SceneList with ListPagination<Scene> {
         ? ref.read(sceneOrganizedOnlyProvider)
         : OrganizedFilter.all;
 
-    // Ask backend for random ordering; if needed, retry to avoid returning same id.
-    final attempts = excludeSceneId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findScenes(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        organized: organizedFilter.toBool() ?? filter.organized,
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findScenes(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      organized: organizedFilter.toBool() ?? filter.organized,
 
-        performerId: performerId,
-        studioId: studioId,
-        tagId: tagId,
-        sceneFilter: filter,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludeSceneId == null || candidate.id != excludeSceneId) {
-        ref.read(sceneListRandomReturnProvider.notifier).markRandom();
-        return candidate;
-      }
+      performerId: performerId,
+      studioId: studioId,
+      tagId: tagId,
+      sceneFilter: filter,
+    );
+    final candidate = candidates
+        .where((scene) => scene.id != excludeSceneId)
+        .firstOrNull;
+    if (candidate != null) {
+      ref.read(sceneListRandomReturnProvider.notifier).markRandom();
     }
-
-    return null;
+    return candidate;
   }
 }

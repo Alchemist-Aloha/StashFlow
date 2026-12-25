@@ -46,6 +46,98 @@ class AppLocalizationsRu extends AppLocalizations {
   String get local_captions_configure => 'Распознавание и перевод';
 
   @override
+  String get local_captions_transcription => 'Распознавание речи';
+
+  @override
+  String get local_captions_translation => 'Перевод';
+
+  @override
+  String get local_captions_transcribe_with => 'Распознавать с помощью';
+
+  @override
+  String get local_captions_translate_with => 'Переводить с помощью';
+
+  @override
+  String get local_captions_engine_local => 'На устройстве';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI-совместимый API';
+
+  @override
+  String get local_captions_engine_subtitles =>
+      'Пропустить — переводить имеющиеся субтитры';
+
+  @override
+  String get local_captions_engine_off => 'Пропустить';
+
+  @override
+  String get local_captions_subtitle_input => 'Субтитры для перевода';
+
+  @override
+  String get local_captions_subtitles_help =>
+      'Перевод использует субтитры сцены вместо анализа звука.';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      'Отправляет аудио на сервер вместо загруженной речевой модели.';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      'Отправляет текст субтитров на чат-сервер вместо загруженных моделей перевода.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      'Выберите исходный язык: он нужен загруженным моделям перевода.';
+
+  @override
+  String get local_captions_remote_url => 'Базовый URL API';
+
+  @override
+  String get local_captions_remote_key => 'Ключ API';
+
+  @override
+  String get local_captions_remote_speech_model => 'Модель распознавания';
+
+  @override
+  String get local_captions_remote_translation_model => 'Модель перевода';
+
+  @override
+  String get local_captions_remote_translation_url =>
+      'Базовый URL API перевода';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      'Необязательно. Оставьте пустым, чтобы переводить на сервере транскрипции, или укажите чат-сервер, например llama.cpp.';
+
+  @override
+  String get local_captions_remote_translation_key => 'Ключ API перевода';
+
+  @override
+  String get local_captions_remote_invalid =>
+      'Введите корректный URL http(s) и названия моделей.';
+
+  @override
+  String get local_captions_remote_check => 'Проверить сервер';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count модели',
+      many: '$count моделей',
+      few: '$count модели',
+      one: '$count модель',
+    );
+    return 'Подключено · $_temp0';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'Не удалось проверить сервер: $reason';
+  }
+
+  @override
   String get local_captions_source => 'Исходный язык';
 
   @override
@@ -216,11 +308,11 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => 'Субтитры на устройстве';
+  String get local_captions_title => 'Созданные субтитры';
 
   @override
   String get local_captions_help =>
-      'Загрузите речевую модель и совместимую модель перевода. Звук и текст остаются на этом устройстве. Загрузка может использовать мобильный интернет; запуск и перемотка требуют подготовки.';
+      'Распознавайте речь или переводите субтитры во время просмотра — на этом устройстве или через OpenAI-совместимый сервер. Загрузки могут расходовать мобильный трафик; запуск и перемотка требуют времени на подготовку.';
 
   @override
   String get local_captions_speech_models => 'Речевые модели';
@@ -258,13 +350,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Загрузите модель перевода для исходного языка и языка вывода.';
 
   @override
-  String get local_captions_transcribe => 'Распознать речь';
+  String get local_captions_transcribe => 'Создать субтитры…';
 
   @override
-  String get local_captions_translate => 'Перевести речь';
-
-  @override
-  String get local_captions_preparing => 'Подготовка локальных субтитров…';
+  String get local_captions_preparing => 'Создание субтитров…';
 
   @override
   String get local_captions_failed =>
@@ -3209,11 +3298,6 @@ class AppLocalizationsRu extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'Не удалось загрузить галереи: $error';
-  }
-
-  @override
   String get scene_info_id => 'Идентификатор сцены';
 
   @override
@@ -3368,6 +3452,23 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       'Как долго приложение может оставаться в фоновом режиме перед блокировкой.';
+
+  @override
+  String get settings_security_recents_preview =>
+      'Превью в недавних приложениях';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Что Android показывает для StashFlow на экране недавних приложений.';
+
+  @override
+  String get settings_security_recents_hidden => 'Скрыто';
+
+  @override
+  String get settings_security_recents_blurred => 'Размыто';
+
+  @override
+  String get settings_security_recents_normal => 'Обычное';
 
   @override
   String get settings_security_set_passcode => 'Установить пароль';

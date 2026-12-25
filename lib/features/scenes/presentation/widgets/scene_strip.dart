@@ -8,7 +8,7 @@ import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/widgets/media_card_text.dart';
 import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../domain/entities/scene.dart';
-import '../providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import 'scene_card.dart';
 
 class SceneStrip extends ConsumerStatefulWidget {

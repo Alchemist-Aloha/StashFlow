@@ -5,7 +5,7 @@ import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 
 import '../../domain/entities/scene_deduplication.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/utils/responsive.dart';
 import '../../../../core/utils/format_bytes.dart';
@@ -148,19 +148,18 @@ class _SceneDeduplicationPageState
     setState(() {
       _deleting = true;
     });
-    final deletedIds = <String>{};
     final player = ref.read(playerStateProvider.notifier);
     try {
-      final repository = ref.read(sceneRepositoryProvider);
-      for (final id in requestedIds) {
-        await repository.deleteScene(
-          id,
-          deleteFile: deleteFile,
-          deleteGenerated: true,
-        );
-        deletedIds.add(id);
-      }
+      await ref
+          .read(sceneRepositoryProvider)
+          .deleteScenes(
+            requestedIds.toList(),
+            deleteFile: deleteFile,
+            deleteGenerated: true,
+          );
+      await player.reconcileDeletedScenes(requestedIds);
       if (!mounted) return;
+      _selectedSceneIds.removeAll(requestedIds);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(context.l10n.deleted_n_scenes(requestedIds.length)),
@@ -180,23 +179,25 @@ class _SceneDeduplicationPageState
         ),
       );
     } finally {
-      if (deletedIds.isNotEmpty) {
-        await player.reconcileDeletedScenes(deletedIds);
-        if (mounted) _reconcileDeletedScenes(deletedIds);
-      }
+      // Reload after a failure too: a scene removed elsewhere would keep
+      // failing the whole batch.
       if (mounted) {
         setState(() {
           _deleting = false;
+          _future = _loadAndPruneSelection();
         });
       }
     }
   }
 
-  void _reconcileDeletedScenes(Set<String> deletedIds) {
-    setState(() {
-      _selectedSceneIds.removeAll(deletedIds);
-      _future = _load();
-    });
+  Future<_SceneDeduplicationData> _loadAndPruneSelection() async {
+    final data = await _load();
+    final ids = {
+      for (final group in data.groups)
+        for (final scene in group.scenes) scene.id,
+    };
+    if (mounted) setState(() => _selectedSceneIds.retainAll(ids));
+    return data;
   }
 
   @override

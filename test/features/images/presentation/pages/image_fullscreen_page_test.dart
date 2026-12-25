@@ -12,7 +12,9 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
@@ -121,10 +123,8 @@ void main() {
                 right: size.width > size.height ? 16 : 0,
               );
               addTearDown(tester.view.resetPadding);
-              SharedPreferences.setMockInitialValues({
-                'image_fullscreen_vertical_swipe': vertical,
-              });
-              final prefs = await SharedPreferences.getInstance();
+              seedPreferences({'image_fullscreen_vertical_swipe': vertical});
+              final prefs = await openPreferences();
               final player = FakeClipPlayer();
               var sessions = 0;
               mockRepository.withData([
@@ -432,10 +432,8 @@ void main() {
     });
 
     testWidgets('first open asks once for the swipe direction', (tester) async {
-      SharedPreferences.setMockInitialValues({
-        OneTimeTip.imageViewer.key: true,
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({OneTimeTip.imageViewer.key: true});
+      final prefs = await openPreferences();
       mockRepository.withData([
         const entity.Image(id: 'still', files: [], paths: entity.ImagePaths()),
       ]);
@@ -461,7 +459,7 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('pins previous and next images decoded until closed', (
+    testWidgets('pins only direct neighbours decoded until closed', (
       tester,
     ) async {
       // Earlier tests leave pending loads in the shared cache.
@@ -469,7 +467,7 @@ void main() {
         ..clear()
         ..clearLiveImages();
       mockRepository.withData([
-        for (final id in ['1', '2', '3'])
+        for (final id in ['1', '2', '3', '4'])
           entity.Image(
             id: id,
             files: const [],
@@ -482,7 +480,7 @@ void main() {
         overrides: [imageRepositoryProvider.overrideWithValue(mockRepository)],
       );
       await _pumpFrames(tester);
-      // Current page plus both neighbours; PageView builds only the current.
+      // The second image ahead is warmed on disk, not pinned in memory.
       expect(imageCache.liveImageCount, 3);
 
       await tester.pumpWidget(const SizedBox());
@@ -695,21 +693,6 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
-
-    test('warms adjacent files and decodes only direct neighbours', () {
-      final source = File(
-        'lib/features/images/presentation/pages/image_fullscreen_page.dart',
-      ).readAsStringSync();
-
-      expect(
-        source,
-        contains('_warmAdjacentFiles(items, _currentIndex, headers);'),
-      );
-      expect(source, contains('StashImage.cacheManager'));
-      expect(source, contains('.drain<void>()'));
-      expect(source, isNot(contains('precacheImage(')));
-      expect(source, contains('for (final i in [index + 1, index - 1])'));
-    });
 
     test('delegates desktop fullscreen transitions to DesktopFullscreen', () {
       final source = File(
@@ -1224,8 +1207,8 @@ void main() {
               paths: const entity.ImagePaths(),
             ),
         ]);
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final router = GoRouter(
           routes: [
             GoRoute(

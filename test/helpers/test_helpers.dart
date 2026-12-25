@@ -5,7 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/error_state_view.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
@@ -282,22 +284,6 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
   }
 
   @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> performers,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
-  }
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async {
-    if (shouldThrow) throw Exception(errorMessage);
-    return {};
-  }
-
-  @override
   Future<void> updateSceneRating(String id, int rating100) async {
     if (shouldThrow) throw Exception(errorMessage);
   }
@@ -322,16 +308,16 @@ class MockGraphQLSceneRepository extends MockRepositoryState<Scene>
   }
 
   @override
-  Future<void> deleteScene(
-    String id, {
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
-    deletedSceneId = id;
+    deletedSceneId = ids.single;
     deletedSceneDeleteFile = deleteFile;
     deletedSceneDeleteGenerated = deleteGenerated;
-    data.removeWhere((scene) => scene.id == id);
+    data.removeWhere((scene) => ids.contains(scene.id));
   }
 
   @override
@@ -357,6 +343,7 @@ class MockGraphQLPerformerRepository extends MockRepositoryState<Performer>
     implements GraphQLPerformerRepository {
   @override
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -365,6 +352,9 @@ class MockGraphQLPerformerRepository extends MockRepositoryState<Performer>
     PerformerFilter? performerFilter,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
+    if (ids != null) {
+      return data.where((p) => ids.contains(p.id)).toList();
+    }
     return data;
   }
 
@@ -461,6 +451,7 @@ class MockGraphQLTagRepository extends MockRepositoryState<Tag>
     implements GraphQLTagRepository {
   @override
   Future<List<Tag>> findTags({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -470,6 +461,9 @@ class MockGraphQLTagRepository extends MockRepositoryState<Tag>
     TagFilter? tagFilter,
   }) async {
     if (shouldThrow) throw Exception(errorMessage);
+    if (ids != null) {
+      return data.where((t) => ids.contains(t.id)).toList();
+    }
     return data;
   }
 
@@ -571,14 +565,14 @@ class MockGraphQLImageRepository extends MockRepositoryState<Image>
 
 Future<void> pumpTestWidget(
   WidgetTester tester, {
-  SharedPreferences? prefs,
+  SharedPreferencesWithCache? prefs,
   required Widget child,
   List<dynamic> overrides = const [],
   List<RouteBase> routes = const [],
 }) async {
   if (prefs == null) {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   }
   PackageInfo.setMockInitialValues(
     appName: 'StashFlow',

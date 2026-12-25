@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
+import 'package:stash_app_flutter/app/composition/app_config_settings_registry.dart';
 import 'package:stash_app_flutter/core/data/app_config/app_config_backup.dart';
 import 'package:stash_app_flutter/core/data/app_config/app_config_service.dart';
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
@@ -157,9 +160,10 @@ Future<AppConfigService> _service({
   Map<String, String> secrets = const {},
   MemorySecureStorage? store,
 }) async {
-  SharedPreferences.setMockInitialValues(preferences);
+  seedPreferences(preferences);
   return AppConfigService(
-    preferences: await SharedPreferences.getInstance(),
+    settingsRegistry: const AppConfigSettingsRegistry(),
+    preferences: await openPreferences(),
     secureStorage: store ?? MemorySecureStorage(secrets),
     appVersion: '1.2.3',
     now: () => DateTime.utc(2026, 7, 15),

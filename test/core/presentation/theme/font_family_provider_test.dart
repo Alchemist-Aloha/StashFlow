@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/presentation/theme/font_family_provider.dart';
@@ -9,15 +11,15 @@ import 'package:stash_app_flutter/core/presentation/theme/font_family_provider.d
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  ProviderContainer containerWithPrefs(SharedPreferences prefs) {
+  ProviderContainer containerWithPrefs(SharedPreferencesWithCache prefs) {
     return ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );
   }
 
   test('font choice persists and unknown values fall back to system', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final container = containerWithPrefs(prefs);
     addTearDown(container.dispose);
 

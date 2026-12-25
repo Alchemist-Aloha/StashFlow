@@ -23,8 +23,8 @@ fragment TagDetailData on Tag {
   }
 }
 
-query FindTags($filter: FindFilterType, $tag_filter: TagFilterType) {
-  findTags(filter: $filter, tag_filter: $tag_filter) {
+query FindTags($filter: FindFilterType, $tag_filter: TagFilterType, $ids: [ID!]) {
+  findTags(filter: $filter, tag_filter: $tag_filter, ids: $ids) {
     count
     tags {
       ...TagData
@@ -42,11 +42,5 @@ mutation UpdateTagFavorite($id: ID!, $favorite: Boolean!) {
   tagUpdate(input: { id: $id, favorite: $favorite }) {
     id
     favorite
-  }
-}
-
-mutation CreateTag($input: TagCreateInput!) {
-  tagCreate(input: $input) {
-    id
   }
 }

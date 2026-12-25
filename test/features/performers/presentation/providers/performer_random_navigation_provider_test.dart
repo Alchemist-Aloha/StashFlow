@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/performers/domain/entities/performer.dart';
@@ -26,6 +28,7 @@ class _CapturingPerformerRepository extends MockGraphQLPerformerRepository {
 
   @override
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -95,8 +98,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('performer random selection uses active filters when enabled', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final repo = _CapturingPerformerRepository()
       ..queuedResponses.addAll([
         [_loadedPerformer],
@@ -132,10 +135,8 @@ void main() {
   test(
     'performer random selection ignores active filters when disabled',
     () async {
-      SharedPreferences.setMockInitialValues({
-        'scene_random_respect_active_filter': false,
-      });
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'scene_random_respect_active_filter': false});
+      final prefs = await openPreferences();
       final repo = _CapturingPerformerRepository()
         ..queuedResponses.addAll([
           [_loadedPerformer],
@@ -162,35 +163,38 @@ void main() {
     },
   );
 
-  test(
-    'performer random stays server-backed when retries only return excluded id',
-    () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final repo = _CapturingPerformerRepository()
-        ..queuedResponses.addAll([
-          [_loadedPerformer],
-          const [_filteredPerformer],
-          const [_filteredPerformer],
-          const [_filteredPerformer],
-        ]);
+  test('performer random picks around the excluded id in one query', () async {
+    seedPreferences({});
+    final prefs = await openPreferences();
+    final repo = _CapturingPerformerRepository()
+      ..queuedResponses.addAll([
+        [_loadedPerformer],
+        const [_filteredPerformer, _loadedPerformer],
+        const [_filteredPerformer],
+      ]);
 
-      final container = ProviderContainer(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          performerRepositoryProvider.overrideWithValue(repo),
-        ],
-      );
-      addTearDown(container.dispose);
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        performerRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(performerListProvider.future);
+    final list = container.read(performerListProvider.notifier);
 
-      await container.read(performerListProvider.future);
+    final other = await list.getRandomPerformer(
+      excludePerformerId: _filteredPerformer.id,
+    );
+    expect(other?.id, _loadedPerformer.id);
+    expect(repo.findCalls, hasLength(2));
+    expect(repo.findCalls.last.perPage, 2);
 
-      final performer = await container
-          .read(performerListProvider.notifier)
-          .getRandomPerformer(excludePerformerId: _filteredPerformer.id);
-
-      expect(performer, isNull);
-      expect(repo.findCalls.length, 4);
-    },
-  );
+    // Only the excluded performer matches.
+    final none = await list.getRandomPerformer(
+      excludePerformerId: _filteredPerformer.id,
+    );
+    expect(none, isNull);
+    expect(repo.findCalls, hasLength(3));
+  });
 }

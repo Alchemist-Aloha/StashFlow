@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/preferences_fixture.dart';
+
 import 'package:media_kit/media_kit.dart';
 
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_video_player.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
@@ -14,15 +16,13 @@ import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUpAll(MediaKit.ensureInitialized);
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
+    prefs = await openPreferences();
   });
 
   Scene createScene(String id) => Scene(

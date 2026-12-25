@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/server_certificate_policy_io.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 
 void main() {
   test('accepts only the opted-in HTTPS profile origin', () {

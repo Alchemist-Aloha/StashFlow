@@ -8,11 +8,11 @@ import '../../domain/entities/tag_filter.dart';
 import '../../data/repositories/graphql_tag_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/presentation/providers/list_random_seed_provider.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
-import '../../../../core/utils/app_log_store.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 part 'tag_list_provider.g.dart';
 
@@ -24,31 +24,12 @@ final tagRepositoryProvider = Provider<GraphQLTagRepository>((ref) {
 final tagRandomSeedProvider = listRandomSeedProvider('tag');
 
 @Riverpod(keepAlive: true)
-class TagSort extends _$TagSort {
-  static const _sortKey = 'tag_sort_field';
-  static const _descKey = 'tag_sort_descending';
+class TagSort extends _$TagSort with SavedListSort {
+  @override
+  String get listName => 'tag';
 
   @override
-  ({String? sort, bool descending, int? randomSeed}) build() {
-    final prefs = ref.read(sharedPreferencesProvider);
-    final sort = prefs.getString(_sortKey) ?? 'name';
-    final descending = prefs.getBool(_descKey) ?? false;
-
-    final seed = sort == 'random' ? ref.read(tagRandomSeedProvider) : null;
-
-    return (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  void setSort({String? sort, bool descending = true}) {
-    final seed = sort == 'random' ? ref.read(tagRandomSeedProvider) : null;
-    state = (sort: sort, descending: descending, randomSeed: seed);
-  }
-
-  Future<void> saveAsDefault() async {
-    final prefs = ref.read(sharedPreferencesProvider);
-    if (state.sort != null) await prefs.setString(_sortKey, state.sort!);
-    await prefs.setBool(_descKey, state.descending);
-  }
+  ListSort build() => readSavedSort(sort: 'name', descending: false);
 }
 
 @Riverpod(keepAlive: true)
@@ -71,21 +52,8 @@ class TagListFilterNotifier extends Notifier<TagFilter> {
   @override
   TagFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final raw = prefs.getString(_storageKey);
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        return TagFilter.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'tag_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        // Fall through to the legacy favorites-only preference.
-      }
-    }
+    final saved = readSavedFilter(prefs, _storageKey, TagFilter.fromJson);
+    if (saved != null) return saved;
 
     final legacyFavorite = prefs.getBool(_legacyFavoritesKey);
     return TagFilter(favorite: legacyFavorite == true ? true : null);
@@ -104,8 +72,6 @@ class TagListFilterNotifier extends Notifier<TagFilter> {
 
 @Riverpod(keepAlive: true)
 class TagList extends _$TagList with ListPagination<Tag> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<Tag>> build() async {
     final generation = resetPagination();
@@ -121,14 +87,14 @@ class TagList extends _$TagList with ListPagination<Tag> {
 
     final firstPage = await repository.findTags(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
       tagFilter: tagFilter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -154,15 +120,8 @@ class TagList extends _$TagList with ListPagination<Tag> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(tagRepositoryProvider);
       final query = ref.read(tagSearchQueryProvider);
@@ -175,7 +134,7 @@ class TagList extends _$TagList with ListPagination<Tag> {
       }
       return repository.findTags(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,
@@ -192,23 +151,15 @@ class TagList extends _$TagList with ListPagination<Tag> {
         ? ref.read(tagListFilterProvider)
         : TagFilter.empty();
 
-    final attempts = excludeTagId == null ? 1 : 3;
-    for (var i = 0; i < attempts; i++) {
-      final randomPage = await repository.findTags(
-        page: 1,
-        perPage: 1,
-        filter: query.isEmpty ? null : query,
-        sort: 'random',
-        descending: true,
-        tagFilter: tagFilter,
-      );
-      if (randomPage.isEmpty) continue;
-      final candidate = randomPage.first;
-      if (excludeTagId == null || candidate.id != excludeTagId) {
-        return candidate;
-      }
-    }
-
-    return null;
+    // Two random results always include one that is not the excluded entity.
+    final candidates = await repository.findTags(
+      page: 1,
+      perPage: 2,
+      filter: query.isEmpty ? null : query,
+      sort: 'random',
+      descending: true,
+      tagFilter: tagFilter,
+    );
+    return candidates.where((tag) => tag.id != excludeTagId).firstOrNull;
   }
 }

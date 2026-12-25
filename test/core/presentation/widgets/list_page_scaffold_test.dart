@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/shell_page.dart';
@@ -18,7 +20,7 @@ import 'package:stash_app_flutter/core/presentation/providers/desktop_capabiliti
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/widgets/mini_player.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/bottom_sheet_panel_chrome.dart';
@@ -307,8 +309,8 @@ void main() {
               tester.view.resetViewPadding();
             });
 
-            SharedPreferences.setMockInitialValues({});
-            final prefs = await SharedPreferences.getInstance();
+            seedPreferences({});
+            final prefs = await openPreferences();
             final scene = _activeScene();
             final router = GoRouter(
               initialLocation: '/home',
@@ -537,12 +539,12 @@ void main() {
       testWidgets('error state when server configured=$configured', (
         tester,
       ) async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           if (configured) 'server_base_url': 'https://stash.local',
         });
         await pumpTestWidget(
           tester,
-          prefs: await SharedPreferences.getInstance(),
+          prefs: await openPreferences(),
           child: ListPageScaffold<String>(
             title: 'Test Title',
             searchHint: 'Search...',
@@ -634,14 +636,14 @@ void main() {
       await tester.pump();
 
       expect(find.text('Test Title'), findsOneWidget);
-      expect(find.byType(SceneCard), findsWidgets);
+      expect(find.byType(Card), findsWidgets);
     });
 
     testWidgets('auto-hides on scroll down and shows on scroll up', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_hide_top_app_bar': true});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'auto_hide_top_app_bar': true});
+      final prefs = await openPreferences();
 
       await pumpTestWidget(
         tester,
@@ -677,8 +679,8 @@ void main() {
     testWidgets('frosts the auto-hide bar while rows scroll behind it', (
       WidgetTester tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_hide_top_app_bar': true});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'auto_hide_top_app_bar': true});
+      final prefs = await openPreferences();
 
       await pumpTestWidget(
         tester,
@@ -726,8 +728,8 @@ void main() {
     testWidgets('auto-hide keeps a fixed inset and blurs only when shown', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_hide_top_app_bar': true});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'auto_hide_top_app_bar': true});
+      final prefs = await openPreferences();
 
       await pumpTestWidget(
         tester,
@@ -778,8 +780,8 @@ void main() {
     testWidgets('docked bar is frosted with rows scrolling under it', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_hide_top_app_bar': false});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'auto_hide_top_app_bar': false});
+      final prefs = await openPreferences();
 
       await pumpTestWidget(
         tester,
@@ -819,8 +821,8 @@ void main() {
     testWidgets('custom bodies such as the feed keep a fixed app bar', (
       tester,
     ) async {
-      SharedPreferences.setMockInitialValues({'auto_hide_top_app_bar': true});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({'auto_hide_top_app_bar': true});
+      final prefs = await openPreferences();
 
       await pumpTestWidget(
         tester,
@@ -1280,8 +1282,8 @@ void main() {
     testWidgets('shows long-press tooltip affordance on the title', (
       WidgetTester tester,
     ) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],

@@ -5,12 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/middle_ellipsis_text.dart';
-import 'package:stash_app_flutter/core/presentation/widgets/related_entities.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
@@ -32,21 +33,21 @@ import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_car
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_strip.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'server_base_url': 'http://localhost:9999',
       'show_scene_metadata_section': true,
     });
-    prefs = await SharedPreferences.getInstance();
+    prefs = await openPreferences();
   });
 
   Future<void> openSceneActions(WidgetTester tester) async {
@@ -599,6 +600,67 @@ void main() {
     expect(tester.getTopLeft(find.byType(SceneVideoPlayer)).dy, equals(24));
   });
 
+  testWidgets('SceneDetailsPage shows the queue copy while details load', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final repo = _SlowDetailsRepository();
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        sceneRepositoryProvider.overrideWithValue(repo),
+        desktopCapabilitiesProvider.overrideWithValue(true),
+      ],
+    );
+    addTearDown(container.dispose);
+    container.read(playbackQueueProvider.notifier).setSequence([testScene], 0);
+    Object? edited;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp.router(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          theme: AppTheme.lightTheme,
+          routerConfig: GoRouter(
+            routes: [
+              GoRoute(
+                path: '/',
+                builder: (_, _) => SceneDetailsPage(sceneId: testScene.id),
+              ),
+              GoRoute(
+                path: '/scenes/scene/:id/edit',
+                builder: (_, state) {
+                  edited = state.extra;
+                  return const SizedBox();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final player = tester.state(find.byType(SceneVideoPlayer));
+    expect(find.text('Test Scene'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('scene_action_edit')));
+    await tester.tap(find.byKey(const Key('scene_action_edit')));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(edited, isNull, reason: 'the copy has no details to edit');
+
+    final loaded = testScene.copyWith(details: 'Loaded details');
+    repo.details.complete(loaded);
+    await tester.pump();
+    expect(find.text('Loaded details', skipOffstage: false), findsOneWidget);
+    expect(tester.state(find.byType(SceneVideoPlayer)), same(player));
+    await tester.pump(const Duration(seconds: 1));
+    expect(edited, loaded);
+  });
+
   testWidgets('SceneDetailsPage two-column panel spans only the left column', (
     tester,
   ) async {
@@ -718,6 +780,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(panelTop(), closeTo(restingTop, 0.5));
   });
+
+  for (final active in [true, false]) {
+    testWidgets('pulling the video down enters fullscreen (active: $active)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final player = _MarkerPlayerState(active ? testScene : null);
+      await pumpTestWidget(
+        tester,
+        prefs: prefs,
+        overrides: [
+          sceneRepositoryProvider.overrideWithValue(
+            MockGraphQLSceneRepository()..withData([testScene]),
+          ),
+          playerStateProvider.overrideWith(() => player),
+        ],
+        child: SceneDetailsPage(sceneId: testScene.id),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      final video = tester.getRect(find.byType(SceneVideoPlayer));
+      final panel = find.byKey(const Key('scene_details_panel'));
+      final grip = video.center + const Offset(120, -40);
+      final restingTop = tester.getTopLeft(panel).dy;
+
+      // Too short, taken back, or on the panel's own handle.
+      await tester.dragFrom(grip, const Offset(0, 50));
+      final undone = await tester.startGesture(grip);
+      for (final dy in [30.0, 30.0, 30.0, -30.0, -30.0]) {
+        await undone.moveBy(Offset(0, dy));
+      }
+      await undone.up();
+      await tester.drag(
+        find.byKey(const Key('scene_panel_handle')),
+        const Offset(0, 150),
+      );
+      await tester.pump();
+      expect(player.fullscreen, isFalse);
+      expect(tester.getTopLeft(panel).dy, restingTop);
+
+      // A drag that lowers a raised panel stops there.
+      await tester.dragFrom(grip, const Offset(0, -60));
+      await tester.pump();
+      expect(tester.getTopLeft(panel).dy, lessThan(restingTop));
+      await tester.dragFrom(grip, const Offset(0, 200));
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(panel).dy, closeTo(restingTop, 0.5));
+      expect(player.fullscreen, isFalse);
+
+      await tester.dragFrom(grip, const Offset(0, 120));
+      await tester.pump();
+      expect(player.fullscreen, isTrue);
+      expect(player.startedScene?.id, active ? null : testScene.id);
+    });
+  }
 
   testWidgets(
     'SceneDetailsPage panel rises over the fixed video and swaps to info',
@@ -1676,47 +1795,11 @@ void main() {
       await checkAndCloseSceneSheet();
     },
   );
-
-  test(
-    'shouldRouteToNextScene supports transient null active scene transitions',
-    () {
-      final nextScene = Scene(
-        id: 's2',
-        title: 'Next Scene',
-        date: DateTime(2024, 1, 2),
-        rating100: 60,
-        oCounter: 2,
-        organized: true,
-        interactive: false,
-        resumeTime: null,
-        playCount: 1,
-        playDuration: 0,
-        files: [],
-        paths: const ScenePaths(
-          screenshot: null,
-          preview: null,
-          stream: 'http://test.com/stream2.mp4',
-        ),
-        urls: [],
-        studioId: 'st1',
-        studioName: 'Test Studio',
-        studioImagePath: null,
-        performerIds: [],
-        performerNames: [],
-        performerImagePaths: [],
-        tagIds: [],
-        tagNames: [],
-      );
-
-      expect(shouldRouteToNextScene('s1', testScene, 's1', nextScene), isTrue);
-      expect(shouldRouteToNextScene('s1', null, 's1', nextScene), isTrue);
-      expect(shouldRouteToNextScene('s1', testScene, 's1', testScene), isFalse);
-      expect(shouldRouteToNextScene('s1', testScene, 's1', null), isFalse);
-    },
-  );
 }
 
 class _MarkerPlayerState extends PlayerState {
+  bool get fullscreen => state.isFullScreen;
+
   _MarkerPlayerState(this.activeScene);
 
   final Scene? activeScene;
@@ -1745,6 +1828,7 @@ class _MarkerPlayerState extends PlayerState {
   }) async {
     startedScene = scene;
     target = initialPosition;
+    state = state.copyWith(activeScene: scene);
   }
 }
 
@@ -1783,4 +1867,12 @@ class _TestMediaPlayerState extends Mock implements mk.PlayerState {
 
   @override
   bool get playing => true;
+}
+
+class _SlowDetailsRepository extends MockGraphQLSceneRepository {
+  final details = Completer<Scene>();
+
+  @override
+  Future<Scene> getSceneById(String id, {bool refresh = false}) =>
+      details.future;
 }

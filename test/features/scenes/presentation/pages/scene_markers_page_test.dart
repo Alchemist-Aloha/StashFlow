@@ -114,7 +114,7 @@ void main() {
 Future<void> _pumpPage(
   WidgetTester tester,
   _FakeGraphQLSceneMarkerRepository repository, {
-  SharedPreferences? prefs,
+  SharedPreferencesWithCache? prefs,
 }) async {
   await pumpTestWidget(
     tester,

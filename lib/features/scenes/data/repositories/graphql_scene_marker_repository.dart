@@ -11,9 +11,6 @@ class GraphQLSceneMarkerRepository {
 
   final GraphQLClient _client;
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('https://localhost/graphql');
   Future<List<SceneMarkerSummary>> findSceneMarkers({
     int? page,
     int? perPage,
@@ -134,15 +131,15 @@ class GraphQLSceneMarkerRepository {
       endSeconds: (marker['end_seconds'] as num?)?.toDouble(),
       screenshot: resolveGraphqlMediaUrl(
         rawUrl: marker['screenshot'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       preview: resolveGraphqlMediaUrl(
         rawUrl: marker['preview'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       stream: resolveGraphqlMediaUrl(
         rawUrl: marker['stream'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       primaryTagName: primaryTag?['name'] as String?,
       tagNames: tags
@@ -163,7 +160,7 @@ class GraphQLSceneMarkerRepository {
           .map(
             (performer) => resolveGraphqlMediaUrl(
               rawUrl: performer['image_path'] as String?,
-              graphqlEndpoint: _graphqlEndpoint,
+              graphqlEndpoint: _client.endpoint,
             ),
           )
           .toList(growable: false),

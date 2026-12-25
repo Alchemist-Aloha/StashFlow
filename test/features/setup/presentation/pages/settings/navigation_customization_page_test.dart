@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/navigation_customization_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_tabs_provider.dart';
@@ -62,8 +64,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       await pumpTestWidget(
         tester,
         prefs: prefs,
@@ -90,9 +92,9 @@ void main() {
         find.descendant(of: scenes, matching: find.byType(Switch)),
       );
       await tester.pumpAndSettle();
-      final saved =
-          (jsonDecode(prefs.getString('navigation_tabs_config')!) as List)
-              .cast<Map<String, dynamic>>();
+      final saved = (jsonDecode(
+        prefs.getString('navigation_tabs_config')!,
+      ) as List).cast<Map<String, dynamic>>();
       expect(saved.first['id'], isNot('scenes'));
       expect(
         saved.singleWhere((tab) => tab['id'] == 'scenes')['visible'],
@@ -107,9 +109,9 @@ void main() {
       expect(tester.widget<Switch>(imagesSwitch).value, isFalse);
       await tester.tap(imagesSwitch);
       await tester.pumpAndSettle();
-      final updated =
-          (jsonDecode(prefs.getString('navigation_tabs_config')!) as List)
-              .cast<Map<String, dynamic>>();
+      final updated = (jsonDecode(
+        prefs.getString('navigation_tabs_config')!,
+      ) as List).cast<Map<String, dynamic>>();
       expect(
         updated.singleWhere((tab) => tab['id'] == 'images')['visible'],
         isTrue,
@@ -123,9 +125,9 @@ void main() {
       expect(tester.widget<Switch>(markerSwitch).value, isFalse);
       await tester.tap(markerSwitch);
       await tester.pumpAndSettle();
-      final savedMarkers =
-          (jsonDecode(prefs.getString('navigation_tabs_config')!) as List)
-              .cast<Map<String, dynamic>>();
+      final savedMarkers = (jsonDecode(
+        prefs.getString('navigation_tabs_config')!,
+      ) as List).cast<Map<String, dynamic>>();
       expect(
         savedMarkers.singleWhere((tab) => tab['id'] == 'markers')['visible'],
         isTrue,

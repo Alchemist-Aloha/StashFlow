@@ -13,8 +13,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:graphql/client.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -24,8 +26,8 @@ import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 final Map<String, String> _env = Platform.environment;
 final String? skipReason = (_env['STASH_URL'] ?? '').isEmpty
@@ -143,8 +145,8 @@ Future<({GraphQLClient client, ProviderContainer container})> clientFor(
   Map<String, String> credentials, {
   String? unreadableCredential,
 }) async {
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
   final secureStorage = AppSecureStorage(
     secureStorage: MemoryFlutterSecureStorage()
       ..unreadableKey = unreadableCredential == null
@@ -173,8 +175,8 @@ Future<ProviderContainer> activePasswordProfile(
   bool failFirstRead = false,
 }) async {
   const id = 'e2e-active-password';
-  SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences({});
+  final prefs = await openPreferences();
   final keychain = MemoryFlutterSecureStorage();
   final storage = AppSecureStorage(
     secureStorage: keychain,

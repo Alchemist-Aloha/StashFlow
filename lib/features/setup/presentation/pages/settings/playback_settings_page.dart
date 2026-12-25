@@ -11,8 +11,8 @@ import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provi
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
 import '../../widgets/settings_page_shell.dart';
 import '../../widgets/local_caption_settings_section.dart';

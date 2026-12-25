@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_session_controller.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_session_controller.dart';
 
 class FakeClipPlayer extends Mock implements mk.Player {
   final events = FakeClipStreams();

@@ -44,6 +44,84 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_configure => '转录与翻译';
 
   @override
+  String get local_captions_transcription => '转写';
+
+  @override
+  String get local_captions_translation => '翻译';
+
+  @override
+  String get local_captions_transcribe_with => '转写方式';
+
+  @override
+  String get local_captions_translate_with => '翻译方式';
+
+  @override
+  String get local_captions_engine_local => '本机';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 兼容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '跳过（翻译现有字幕）';
+
+  @override
+  String get local_captions_engine_off => '跳过';
+
+  @override
+  String get local_captions_subtitle_input => '要翻译的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音频，直接翻译场景已有的字幕。';
+
+  @override
+  String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
+
+  @override
+  String get local_captions_remote_source_required => '请选择源语言：已下载的翻译模型需要它。';
+
+  @override
+  String get local_captions_remote_url => 'API 基础 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 密钥';
+
+  @override
+  String get local_captions_remote_speech_model => '转录模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻译模型';
+
+  @override
+  String get local_captions_remote_translation_url => '翻译 API 基础 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '可选。留空则使用转写服务器翻译，也可填写 llama.cpp 等聊天服务器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻译 API 密钥';
+
+  @override
+  String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
+  String get local_captions_remote_check => '检查服务器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已连接 · $count 个模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '服务器检查失败：$reason';
+  }
+
+  @override
   String get local_captions_source => '源语言';
 
   @override
@@ -212,11 +290,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '设备端字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '下载语音模型和匹配的翻译模型。音频和文本仅在此设备上处理。下载可能消耗移动数据；启动和跳转后需要准备时间。';
+      '观看时转写音频或翻译字幕，可在本机处理，也可通过 OpenAI 兼容服务器。下载可能消耗移动数据；开始播放和跳转需要准备时间。';
 
   @override
   String get local_captions_speech_models => '语音模型';
@@ -252,13 +330,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get local_captions_mismatch => '请下载匹配源语言和输出语言的翻译模型。';
 
   @override
-  String get local_captions_transcribe => '转录音频';
+  String get local_captions_transcribe => '生成字幕…';
 
   @override
-  String get local_captions_translate => '翻译音频';
-
-  @override
-  String get local_captions_preparing => '正在准备设备端字幕…';
+  String get local_captions_preparing => '正在生成字幕…';
 
   @override
   String get local_captions_failed => '字幕生成失败。请从字幕菜单重试。';
@@ -3062,11 +3137,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '加载图库失败：$error';
-  }
-
-  @override
   String get scene_info_id => '场景ID';
 
   @override
@@ -3214,6 +3284,22 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '应用程序在锁定之前可以在后台停留多长时间。';
+
+  @override
+  String get settings_security_recents_preview => '最近任务预览';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近任务界面中的显示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隐藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
 
   @override
   String get settings_security_set_passcode => '设置密码';
@@ -4230,6 +4316,84 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_configure => '转录与翻译';
 
   @override
+  String get local_captions_transcription => '转写';
+
+  @override
+  String get local_captions_translation => '翻译';
+
+  @override
+  String get local_captions_transcribe_with => '转写方式';
+
+  @override
+  String get local_captions_translate_with => '翻译方式';
+
+  @override
+  String get local_captions_engine_local => '本机';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 兼容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '跳过（翻译现有字幕）';
+
+  @override
+  String get local_captions_engine_off => '跳过';
+
+  @override
+  String get local_captions_subtitle_input => '要翻译的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音频，直接翻译场景已有的字幕。';
+
+  @override
+  String get local_captions_remote_speech_help => '将音频发送到服务器，而不使用已下载的语音模型。';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '将字幕文本发送到聊天服务器，而不使用已下载的翻译模型。';
+
+  @override
+  String get local_captions_remote_source_required => '请选择源语言：已下载的翻译模型需要它。';
+
+  @override
+  String get local_captions_remote_url => 'API 基础 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 密钥';
+
+  @override
+  String get local_captions_remote_speech_model => '转录模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻译模型';
+
+  @override
+  String get local_captions_remote_translation_url => '翻译 API 基础 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '可选。留空则使用转写服务器翻译，也可填写 llama.cpp 等聊天服务器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻译 API 密钥';
+
+  @override
+  String get local_captions_remote_invalid => '请输入有效的 http(s) URL 和模型名称。';
+
+  @override
+  String get local_captions_remote_check => '检查服务器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已连接 · $count 个模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '服务器检查失败：$reason';
+  }
+
+  @override
   String get local_captions_source => '源语言';
 
   @override
@@ -4398,11 +4562,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String get local_captions_title => '设备端字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '下载语音模型和匹配的翻译模型。音频和文本仅在此设备上处理。下载可能消耗移动数据；启动和跳转后需要准备时间。';
+      '观看时转写音频或翻译字幕，可在本机处理，也可通过 OpenAI 兼容服务器。下载可能消耗移动数据；开始播放和跳转需要准备时间。';
 
   @override
   String get local_captions_speech_models => '语音模型';
@@ -4438,13 +4602,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get local_captions_mismatch => '请下载匹配源语言和输出语言的翻译模型。';
 
   @override
-  String get local_captions_transcribe => '转录音频';
+  String get local_captions_transcribe => '生成字幕…';
 
   @override
-  String get local_captions_translate => '翻译音频';
-
-  @override
-  String get local_captions_preparing => '正在准备设备端字幕…';
+  String get local_captions_preparing => '正在生成字幕…';
 
   @override
   String get local_captions_failed => '字幕生成失败。请从字幕菜单重试。';
@@ -7248,11 +7409,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '加载图库失败：$error';
-  }
-
-  @override
   String get scene_info_id => '场景ID';
 
   @override
@@ -7400,6 +7556,22 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '应用程序在锁定之前可以在后台停留多长时间。';
+
+  @override
+  String get settings_security_recents_preview => '最近任务预览';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近任务界面中的显示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隐藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
 
   @override
   String get settings_security_set_passcode => '设置密码';
@@ -8416,6 +8588,84 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_configure => '轉錄與翻譯';
 
   @override
+  String get local_captions_transcription => '轉寫';
+
+  @override
+  String get local_captions_translation => '翻譯';
+
+  @override
+  String get local_captions_transcribe_with => '轉寫方式';
+
+  @override
+  String get local_captions_translate_with => '翻譯方式';
+
+  @override
+  String get local_captions_engine_local => '本機';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 相容 API';
+
+  @override
+  String get local_captions_engine_subtitles => '略過（翻譯現有字幕）';
+
+  @override
+  String get local_captions_engine_off => '略過';
+
+  @override
+  String get local_captions_subtitle_input => '要翻譯的字幕';
+
+  @override
+  String get local_captions_subtitles_help => '不分析音訊，直接翻譯場景既有的字幕。';
+
+  @override
+  String get local_captions_remote_speech_help => '將音訊傳送到伺服器，而不使用已下載的語音模型。';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '將字幕文字傳送到聊天伺服器，而不使用已下載的翻譯模型。';
+
+  @override
+  String get local_captions_remote_source_required => '請選擇來源語言：已下載的翻譯模型需要它。';
+
+  @override
+  String get local_captions_remote_url => 'API 基礎 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 金鑰';
+
+  @override
+  String get local_captions_remote_speech_model => '轉錄模型';
+
+  @override
+  String get local_captions_remote_translation_model => '翻譯模型';
+
+  @override
+  String get local_captions_remote_translation_url => '翻譯 API 基礎 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '選填。留空則使用轉寫伺服器翻譯，也可填寫 llama.cpp 等聊天伺服器。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻譯 API 金鑰';
+
+  @override
+  String get local_captions_remote_invalid => '請輸入有效的 http(s) URL 和模型名稱。';
+
+  @override
+  String get local_captions_remote_check => '檢查伺服器';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '已連線 · $count 個模型';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '伺服器檢查失敗：$reason';
+  }
+
+  @override
   String get local_captions_source => '來源語言';
 
   @override
@@ -8584,11 +8834,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String get local_captions_title => '裝置端字幕';
+  String get local_captions_title => '產生的字幕';
 
   @override
   String get local_captions_help =>
-      '下載語音模型與相符的翻譯模型。音訊與文字僅在此裝置上處理。下載可能使用行動數據；啟動與跳轉後需要準備時間。';
+      '觀看時轉寫音訊或翻譯字幕，可在本機處理，也可透過 OpenAI 相容伺服器。下載可能耗用行動數據；開始播放與跳轉需要準備時間。';
 
   @override
   String get local_captions_speech_models => '語音模型';
@@ -8624,13 +8874,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get local_captions_mismatch => '請下載符合來源語言與輸出語言的翻譯模型。';
 
   @override
-  String get local_captions_transcribe => '轉錄音訊';
+  String get local_captions_transcribe => '產生字幕…';
 
   @override
-  String get local_captions_translate => '翻譯音訊';
-
-  @override
-  String get local_captions_preparing => '正在準備裝置端字幕…';
+  String get local_captions_preparing => '正在產生字幕…';
 
   @override
   String get local_captions_failed => '字幕產生失敗。請從字幕選單重試。';
@@ -11439,11 +11686,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '載入圖庫失敗：$error';
-  }
-
-  @override
   String get scene_info_id => '場景ID';
 
   @override
@@ -11591,6 +11833,22 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '應用程式在鎖定之前可以在背景停留多長時間。';
+
+  @override
+  String get settings_security_recents_preview => '最近使用的應用程式預覽';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'StashFlow 在 Android 最近使用的應用程式畫面中的顯示方式。';
+
+  @override
+  String get settings_security_recents_hidden => '隱藏';
+
+  @override
+  String get settings_security_recents_blurred => '模糊';
+
+  @override
+  String get settings_security_recents_normal => '正常';
 
   @override
   String get settings_security_set_passcode => '設定密碼';

@@ -8,7 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'package:graphql/client.dart' as gql;
 import 'package:stash_app_flutter/features/performers/data/repositories/graphql_performer_repository.dart';
 import 'package:stash_app_flutter/features/performers/presentation/providers/performer_list_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_performer.dart';
@@ -52,11 +54,11 @@ class _SlowSaveRepository extends MockGraphQLSceneRepository {
 }
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   testWidgets('ToolsPage links to Scene Tagger subpage', (tester) async {
@@ -451,9 +453,19 @@ void main() {
     iconButton.onPressed!();
     await tester.pumpAndSettle();
 
-    expect(router.routeInformationProvider.value.uri.path, '/scene/scene-a');
+    expect(router.state.uri.path, '/scene/scene-a');
     expect(find.text('Scene details scene-a'), findsOneWidget);
     expect(find.text('Scene list target'), findsNothing);
+
+    // Back returns to the same page, which keeps its scraped results.
+    final finds = repo.lastFindScenesPage;
+    final page = tester.state(
+      find.byType(SceneTaggerPage, skipOffstage: false),
+    );
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(SceneTaggerPage)), same(page));
+    expect(repo.lastFindScenesPage, finds);
   });
 
   testWidgets(
@@ -1087,6 +1099,43 @@ void main() {
     },
   );
 
+  testWidgets('a late save cannot remove a new match for the same scene', (
+    tester,
+  ) async {
+    final repo = _SlowSaveRepository()
+      ..setData([toolTaggerScene(id: 'a', title: 'Local')])
+      ..scrapedScenesBySceneId['a'] = [const ScrapedScene(title: 'First')];
+    await _pumpSceneTagger(
+      tester,
+      prefs: prefs,
+      repo: repo,
+      stashBoxes: [
+        StashBoxEndpoint(name: 'Box', endpoint: 'https://box.test/graphql'),
+      ],
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start tagging'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply'));
+    await tester.pump();
+
+    repo.scrapedScenesBySceneId['a'] = [const ScrapedScene(title: 'Second')];
+    await tester.tap(find.text('Start tagging'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Second'), findsOneWidget);
+
+    repo.pending.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Second'), findsOneWidget);
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(repo.savedScrapedScenes.map((save) => save.scraped.title), [
+      'First',
+      'Second',
+    ]);
+  });
+
   testWidgets('SceneTaggerPage skip removes the item from the list', (
     tester,
   ) async {
@@ -1354,7 +1403,7 @@ void main() {
 
 Future<void> _pumpSceneTagger(
   WidgetTester tester, {
-  required SharedPreferences prefs,
+  required SharedPreferencesWithCache prefs,
   required MockGraphQLSceneRepository repo,
   required List<StashBoxEndpoint> stashBoxes,
   GraphQLPerformerRepository? performers,

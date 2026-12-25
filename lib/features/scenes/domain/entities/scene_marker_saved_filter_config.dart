@@ -13,31 +13,22 @@ class SceneMarkerSavedFilterConfig
     super.perPage,
   }) : super(filterMode: 'SCENE_MARKERS');
 
-  factory SceneMarkerSavedFilterConfig.fromServerPayload({
-    required String id,
-    required String name,
+  SceneMarkerSavedFilterConfig.fromServerPayload({
+    required String super.id,
+    required super.name,
     Object? findFilter,
     Object? objectFilter,
-  }) {
-    final payload = savedFilterReadPayload(
-      findFilter: findFilter,
-      objectFilter: objectFilter,
-      emptyFilter: const SceneMarkerFilter(),
-      fromJson: SceneMarkerFilter.fromJson,
-      serverToLocalKeys: _serverToLocalKeys,
-      criterionTypes: _criterionTypes,
-    );
-
-    return SceneMarkerSavedFilterConfig(
-      id: id,
-      name: name,
-      searchQuery: payload.searchQuery,
-      sort: payload.sort,
-      descending: payload.descending,
-      perPage: payload.perPage,
-      filter: payload.filter,
-    );
-  }
+  }) : super.fromPayload(
+         filterMode: 'SCENE_MARKERS',
+         payload: savedFilterReadPayload(
+           findFilter: findFilter,
+           objectFilter: objectFilter,
+           emptyFilter: const SceneMarkerFilter(),
+           fromJson: SceneMarkerFilter.fromJson,
+           serverToLocalKeys: _serverToLocalKeys,
+           criterionTypes: _criterionTypes,
+         ),
+       );
 
   factory SceneMarkerSavedFilterConfig.fromRaw(Map<String, dynamic> raw) {
     return SceneMarkerSavedFilterConfig.fromServerPayload(
@@ -49,22 +40,11 @@ class SceneMarkerSavedFilterConfig
   }
 
   @override
-  Map<String, dynamic> toSaveInput() {
-    return savedFilterBuildInput(
-      id: id,
-      mode: filterMode,
-      name: name,
-      searchQuery: searchQuery,
-      sort: sort,
-      descending: descending,
-      perPage: perPage,
-      objectFilter: savedFilterToServerObjectFilter(
-        localJson: filter.toJson(),
-        localToServerKeys: _localToServerKeys,
-        criterionTypes: _criterionTypes,
-      ),
-    );
-  }
+  Map<String, dynamic> toSaveInput() => buildSaveInput(
+    filterJson: filter.toJson(),
+    localToServerKeys: _localToServerKeys,
+    criterionTypes: _criterionTypes,
+  );
 
   static const _localToServerKeys = {
     'sceneTags': 'scene_tags',

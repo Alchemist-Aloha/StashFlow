@@ -47,6 +47,96 @@ class AppLocalizationsEn extends AppLocalizations {
   String get local_captions_configure => 'Transcription and translation';
 
   @override
+  String get local_captions_transcription => 'Transcription';
+
+  @override
+  String get local_captions_translation => 'Translation';
+
+  @override
+  String get local_captions_transcribe_with => 'Transcribe with';
+
+  @override
+  String get local_captions_translate_with => 'Translate with';
+
+  @override
+  String get local_captions_engine_local => 'On device';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI-compatible API';
+
+  @override
+  String get local_captions_engine_subtitles =>
+      'Skip – translate existing subtitles';
+
+  @override
+  String get local_captions_engine_off => 'Skip';
+
+  @override
+  String get local_captions_subtitle_input => 'Subtitle to translate';
+
+  @override
+  String get local_captions_subtitles_help =>
+      'Translation reads a subtitle the scene already has instead of listening to the audio.';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      'Sends audio to the server instead of using a downloaded speech model.';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      'Sends subtitle text to a chat server instead of using downloaded translation models.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      'Choose the source language: downloaded translation models need it.';
+
+  @override
+  String get local_captions_remote_url => 'API base URL';
+
+  @override
+  String get local_captions_remote_key => 'API key';
+
+  @override
+  String get local_captions_remote_speech_model => 'Transcription model';
+
+  @override
+  String get local_captions_remote_translation_model => 'Translation model';
+
+  @override
+  String get local_captions_remote_translation_url =>
+      'Translation API base URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      'Optional. Leave empty to translate on the transcription server, or enter a chat server such as llama.cpp.';
+
+  @override
+  String get local_captions_remote_translation_key => 'Translation API key';
+
+  @override
+  String get local_captions_remote_invalid =>
+      'Enter a valid http(s) URL and model names.';
+
+  @override
+  String get local_captions_remote_check => 'Check server';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count models',
+      one: '1 model',
+    );
+    return 'Connected · $_temp0';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'Server check failed: $reason';
+  }
+
+  @override
   String get local_captions_source => 'Source language';
 
   @override
@@ -217,11 +307,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => 'On-device subtitles';
+  String get local_captions_title => 'Generated captions';
 
   @override
   String get local_captions_help =>
-      'Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.';
+      'Transcribe audio or translate subtitles while you watch, on this device or through an OpenAI-compatible server. Downloads may use mobile data; starting and seeking need preparation time.';
 
   @override
   String get local_captions_speech_models => 'Speech models';
@@ -259,13 +349,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Download a translation model matching the source and output languages.';
 
   @override
-  String get local_captions_transcribe => 'Transcribe audio';
+  String get local_captions_transcribe => 'Generate captions…';
 
   @override
-  String get local_captions_translate => 'Translate audio';
-
-  @override
-  String get local_captions_preparing => 'Preparing on-device subtitles…';
+  String get local_captions_preparing => 'Generating captions…';
 
   @override
   String get local_captions_failed =>
@@ -3173,11 +3260,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'Failed to load galleries: $error';
-  }
-
-  @override
   String get scene_info_id => 'Scene ID';
 
   @override
@@ -3328,6 +3410,22 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       'How long the app can stay in background before locking.';
+
+  @override
+  String get settings_security_recents_preview => 'Recent apps preview';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'What Android shows for StashFlow on the recent apps screen.';
+
+  @override
+  String get settings_security_recents_hidden => 'Hidden';
+
+  @override
+  String get settings_security_recents_blurred => 'Blurred';
+
+  @override
+  String get settings_security_recents_normal => 'Normal';
 
   @override
   String get settings_security_set_passcode => 'Set passcode';

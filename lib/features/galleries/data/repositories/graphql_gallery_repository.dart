@@ -17,10 +17,6 @@ class GraphQLGalleryRepository {
 
   GraphQLGalleryRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('http://localhost:9999/graphql');
-
   Gallery _mapGallery(Map<String, dynamic> json) {
     final performers = (json['performers'] as List<dynamic>? ?? const [])
         .whereType<Map<String, dynamic>>()
@@ -29,7 +25,7 @@ class GraphQLGalleryRepository {
             ...performer,
             'image_path': resolveGraphqlMediaUrl(
               rawUrl: performer['image_path']?.toString(),
-              graphqlEndpoint: _graphqlEndpoint,
+              graphqlEndpoint: _client.endpoint,
             ),
           },
         )

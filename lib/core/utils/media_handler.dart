@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:audio_service/audio_service.dart';
 
+/// Process-wide OS media session installed at startup when supported.
+StashMediaHandler? mediaHandler;
+
 /// A bridge between the application's video players and the system media session.
 ///
 /// [StashMediaHandler] uses the `audio_service` package to:

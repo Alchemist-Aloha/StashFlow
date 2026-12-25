@@ -13,13 +13,9 @@ class GraphQLGroupRepository {
 
   GraphQLGroupRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('http://localhost:9999/graphql');
-
   String? _resolve(Object? rawUrl) => resolveGraphqlMediaUrl(
     rawUrl: rawUrl?.toString(),
-    graphqlEndpoint: _graphqlEndpoint,
+    graphqlEndpoint: _client.endpoint,
   );
 
   /// Maps a group payload, resolving every image URL against the configured

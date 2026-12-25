@@ -102,10 +102,8 @@ class GraphQLPerformerRepository {
     });
   }
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('https://localhost/graphql');
   Future<List<Performer>> findPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -113,107 +111,25 @@ class GraphQLPerformerRepository {
     bool descending = true,
     PerformerFilter? performerFilter,
   }) async {
-    QueryResult<Query$FindPerformers>? result;
-    String? effectiveSort = sort == 'scene_count' ? 'scenes_count' : sort;
-
-    result = await _runFindPerformers(
+    final result = await _runFindPerformers(
+      ids: ids,
       page: page,
       perPage: perPage,
       filter: filter,
-      sort: effectiveSort,
+      sort: sort == 'scene_count' ? 'scenes_count' : sort,
       descending: descending,
       performerFilter: performerFilter,
     );
 
-    // Some servers may still use scene_count; retry if scenes_count is rejected.
-    if (result.hasException &&
-        effectiveSort == 'scenes_count' &&
-        _isInvalidSort(result.exception!, 'scenes_count')) {
-      effectiveSort = 'scene_count';
-      result = await _runFindPerformers(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: effectiveSort,
-        descending: descending,
-        performerFilter: performerFilter,
-      );
-    }
-
-    final shouldLocalSortBySceneCount =
-        (sort == 'scene_count' || sort == 'scenes_count') &&
-        result.hasException &&
-        (_isInvalidSort(result.exception!, 'scenes_count') ||
-            _isInvalidSort(result.exception!, 'scene_count'));
-
-    if (shouldLocalSortBySceneCount) {
-      result = await _runFindPerformers(
-        page: page,
-        perPage: perPage,
-        filter: filter,
-        sort: null,
-        descending: descending,
-        performerFilter: performerFilter,
-      );
-    }
-
     validateGraphQLResult(result);
 
-    final performers = result.parsedData!.findPerformers.performers
-        .map(
-          (p) => Performer(
-            id: p.id,
-            name: p.name,
-            disambiguation: p.disambiguation,
-            urls: p.urls ?? [],
-            gender: p.gender?.name,
-            birthdate: p.birthdate,
-            ethnicity: p.ethnicity,
-            country: p.country,
-            eyeColor: p.eye_color,
-            heightCm: p.height_cm,
-            measurements: p.measurements,
-            fakeTits: p.fake_tits,
-            penisLength: p.penis_length,
-            circumcised: p.circumcised?.name,
-            careerStart: null,
-            careerEnd: null,
-            tattoos: p.tattoos,
-            piercings: p.piercings,
-            aliasList: p.alias_list,
-            favorite: p.favorite,
-            imagePath: resolveGraphqlMediaUrl(
-              rawUrl: p.image_path,
-              graphqlEndpoint: _graphqlEndpoint,
-            ),
-            sceneCount: p.scene_count,
-            imageCount: p.image_count,
-            galleryCount: p.gallery_count,
-            groupCount: p.group_count,
-            rating100: p.rating100,
-            details: p.details,
-            deathDate: p.death_date,
-            hairColor: p.hair_color,
-            weight: p.weight,
-            tagIds: p.tags.map((t) => t.id).toList(),
-            tagNames: p.tags.map((t) => t.name).toList(),
-          ),
-        )
+    return result.parsedData!.findPerformers.performers
+        .map(_mapPerformer)
         .toList();
-
-    if ((sort == 'scene_count' || sort == 'scenes_count') &&
-        shouldLocalSortBySceneCount) {
-      performers.sort(
-        (a, b) => descending
-            ? b.sceneCount.compareTo(a.sceneCount)
-            : a.sceneCount.compareTo(b.sceneCount),
-      );
-    }
-
-    return performers;
   }
 
   Future<QueryResult<Query$FindPerformers>> _runFindPerformers({
+    List<String>? ids,
     int? page,
     int? perPage,
     String? filter,
@@ -275,6 +191,7 @@ class GraphQLPerformerRepository {
             ? FetchPolicy.noCache
             : FetchPolicy.networkOnly,
         variables: Variables$Query$FindPerformers(
+          ids: ids,
           filter: Input$FindFilterType(
             q: filter ?? performerFilter?.searchQuery,
             page: page,
@@ -287,14 +204,6 @@ class GraphQLPerformerRepository {
           performer_filter: inputFilter,
         ),
       ),
-    );
-  }
-
-  bool _isInvalidSort(OperationException exception, String attemptedSort) {
-    return exception.graphqlErrors.any(
-      (e) =>
-          e.message.contains('invalid sort') &&
-          e.message.contains(attemptedSort),
     );
   }
 
@@ -339,47 +248,50 @@ class GraphQLPerformerRepository {
     );
   }
 
+  Performer _mapPerformer(Fragment$PerformerData p) => Performer(
+    id: p.id,
+    name: p.name,
+    disambiguation: p.disambiguation,
+    urls: p.urls ?? [],
+    gender: p.gender?.name,
+    birthdate: p.birthdate,
+    ethnicity: p.ethnicity,
+    country: p.country,
+    eyeColor: p.eye_color,
+    heightCm: p.height_cm,
+    measurements: p.measurements,
+    fakeTits: p.fake_tits,
+    penisLength: p.penis_length,
+    circumcised: p.circumcised?.name,
+    tattoos: p.tattoos,
+    piercings: p.piercings,
+    aliasList: p.alias_list,
+    favorite: p.favorite,
+    imagePath: resolveGraphqlMediaUrl(
+      rawUrl: p.image_path,
+      graphqlEndpoint: _client.endpoint,
+    ),
+    sceneCount: p.scene_count,
+    imageCount: p.image_count,
+    galleryCount: p.gallery_count,
+    groupCount: p.group_count,
+    rating100: p.rating100,
+    details: p.details,
+    deathDate: p.death_date,
+    hairColor: p.hair_color,
+    weight: p.weight,
+    tagIds: p.tags.map((t) => t.id).toList(),
+    tagNames: p.tags.map((t) => t.name).toList(),
+  );
+
   Performer _mapPerformerDetail(
     Fragment$PerformerDetailCore p, {
     required String? careerStart,
     required String? careerEnd,
   }) {
-    return Performer(
-      id: p.id,
-      name: p.name,
-      disambiguation: p.disambiguation,
-      urls: p.urls ?? [],
-      gender: p.gender?.name,
-      birthdate: p.birthdate,
-      ethnicity: p.ethnicity,
-      country: p.country,
-      eyeColor: p.eye_color,
-      heightCm: p.height_cm,
-      measurements: p.measurements,
-      fakeTits: p.fake_tits,
-      penisLength: p.penis_length,
-      circumcised: p.circumcised?.name,
+    return _mapPerformer(p).copyWith(
       careerStart: careerStart,
       careerEnd: careerEnd,
-      tattoos: p.tattoos,
-      piercings: p.piercings,
-      aliasList: p.alias_list,
-      favorite: p.favorite,
-      imagePath: resolveGraphqlMediaUrl(
-        rawUrl: p.image_path,
-        graphqlEndpoint: _graphqlEndpoint,
-      ),
-      sceneCount: p.scene_count,
-      imageCount: p.image_count,
-      galleryCount: p.gallery_count,
-      groupCount: p.group_count,
-      rating100: p.rating100,
-      details: p.details,
-      deathDate: p.death_date,
-      hairColor: p.hair_color,
-      weight: p.weight,
-      tagIds: p.tags.map((t) => t.id).toList(),
-      tagNames: p.tags.map((t) => t.name).toList(),
       oCounter: p.o_counter,
       customFields: p.custom_fields,
       stashIds: [

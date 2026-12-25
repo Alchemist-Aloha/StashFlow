@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
-import 'package:stash_app_flutter/core/presentation/providers/related_entities_provider.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/providers/related_entities_provider.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/section_header.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
@@ -224,6 +226,138 @@ void main() {
       expect(find.widgetWithText(SectionHeader, 'Media'), findsNothing);
       expect(failed, findsNothing);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  final loads = <Completer<void>>[];
+  Future<T> later<T>(T value) {
+    loads.add(Completer<void>());
+    return loads.last.future.then((_) => value);
+  }
+
+  for (final (name, route, details, listed) in [
+    (
+      'performer',
+      '/performers/performer/owner',
+      performerDetailsProvider('owner')
+          .overrideWith((ref) => later(performer.copyWith(name: 'Loaded'))),
+      performer as Object,
+    ),
+    (
+      'studio',
+      '/studios/studio/owner',
+      studioDetailsProvider('owner')
+          .overrideWith((ref) => later(studio.copyWith(name: 'Loaded'))),
+      studio,
+    ),
+    (
+      'tag',
+      '/tags/tag/owner',
+      tagDetailsProvider('owner')
+          .overrideWith((ref) => later(tag.copyWith(name: 'Loaded'))),
+      tag,
+    ),
+    (
+      'group',
+      '/groups/group/owner',
+      groupDetailsProvider('owner').overrideWith(
+        (ref) => later(const Group(id: 'owner', name: 'Loaded', sceneCount: 1)),
+      ),
+      const Group(id: 'owner', name: 'Owner', sceneCount: 1),
+    ),
+  ]) {
+    testWidgets('$name shows the list entry it was opened from', (
+      tester,
+    ) async {
+      loads.clear();
+      tester.view.physicalSize = const Size(1000, 2000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Object? edited;
+      await pumpTestWidget(
+        tester,
+        overrides: [
+          details,
+          entityMediaPreviewProvider.overrideWith((ref, _) => []),
+          entityGalleryPreviewProvider.overrideWith((ref, _) => []),
+          entityImagePreviewProvider.overrideWith((ref, _) => []),
+          relatedEntitiesProvider.overrideWith(
+            (ref, query) => [
+              (
+                id: 'owner',
+                title: 'Open',
+                subtitle: null,
+                imagePath: null,
+                route: route,
+                entity: listed,
+              ),
+            ],
+          ),
+        ],
+        child: const Scaffold(
+          body: RelatedEntitiesSection(
+            title: 'Related',
+            fallbackIcon: Icons.link,
+            query: (
+              kind: RelatedEntityKind.groups,
+              owner: RelatedEntityOwner.tag,
+              id: '1',
+            ),
+          ),
+        ),
+        routes: [
+          GoRoute(
+            path: route,
+            builder: (_, state) => switch (state.extra) {
+              final Performer copy => PerformerDetailsPage(
+                performerId: 'owner',
+                listCopy: copy,
+              ),
+              final Studio copy => StudioDetailsPage(
+                studioId: 'owner',
+                listCopy: copy,
+              ),
+              final Tag copy => TagDetailsPage(tagId: 'owner', listCopy: copy),
+              final Group copy => GroupDetailsPage(
+                groupId: 'owner',
+                listCopy: copy,
+              ),
+              _ => const SizedBox(),
+            },
+            routes: [
+              GoRoute(
+                path: 'edit',
+                builder: (_, state) {
+                  edited = state.extra;
+                  return const Text('Editor');
+                },
+              ),
+            ],
+          ),
+        ],
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      expect(loads.single.isCompleted, isFalse);
+      expect(find.text('Owner'), findsOneWidget);
+
+      final edit = find.byKey(Key('${name}_action_edit'));
+      final editable = edit.evaluate().isNotEmpty;
+      if (editable) {
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        expect(edited, isNull, reason: 'the entry lacks fields to edit');
+      }
+
+      loads.single.complete();
+      await tester.pumpAndSettle();
+      if (editable) {
+        expect((edited as dynamic).name, 'Loaded');
+      } else {
+        expect(find.text('Loaded'), findsOneWidget);
+        expect(find.text('Owner'), findsNothing);
+      }
     });
   }
 }

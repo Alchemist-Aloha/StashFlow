@@ -45,6 +45,86 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_configure => '받아쓰기 및 번역';
 
   @override
+  String get local_captions_transcription => '전사';
+
+  @override
+  String get local_captions_translation => '번역';
+
+  @override
+  String get local_captions_transcribe_with => '전사 방식';
+
+  @override
+  String get local_captions_translate_with => '번역 방식';
+
+  @override
+  String get local_captions_engine_local => '이 기기';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 호환 API';
+
+  @override
+  String get local_captions_engine_subtitles => '건너뛰기 – 기존 자막 번역';
+
+  @override
+  String get local_captions_engine_off => '건너뛰기';
+
+  @override
+  String get local_captions_subtitle_input => '번역할 자막';
+
+  @override
+  String get local_captions_subtitles_help => '오디오를 분석하지 않고 장면의 기존 자막을 번역합니다.';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      '다운로드한 음성 모델 대신 오디오를 서버로 보냅니다.';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      '다운로드한 번역 모델 대신 자막 텍스트를 채팅 서버로 보냅니다.';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '원본 언어를 선택하세요. 다운로드한 번역 모델에 필요합니다.';
+
+  @override
+  String get local_captions_remote_url => 'API 기본 URL';
+
+  @override
+  String get local_captions_remote_key => 'API 키';
+
+  @override
+  String get local_captions_remote_speech_model => '받아쓰기 모델';
+
+  @override
+  String get local_captions_remote_translation_model => '번역 모델';
+
+  @override
+  String get local_captions_remote_translation_url => '번역 API 기본 URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '선택 사항입니다. 비워 두면 전사 서버에서 번역하며, llama.cpp 같은 채팅 서버를 입력할 수도 있습니다.';
+
+  @override
+  String get local_captions_remote_translation_key => '번역 API 키';
+
+  @override
+  String get local_captions_remote_invalid => '올바른 http(s) URL과 모델 이름을 입력하세요.';
+
+  @override
+  String get local_captions_remote_check => '서버 확인';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '연결됨 · 모델 $count개';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return '서버 확인 실패: $reason';
+  }
+
+  @override
   String get local_captions_source => '원본 언어';
 
   @override
@@ -214,11 +294,11 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '기기 내 자막';
+  String get local_captions_title => '생성 자막';
 
   @override
   String get local_captions_help =>
-      '음성 모델과 호환되는 번역 모델을 다운로드하세요. 오디오와 텍스트는 이 기기에만 남습니다. 다운로드 시 모바일 데이터가 사용될 수 있으며 시작과 탐색 후 준비 시간이 필요합니다.';
+      '시청 중에 오디오를 전사하거나 자막을 번역합니다. 이 기기 또는 OpenAI 호환 서버에서 처리합니다. 다운로드에 모바일 데이터가 사용될 수 있으며 시작과 탐색에는 준비 시간이 필요합니다.';
 
   @override
   String get local_captions_speech_models => '음성 모델';
@@ -255,13 +335,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get local_captions_mismatch => '원본 언어와 출력 언어에 맞는 번역 모델을 다운로드하세요.';
 
   @override
-  String get local_captions_transcribe => '오디오 받아쓰기';
+  String get local_captions_transcribe => '자막 생성…';
 
   @override
-  String get local_captions_translate => '오디오 번역';
-
-  @override
-  String get local_captions_preparing => '기기 내 자막 준비 중…';
+  String get local_captions_preparing => '자막 생성 중…';
 
   @override
   String get local_captions_failed => '자막 생성에 실패했습니다. 자막 메뉴에서 다시 시도하세요.';
@@ -3096,11 +3173,6 @@ class AppLocalizationsKo extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return '갤러리 로드 실패: $error';
-  }
-
-  @override
   String get scene_info_id => '장면 ID';
 
   @override
@@ -3251,6 +3323,22 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       '앱이 잠기기 전에 백그라운드에 머무를 수 있는 시간입니다.';
+
+  @override
+  String get settings_security_recents_preview => '최근 앱 미리보기';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Android 최근 앱 화면에 StashFlow를 표시하는 방식입니다.';
+
+  @override
+  String get settings_security_recents_hidden => '숨김';
+
+  @override
+  String get settings_security_recents_blurred => '흐리게';
+
+  @override
+  String get settings_security_recents_normal => '일반';
 
   @override
   String get settings_security_set_passcode => '비밀번호 설정';

@@ -53,6 +53,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Check architecture boundaries
+        run: dart scripts/check_architecture.dart
+
       - name: Run build_runner
         run: dart run build_runner build
 
@@ -83,11 +86,34 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v7
 
+      # The fixture verifier fetches Stash's absolute media URLs before Flutter
+      # starts. Forward its public port until the dev proxy takes over.
+      - name: Forward the browser origin for fixture verification
+        id: forward
+        run: |
+          node -e '
+            const net = require("node:net");
+            net.createServer(client => {
+              const server = net.connect(9999, "127.0.0.1");
+              client.on("error", () => server.destroy());
+              server.on("error", () => client.destroy());
+              client.pipe(server).pipe(client);
+            }).listen(8099, "127.0.0.1");
+          ' > "$RUNNER_TEMP/stash-forward.log" 2>&1 &
+          echo "pid=$!" >> "$GITHUB_OUTPUT"
+
       - name: Start seeded Stash server
         id: stash
         uses: Alchemist-Aloha/stash-test-server@v2
+        env:
+          # Flutter's proxy rewrites Host to the private upstream address.
+          STASH_EXTERNAL_HOST: http://localhost:8099
         with:
           stash-version: ${{ inputs.stash-version }}
+
+      - name: Release the browser port for Flutter
+        if: always() && steps.forward.outputs.pid != ''
+        run: kill "${{ steps.forward.outputs.pid }}"
 
       # The fixture has no AVIF or JPEG XL images; the browser must decode both.
       - name: Seed AVIF and JPEG XL images

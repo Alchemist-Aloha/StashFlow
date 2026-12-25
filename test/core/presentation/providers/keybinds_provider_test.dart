@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/providers/keybinds_provider.dart';
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() => seedPreferences({}));
 
   test('uses common navigation and media defaults', () {
     final binds = Keybinds.defaultBinds;
@@ -117,7 +119,7 @@ void main() {
         .read(keybindsProvider.notifier)
         .unbind(KeybindAction.resetSpeed);
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final saved = json.decode(prefs.getString('desktop_keybinds')!);
     expect(saved, containsPair(KeybindAction.resetSpeed.name, null));
   });

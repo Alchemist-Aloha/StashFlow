@@ -9,10 +9,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/utils/responsive.dart';
-import '../../../scenes/data/local_captions/caption_model_catalog.dart';
-import '../../../scenes/data/local_captions/local_caption_model.dart';
-import '../../../scenes/presentation/providers/local_caption_settings.dart';
-import '../../../scenes/presentation/widgets/local_caption_labels.dart';
+
+import 'package:offline_video_captions/offline_video_captions.dart';
+
+import '../../../playback/presentation/providers/local_caption_settings.dart';
+import '../../../playback/presentation/widgets/local_caption_labels.dart';
 
 /// An anchored searchable catalog, with explicit inspection and download actions.
 class CaptionModelPicker extends ConsumerStatefulWidget {

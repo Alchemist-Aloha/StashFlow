@@ -44,6 +44,86 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_configure => '文字起こしと翻訳';
 
   @override
+  String get local_captions_transcription => '文字起こし';
+
+  @override
+  String get local_captions_translation => '翻訳';
+
+  @override
+  String get local_captions_transcribe_with => '文字起こしの方法';
+
+  @override
+  String get local_captions_translate_with => '翻訳の方法';
+
+  @override
+  String get local_captions_engine_local => 'この端末';
+
+  @override
+  String get local_captions_engine_api => 'OpenAI 互換 API';
+
+  @override
+  String get local_captions_engine_subtitles => 'スキップ（既存の字幕を翻訳）';
+
+  @override
+  String get local_captions_engine_off => 'スキップ';
+
+  @override
+  String get local_captions_subtitle_input => '翻訳する字幕';
+
+  @override
+  String get local_captions_subtitles_help => '音声を解析せず、シーンにある字幕を翻訳します。';
+
+  @override
+  String get local_captions_remote_speech_help =>
+      'ダウンロード済みの音声モデルの代わりに、音声をサーバーに送信します。';
+
+  @override
+  String get local_captions_remote_translate_help =>
+      'ダウンロード済みの翻訳モデルの代わりに、字幕テキストをチャットサーバーに送信します。';
+
+  @override
+  String get local_captions_remote_source_required =>
+      '入力言語を選んでください。ダウンロード済みの翻訳モデルに必要です。';
+
+  @override
+  String get local_captions_remote_url => 'API ベース URL';
+
+  @override
+  String get local_captions_remote_key => 'API キー';
+
+  @override
+  String get local_captions_remote_speech_model => '文字起こしモデル';
+
+  @override
+  String get local_captions_remote_translation_model => '翻訳モデル';
+
+  @override
+  String get local_captions_remote_translation_url => '翻訳 API のベース URL';
+
+  @override
+  String get local_captions_remote_translation_url_help =>
+      '任意。空欄にすると文字起こしサーバーで翻訳します。llama.cpp などのチャットサーバーも指定できます。';
+
+  @override
+  String get local_captions_remote_translation_key => '翻訳 API キー';
+
+  @override
+  String get local_captions_remote_invalid => '有効な http(s) URL とモデル名を入力してください。';
+
+  @override
+  String get local_captions_remote_check => 'サーバーを確認';
+
+  @override
+  String local_captions_remote_check_ok(int count) {
+    return '接続済み · $count 個のモデル';
+  }
+
+  @override
+  String local_captions_remote_check_failed(String reason) {
+    return 'サーバーの確認に失敗しました: $reason';
+  }
+
+  @override
   String get local_captions_source => '入力言語';
 
   @override
@@ -212,11 +292,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get local_captions_title => '端末内字幕';
+  String get local_captions_title => '生成字幕';
 
   @override
   String get local_captions_help =>
-      '音声モデルと対応する翻訳モデルをダウンロードします。音声とテキストはこの端末内に留まります。ダウンロードにはモバイルデータが使われる場合があり、開始時とシーク後には準備時間が必要です。';
+      '視聴中に音声を文字起こししたり字幕を翻訳したりします。この端末または OpenAI 互換サーバーで処理します。ダウンロードにモバイルデータを使う場合があり、開始やシークには準備時間がかかります。';
 
   @override
   String get local_captions_speech_models => '音声モデル';
@@ -253,13 +333,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get local_captions_mismatch => '入力言語と出力言語に対応する翻訳モデルをダウンロードしてください。';
 
   @override
-  String get local_captions_transcribe => '音声を書き起こす';
+  String get local_captions_transcribe => '字幕を生成…';
 
   @override
-  String get local_captions_translate => '音声を翻訳';
-
-  @override
-  String get local_captions_preparing => '端末内字幕を準備中…';
+  String get local_captions_preparing => '字幕を生成中…';
 
   @override
   String get local_captions_failed => '字幕の生成に失敗しました。字幕メニューから再試行してください。';
@@ -3097,11 +3174,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String details_failed_load_galleries(String error) {
-    return 'ギャラリーの読み込みに失敗しました: $error';
-  }
-
-  @override
   String get scene_info_id => 'シーンID';
 
   @override
@@ -3252,6 +3324,22 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_security_background_lock_timer_subtitle =>
       'アプリがロックされるまでにバックグラウンドに留まることができる時間。';
+
+  @override
+  String get settings_security_recents_preview => '最近使ったアプリのプレビュー';
+
+  @override
+  String get settings_security_recents_preview_subtitle =>
+      'Android の最近使ったアプリ画面での StashFlow の表示方法。';
+
+  @override
+  String get settings_security_recents_hidden => '非表示';
+
+  @override
+  String get settings_security_recents_blurred => 'ぼかし';
+
+  @override
+  String get settings_security_recents_normal => '通常';
 
   @override
   String get settings_security_set_passcode => 'パスコードを設定する';

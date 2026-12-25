@@ -1,17 +1,18 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/local_caption_model.dart';
-import 'package:stash_app_flutter/features/scenes/data/local_captions/caption_options.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stash_app_flutter/core/data/app_config/app_config_settings_registry.dart';
+import 'package:offline_video_captions/offline_video_captions.dart';
+
+import '../../../support/preferences_fixture.dart';
+
+import 'package:stash_app_flutter/app/composition/app_config_settings_registry.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const registry = AppConfigSettingsRegistry();
 
   test('exports only explicitly managed settings', () async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'app_theme_mode': 'dark',
       'app_font_family': 'jetbrains_mono',
       'show_random_navigation': true,
@@ -30,7 +31,7 @@ void main() {
       'secure_fallback_profile_x_api_key': 'secret',
       'unknown': 'internal',
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     expect(await registry.read(prefs), {
       'app_theme_mode': 'dark',
       'app_font_family': 'jetbrains_mono',
@@ -52,8 +53,8 @@ void main() {
   test(
     'model snapshots and inference options survive configuration backup',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final legacy = LocalCaptionModel.find('zipformer-en')!;
       const repo = 'test/sherpa-onnx-streaming-zipformer-en';
       final id = LocalCaptionModel.snapshotId(repo, legacy.revision, false);
@@ -76,8 +77,8 @@ void main() {
   );
 
   test('validates types and constrained values before replacement', () async {
-    SharedPreferences.setMockInitialValues({'app_theme_mode': 'light'});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({'app_theme_mode': 'light'});
+    final prefs = await openPreferences();
     for (final invalid in <Map<String, Object>>[
       {'app_theme_mode': 1},
       {'app_theme_mode': 'neon'},
@@ -117,14 +118,14 @@ void main() {
   test(
     'full replacement removes absent managed keys and preserves unmanaged',
     () async {
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_theme_mode': 'dark',
         'show_random_navigation': false,
         'video_mpv_vo': 'gpu',
         'video_mpv_hwdec': 'no',
         'search_history_scenes': ['keep'],
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       await registry.replace(prefs, {'app_theme_mode': 'light'});
       expect(prefs.getString('app_theme_mode'), 'light');
       expect(prefs.containsKey('show_random_navigation'), isFalse);
@@ -135,8 +136,8 @@ void main() {
   );
 
   test('mpv rendering preferences and config round-trip in backups', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final settings = <String, Object>{
       'video_mpv_vo': 'gpu-next',
       'video_mpv_interpolation': 'yes',
@@ -161,8 +162,8 @@ void main() {
   });
 
   test('scene playback progress preference round-trips in backups', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     await registry.replace(prefs, {'show_scene_playback_progress': false});
     expect(await registry.read(prefs), {'show_scene_playback_progress': false});
     expect(
@@ -177,8 +178,8 @@ void main() {
   test(
     'scene metadata visibility and default collapse round-trip together',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       const settings = {
         'show_scene_metadata_section': false,
         'hide_scene_technical_metadata': false,
@@ -191,8 +192,8 @@ void main() {
   test(
     'audio focus preference round-trips and rejects invalid backup values',
     () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       await registry.replace(prefs, {'video_respect_audio_focus': false});
       expect(await registry.read(prefs), {'video_respect_audio_focus': false});
       expect(

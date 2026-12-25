@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/providers/list_scroll_controller_provider.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/router.dart';
@@ -26,7 +28,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           'navigation_tabs_config': jsonEncode([
             const NavigationTab(type: NavigationTabType.performers).toJson(),
             NavigationTab(
@@ -44,7 +46,7 @@ void main() {
               NavigationTab(type: type, visible: false).toJson(),
           ]),
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         await pumpTestWidget(
           tester,
           prefs: prefs,

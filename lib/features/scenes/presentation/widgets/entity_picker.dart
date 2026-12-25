@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/utils/l10n_extensions.dart';
@@ -40,6 +42,7 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
   final Set<String> _selectedIds = {};
   final Map<String, T> _selectedEntities = {};
   late Future<List<dynamic>> _itemsFuture;
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -52,6 +55,7 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -85,7 +89,13 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
                 ),
                 border: const OutlineInputBorder(),
               ),
-              onChanged: _updateQuery,
+              onChanged: (query) {
+                _searchDebounce?.cancel();
+                _searchDebounce = Timer(
+                  const Duration(milliseconds: 250),
+                  () => _updateQuery(query),
+                );
+              },
             ),
             const SizedBox(height: 16),
             Expanded(
@@ -174,6 +184,7 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
   }
 
   void _updateQuery(String query) {
+    _searchDebounce?.cancel();
     setState(() {
       _itemsFuture = _loadItems(query);
     });
@@ -217,7 +228,7 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
   Future<List<dynamic>> _loadWithSelection(
     Future<List<dynamic>> Function() load,
   ) async {
-    await Future.wait(_selectedIds.map(_ensureSelectedEntity));
+    await _loadSelectedEntities();
     final loaded = await load();
     for (final item in loaded) {
       final id = entityPickerId(item);
@@ -231,11 +242,23 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
     ];
   }
 
-  Future<void> _ensureSelectedEntity(String id) async {
-    if (_selectedEntities.containsKey(id)) return;
-    final entity = await _getById(id);
-    if (entity != null && _selectedIds.contains(id)) {
-      _selectedEntities[id] = entity;
+  Future<void> _loadSelectedEntities() async {
+    final missing = [
+      for (final id in _selectedIds)
+        if (!_selectedEntities.containsKey(id)) id,
+    ];
+    if (missing.isEmpty) return;
+    final entities = switch (widget.providerType) {
+      'performer' =>
+        await ref
+            .read(performerRepositoryProvider)
+            .findPerformers(ids: missing),
+      'tag' => await ref.read(tagRepositoryProvider).findTags(ids: missing),
+      _ => await Future.wait(missing.map(_getById)),
+    };
+    for (final entity in entities) {
+      final id = entityPickerId(entity);
+      if (_selectedIds.contains(id)) _selectedEntities[id] = entity as T;
     }
   }
 
@@ -243,11 +266,6 @@ class _EntityPickerState<T> extends ConsumerState<EntityPicker<T>> {
     switch (widget.providerType) {
       case 'studio':
         return await ref.read(studioRepositoryProvider).getStudioById(id) as T;
-      case 'performer':
-        return await ref.read(performerRepositoryProvider).getPerformerById(id)
-            as T;
-      case 'tag':
-        return await ref.read(tagRepositoryProvider).getTagById(id) as T;
       case 'scene':
         return await ref.read(sceneRepositoryProvider).getSceneById(id) as T;
       case 'gallery':

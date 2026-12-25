@@ -1,7 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
 
 import '../auth/auth_headers.dart';
@@ -13,9 +13,9 @@ import 'graphql_exception.dart';
 import 'http_client_factory.dart';
 import 'server_endpoint.dart';
 import '../preferences/shared_preferences_provider.dart';
-import '../../../features/setup/domain/models/server_profile.dart';
-import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
-import '../../../features/setup/presentation/providers/profile_credentials_provider.dart';
+import '../../domain/entities/server_profile.dart';
+import '../server_profiles/server_profiles_provider.dart';
+import '../server_profiles/profile_credentials_provider.dart';
 import '../../utils/environment.dart' as env;
 
 export 'server_endpoint.dart';

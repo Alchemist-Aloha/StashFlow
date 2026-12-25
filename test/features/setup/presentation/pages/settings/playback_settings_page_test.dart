@@ -2,18 +2,20 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/playback_settings_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/settings_page_shell.dart';
 
 import '../../../../../helpers/test_helpers.dart' as helpers;
 
-import 'package:stash_app_flutter/features/scenes/presentation/providers/local_caption_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/local_caption_settings.dart';
 
 class _NoDownloadedModels extends LocalCaptionSettingsNotifier {
   @override
@@ -22,7 +24,7 @@ class _NoDownloadedModels extends LocalCaptionSettingsNotifier {
 
 Future<void> pumpTestWidget(
   WidgetTester tester, {
-  SharedPreferences? prefs,
+  SharedPreferencesWithCache? prefs,
   required Widget child,
   List<dynamic> overrides = const [],
 }) => helpers.pumpTestWidget(
@@ -36,11 +38,11 @@ Future<void> pumpTestWidget(
 );
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({'video_gravity_orientation': true});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'video_gravity_orientation': true});
+    prefs = await openPreferences();
   });
 
   for (final scale in [0.5, 2.0]) {
@@ -360,11 +362,11 @@ void main() {
       await tester.pumpAndSettle();
       final store = PlayerSettingsStore(prefs);
       expect(store.loadMpvProperties()['video-sync'], 'display-resample');
-      final editor = find.byType(TextField);
+      final editor = find.byType(TextField).last;
       await tester.ensureVisible(editor);
       await tester.pumpAndSettle();
       await tester.enterText(editor, 'vo=gpu');
-      final save = find.widgetWithText(FilledButton, 'Save');
+      final save = find.widgetWithText(FilledButton, 'Save').last;
       await tester.ensureVisible(save);
       await tester.pumpAndSettle();
       await tester.tap(save);
@@ -427,13 +429,13 @@ void main() {
             expect(tester.takeException(), isNull);
             await tester.tap(find.text('Enabled (yes)'));
             await tester.pumpAndSettle();
-            final editor = find.byType(TextField);
+            final editor = find.byType(TextField).last;
             await tester.ensureVisible(editor);
             await tester.pumpAndSettle();
             expect(tester.getRect(editor).left, greaterThanOrEqualTo(0));
             expect(tester.getRect(editor).right, lessThanOrEqualTo(width));
             await tester.ensureVisible(
-              find.widgetWithText(FilledButton, 'Save'),
+              find.widgetWithText(FilledButton, 'Save').last,
             );
             await tester.pumpAndSettle();
             expect(tester.takeException(), isNull);

@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
 import 'package:stash_app_flutter/features/groups/presentation/providers/group_list_provider.dart';
@@ -13,8 +15,8 @@ void main() {
   Future<ProviderContainer> createContainer([
     Map<String, Object> initialValues = const {},
   ]) async {
-    SharedPreferences.setMockInitialValues(initialValues);
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences(initialValues);
+    final prefs = await openPreferences();
     final container = ProviderContainer(
       overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
     );

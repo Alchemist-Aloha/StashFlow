@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
+import '../../../../core/data/auth/media_download.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
@@ -16,21 +17,27 @@ final previewAvailabilityCheckProvider = Provider<PreviewAvailabilityCheck>((
   final service = PreviewAvailabilityService();
 
   return (rawPreviewUrl) {
-    final endpoint = Uri.tryParse(ref.read(serverUrlProvider));
+    final serverUrl = ref.read(serverUrlProvider);
+    final endpoint = Uri.tryParse(serverUrl);
     var url = endpoint == null
         ? rawPreviewUrl
         : resolveGraphqlMediaUrl(
             rawUrl: rawPreviewUrl,
             graphqlEndpoint: endpoint,
           );
-    var headers = ref.read(mediaPlaybackHeadersProvider);
-
     if (kIsWeb) {
       url = ref.read(webMediaUrlProvider)(url);
-      headers = const {};
+      return service.isAvailable(url);
     }
 
-    return service.isAvailable(url, headers: headers);
+    return service.isAvailable(
+      url,
+      headers: mediaHeadersForUrl(
+        url,
+        serverUrl,
+        ref.read(mediaHeadersProvider),
+      ),
+    );
   };
 });
 
@@ -50,10 +57,11 @@ class PreviewAvailabilityService {
       final uri = Uri.tryParse(url);
       if (uri == null) return true;
 
-      final request = http.Request('GET', uri)
-        ..headers.addAll(headers ?? const {})
-        ..headers['Range'] = 'bytes=0-0';
-      final response = await client.send(request);
+      final (:response, uri: _) = await sendMediaGet(
+        client,
+        uri,
+        headers: {...?headers, 'Range': 'bytes=0-0'},
+      );
       // The status is all we need; drop the body without downloading it.
       await response.stream.listen(null).cancel();
 

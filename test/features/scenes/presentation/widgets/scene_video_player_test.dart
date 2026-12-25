@@ -6,15 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
 
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_video_player.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
-import 'package:stash_app_flutter/features/scenes/data/repositories/stream_prewarmer.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/services/cast_service.dart';
@@ -26,6 +26,9 @@ class MockPlayerState extends PlayerState {
   static Scene? initialActiveScene;
   static mk.Player? initialPlayer;
   static int fullscreenEntryRequests = 0;
+  static String? lastStreamUrl;
+  static Duration? lastPosition;
+  static Duration? lastSeek;
 
   @override
   GlobalPlayerState build() =>
@@ -46,8 +49,13 @@ class MockPlayerState extends PlayerState {
     bool force = false,
   }) async {
     lastPlayedSceneId = scene.id;
+    lastStreamUrl = streamUrl;
+    lastPosition = initialPosition;
     state = state.copyWith(activeScene: scene, isPlaying: true);
   }
+
+  @override
+  Future<void> seek(Duration position) async => lastSeek = position;
 
   void setVideoSize(int width, int height) {
     state = state.copyWith(videoWidth: width, videoHeight: height);
@@ -92,28 +100,13 @@ Future<StreamChoice?> mockStreamResolver(Scene scene) async =>
       label: 'direct',
     );
 
-class MockStreamPrewarmer extends StreamPrewarmer {
-  @override
-  void build() {}
-
-  @override
-  Future<void> prewarm(
-    Scene scene,
-    String url, {
-    Map<String, String>? headers,
-    int rangeBytes = 10 * 1024 * 1024,
-  }) async {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
-      'server_base_url': 'http://localhost:9999',
-    });
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({'server_base_url': 'http://localhost:9999'});
+    prefs = await openPreferences();
     MockPlayerState.initialActiveScene = null;
     MockPlayerState.initialPlayer = null;
     MockPlayerState.fullscreenEntryRequests = 0;
@@ -157,7 +150,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockNullStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp(
@@ -231,7 +223,6 @@ void main() {
                 streamResolverProvider.overrideWithValue(
                   mockNullStreamResolver,
                 ),
-                streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
                 mediaHeadersProvider.overrideWithValue(const {}),
               ],
               child: MaterialApp(
@@ -305,7 +296,6 @@ void main() {
             sharedPreferencesProvider.overrideWithValue(prefs),
             playerStateProvider.overrideWith(MockPlayerState.new),
             streamResolverProvider.overrideWithValue(mockNullStreamResolver),
-            streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
             mediaHeadersProvider.overrideWithValue(const {}),
           ],
           child: MaterialApp.router(
@@ -373,7 +363,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp(
@@ -424,7 +413,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(() => playerState),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(
@@ -485,7 +473,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(
@@ -526,6 +513,76 @@ void main() {
     expect(player.playCalls, 0);
   });
 
+  Widget app(Widget home, StreamResolver resolver) => ProviderScope(
+    overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
+      playerStateProvider.overrideWith(MockPlayerState.new),
+      streamResolverProvider.overrideWithValue(resolver),
+      mediaHeadersProvider.overrideWithValue(const {}),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.darkTheme,
+      home: Scaffold(body: home),
+    ),
+  );
+
+  testWidgets('a slow stream never plays under the scene that replaced it', (
+    tester,
+  ) async {
+    MockPlayerState.lastPlayedSceneId = null;
+    final requests = {
+      's1': Completer<StreamChoice?>(),
+      's2': Completer<StreamChoice?>(),
+    };
+    Future<StreamChoice?> resolver(Scene scene) => requests[scene.id]!.future;
+    void complete(String id) => requests[id]!.complete(
+      StreamChoice(url: 'http://test.com/$id.mp4', mimeType: 'video/mp4'),
+    );
+    final second = testScene.copyWith(id: 's2');
+    await tester.pumpWidget(
+      app(SceneVideoPlayer(scene: testScene, autoPlayOnMount: true), resolver),
+    );
+    await tester.pump();
+    await tester.pumpWidget(
+      app(SceneVideoPlayer(scene: second, autoPlayOnMount: true), resolver),
+    );
+    await tester.pump();
+
+    complete('s1');
+    await tester.pump();
+    expect(MockPlayerState.lastPlayedSceneId, isNull);
+    complete('s2');
+    await tester.pump();
+    expect(MockPlayerState.lastPlayedSceneId, 's2');
+    expect(MockPlayerState.lastStreamUrl, 'http://test.com/s2.mp4');
+  });
+
+  for (final active in [false, true]) {
+    testWidgets('a requested start position is used (active=$active)', (
+      tester,
+    ) async {
+      MockPlayerState.lastPosition = null;
+      MockPlayerState.lastSeek = null;
+      final scene = testScene.copyWith(resumeTime: 90);
+      MockPlayerState.initialActiveScene = active ? scene : null;
+      const start = Duration(milliseconds: 12500);
+      await tester.pumpWidget(
+        app(
+          SceneVideoPlayer(
+            scene: scene,
+            autoPlayOnMount: true,
+            startPosition: start,
+          ),
+          mockStreamResolver,
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(MockPlayerState.lastPosition, active ? isNull : start);
+      expect(MockPlayerState.lastSeek, active ? start : isNull);
+    });
+  }
+
   testWidgets('top-level scene alias always starts the navigated scene', (
     tester,
   ) async {
@@ -550,7 +607,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           playerStateProvider.overrideWith(MockPlayerState.new),
           streamResolverProvider.overrideWithValue(mockStreamResolver),
-          streamPrewarmerProvider.overrideWith(MockStreamPrewarmer.new),
           mediaHeadersProvider.overrideWithValue(const {}),
         ],
         child: MaterialApp.router(

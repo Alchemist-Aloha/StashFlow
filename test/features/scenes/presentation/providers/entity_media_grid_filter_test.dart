@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/core/domain/entities/filter_options.dart';
@@ -75,8 +77,8 @@ Future<ProviderContainer> _containerWith(
   MockGraphQLSceneRepository repository, [
   Map<String, Object> initialValues = const {},
 ]) async {
-  SharedPreferences.setMockInitialValues(initialValues);
-  final prefs = await SharedPreferences.getInstance();
+  seedPreferences(initialValues);
+  final prefs = await openPreferences();
   final container = ProviderContainer(
     overrides: [
       sharedPreferencesProvider.overrideWithValue(prefs),

@@ -11,7 +11,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../test/support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
@@ -19,8 +21,8 @@ import 'package:stash_app_flutter/core/tv/tv_key_handler.dart';
 import 'package:stash_app_flutter/features/performers/presentation/widgets/performer_card.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_info_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scenes_page.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_settings.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_card.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
@@ -133,7 +135,7 @@ void main() {
       );
 
       FlutterSecureStorage.setMockInitialValues({});
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'app_language': 'en',
         'last_app_update_check_timestamp':
             DateTime.now().millisecondsSinceEpoch,

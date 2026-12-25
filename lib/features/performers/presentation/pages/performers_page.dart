@@ -12,7 +12,7 @@ import '../../domain/entities/performer_filter.dart';
 import '../providers/performer_list_provider.dart';
 import '../widgets/performer_filter_panel.dart';
 import '../widgets/performer_card.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
 
@@ -20,6 +20,7 @@ import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/data/repositories/graphql_saved_filter_repository.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/widgets/saved_filter_dialog.dart';
@@ -207,7 +208,9 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
     }
 
     _lastRandomPerformerId = random.id;
-    unawaited(context.push('/performers/performer/${random.id}'));
+    unawaited(
+      context.push('/performers/performer/${random.id}', extra: random),
+    );
   }
 
   void _showSortPanel() {
@@ -355,49 +358,17 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
       onFetchNextPage: () =>
           ref.read(performerListProvider.notifier).fetchNextPage(),
       actions: [
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.sort),
-              tooltip: context.l10n.common_sort,
-              onPressed: _showSortPanel,
-            ),
-            if (hasSortOverride)
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.secondary,
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-                ),
-              ),
-          ],
+        ToolbarDotButton(
+          icon: Icons.sort,
+          tooltip: context.l10n.common_sort,
+          active: hasSortOverride,
+          onPressed: _showSortPanel,
         ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              tooltip: context.l10n.common_filter,
-              onPressed: _showFilterPanel,
-            ),
-            if (filterState != PerformerFilter.empty())
-              Positioned(
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.secondary,
-                    shape: BoxShape.circle,
-                  ),
-                  constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-                ),
-              ),
-          ],
+        ToolbarDotButton(
+          icon: Icons.filter_list,
+          tooltip: context.l10n.common_filter,
+          active: filterState != PerformerFilter.empty(),
+          onPressed: _showFilterPanel,
         ),
         IconButton(
           tooltip: context.l10n.common_saved_filters,
@@ -417,7 +388,10 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
         return PerformerCard(
           performer: performer,
           memCacheWidth: memCacheWidth,
-          onTap: () => context.push('/performers/performer/${performer.id}'),
+          onTap: () => context.push(
+            '/performers/performer/${performer.id}',
+            extra: performer,
+          ),
         );
       },
       loadingItemBuilder: (context, isGrid, index) =>

@@ -11,7 +11,8 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import 'helpers/test_helpers.dart';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_onboarding_dialogs.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
@@ -138,18 +139,8 @@ class FakeGraphQLSceneRepository extends Fake
   }) async {}
 
   @override
-  Future<Map<String, List<Map<String, dynamic>>>> findPerformerCandidates(
-    List<String> queries,
-  ) async => {};
-
-  @override
-  Future<Map<String, List<Map<String, dynamic>>>> findTagCandidates(
-    List<String> tags,
-  ) async => {};
-
-  @override
-  Future<void> deleteScene(
-    String id, {
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {}
@@ -221,10 +212,8 @@ void main() {
   testWidgets('ScenesPage asks once for the view mode after first setup', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
-      OneTimeTip.sceneViewMode.key: true,
-    });
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({OneTimeTip.sceneViewMode.key: true});
+    final prefs = await openPreferences();
 
     await pumpTestWidget(
       tester,
@@ -249,11 +238,11 @@ void main() {
   testWidgets('ScenesPage shows the grid tip after the user keeps Grid', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       OneTimeTip.sceneViewMode.key: true,
       OneTimeTip.sceneGrid.key: true,
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
 
     await pumpTestWidget(
       tester,
@@ -274,11 +263,11 @@ void main() {
   });
 
   testWidgets('feed shows its gesture tip once', (tester) async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'scene_tiktok_layout': true,
       OneTimeTip.sceneFeed.key: true,
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
 
     await pumpTestWidget(
       tester,

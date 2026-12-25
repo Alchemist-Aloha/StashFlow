@@ -26,6 +26,8 @@ import 'package:go_router/go_router.dart';
 import '../../../galleries/domain/entities/gallery.dart';
 import '../../../galleries/presentation/gallery_location.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/presentation/providers/desktop_capabilities_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -33,7 +35,7 @@ import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/detail_page_scroll_view.dart';
-import '../../../../core/presentation/widgets/related_entities.dart';
+import '../../../related_entities/presentation/widgets/related_entities.dart';
 import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
@@ -45,20 +47,25 @@ import '../../../../core/utils/responsive.dart';
 import '../../domain/entities/scene_title_utils.dart';
 import '../providers/entity_media_filter_scope.dart';
 import '../providers/scene_details_provider.dart';
-import '../providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/video_player_provider.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import 'scene_info_page.dart';
-import '../../data/repositories/stream_resolver.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../domain/entities/scene.dart';
 import '../widgets/scene_performer_title.dart';
+import '../scene_feedback.dart';
 import '../widgets/scene_video_player.dart';
 import '../widgets/scene_strip.dart';
+import '../scene_navigation.dart';
 import '../../../galleries/presentation/providers/gallery_details_provider.dart';
 import '../../../galleries/presentation/widgets/gallery_strip.dart';
 import '../../../../core/utils/gal_error_message.dart';
+
+part 'scene_swipe_title.dart';
+part 'scene_details_actions.dart';
+part 'scene_panel_layout.dart';
 
 /// A detailed view for a single scene,
 ///
@@ -68,203 +75,22 @@ import '../../../../core/utils/gal_error_message.dart';
 /// * Related media strips (scenes from the same studio, performers, etc.).
 /// * Direct file information.
 ///
-/// It also handles sophisticated navigation logic:
-/// * Listens to [playerStateProvider] via top-level ShellPage to auto-navigate to the next scene when the current one ends.
-/// Pops the immersive fullscreen view automatically when playback transitions to a new scene.
-
-bool shouldRouteToNextScene(
-  String currentPageSceneId,
-  Scene? previousActiveScene,
-  String? lastKnownActiveSceneId,
-  Scene? nextScene,
-) {
-  final previousId = previousActiveScene?.id ?? lastKnownActiveSceneId;
-  return nextScene != null &&
-      nextScene.id != currentPageSceneId &&
-      previousId == currentPageSceneId;
-}
-
-enum _SceneDeleteMode { metadataOnly, files }
-
+/// `ShellPage` replaces this page when playback moves on to another scene.
 class SceneDetailsPage extends ConsumerStatefulWidget {
   final String sceneId;
   final bool autoPlayOnMount;
+
+  /// Where playback starts, such as a marker, instead of the resume position.
+  final Duration? startPosition;
   const SceneDetailsPage({
     required this.sceneId,
     this.autoPlayOnMount = false,
+    this.startPosition,
     super.key,
   });
 
   @override
   ConsumerState<SceneDetailsPage> createState() => _SceneDetailsPageState();
-}
-
-/// Gives the scene title a horizontal drag preview before changing scenes.
-class SceneSwipeTitle extends StatefulWidget {
-  const SceneSwipeTitle({
-    required this.child,
-    required this.canGoPrevious,
-    required this.canGoNext,
-    required this.onPrevious,
-    required this.onNext,
-    super.key,
-  });
-
-  final Widget child;
-  final bool canGoPrevious;
-  final bool canGoNext;
-  final VoidCallback onPrevious;
-  final VoidCallback onNext;
-
-  @override
-  State<SceneSwipeTitle> createState() => _SceneSwipeTitleState();
-}
-
-class _SceneSwipeTitleState extends State<SceneSwipeTitle> {
-  static const _swipeThreshold = 64.0;
-  static bool _hintShownThisLaunch = false;
-  Timer? _hintTimer;
-  double _drag = 0;
-  double _hintOffset = 0;
-  bool _dragging = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _scheduleHint();
-  }
-
-  @override
-  void didUpdateWidget(SceneSwipeTitle oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _scheduleHint();
-  }
-
-  void _scheduleHint() {
-    if (_hintShownThisLaunch ||
-        _hintTimer != null ||
-        (!widget.canGoNext && !widget.canGoPrevious) ||
-        MediaQuery.disableAnimationsOf(context)) {
-      return;
-    }
-    _hintTimer = Timer(const Duration(milliseconds: 700), () {
-      _hintTimer = null;
-      if (!mounted ||
-          _dragging ||
-          _hintShownThisLaunch ||
-          (!widget.canGoNext && !widget.canGoPrevious) ||
-          MediaQuery.disableAnimationsOf(context)) {
-        return;
-      }
-      _hintShownThisLaunch = true;
-      setState(() => _hintOffset = widget.canGoNext ? -12 : 12);
-      _hintTimer = Timer(const Duration(milliseconds: 550), () {
-        _hintTimer = null;
-        if (mounted) setState(() => _hintOffset = 0);
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _hintTimer?.cancel();
-    super.dispose();
-  }
-
-  void _finishDrag() {
-    final direction = _drag >= _swipeThreshold && widget.canGoPrevious
-        ? widget.onPrevious
-        : _drag <= -_swipeThreshold && widget.canGoNext
-        ? widget.onNext
-        : null;
-    setState(() {
-      _drag = 0;
-      _dragging = false;
-    });
-    direction?.call();
-    _scheduleHint();
-  }
-
-  void _cancelDrag() {
-    setState(() {
-      _drag = 0;
-      _dragging = false;
-    });
-    _scheduleHint();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final canMove = _drag > 0 ? widget.canGoPrevious : widget.canGoNext;
-    final travel = _hintOffset != 0
-        ? _hintOffset
-        : _drag.clamp(canMove ? -40.0 : -12.0, canMove ? 40.0 : 12.0);
-    final indicatorOpacity = (_drag.abs() / _swipeThreshold).clamp(0.0, 1.0);
-    final duration = _dragging || MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180);
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onHorizontalDragStart: (_) {
-        _hintTimer?.cancel();
-        _hintTimer = null;
-        setState(() {
-          _hintOffset = 0;
-          _dragging = true;
-        });
-      },
-      onHorizontalDragUpdate: (details) =>
-          setState(() => _drag += details.primaryDelta ?? 0),
-      onHorizontalDragEnd: (_) => _finishDrag(),
-      onHorizontalDragCancel: _cancelDrag,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          if (widget.canGoPrevious)
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Opacity(
-                  opacity: _hintOffset > 0
-                      ? 0.4
-                      : _drag > 0
-                      ? indicatorOpacity
-                      : 0,
-                  child: const Icon(
-                    Icons.chevron_left,
-                    key: Key('scene_swipe_previous'),
-                  ),
-                ),
-              ),
-            ),
-          if (widget.canGoNext)
-            Positioned.fill(
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: Opacity(
-                  opacity: _hintOffset < 0
-                      ? 0.4
-                      : _drag < 0
-                      ? indicatorOpacity
-                      : 0,
-                  child: const Icon(
-                    Icons.chevron_right,
-                    key: Key('scene_swipe_next'),
-                  ),
-                ),
-              ),
-            ),
-          AnimatedContainer(
-            duration: duration,
-            curve: Curves.easeOut,
-            transform: Matrix4.translationValues(travel, 0, 0),
-            child: SizedBox(width: double.infinity, child: widget.child),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
@@ -277,7 +103,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   bool _performersExpanded = false;
   late bool _showTechnicalMetadata;
 
-  final GlobalKey _playerKey = GlobalKey();
+  final _playerKey = GlobalKey<SceneVideoPlayerState>();
 
   /// Whether the scene panel shows scene info instead of the page sections.
   bool _showInfoPanel = false;
@@ -287,468 +113,43 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   );
   TvFocusScopeNode? _tvSceneFocusScopeNode;
 
-  bool _isRandomSortActive() {
-    return ref.read(sceneSortProvider).sort == 'random';
+  /// The copy of this page's scene that was already loaded elsewhere, shown
+  /// until the details arrive. It lacks details, markers and groups.
+  Scene? _listCopy;
+
+  Scene? _findListCopy() {
+    if (_listCopy?.id == widget.sceneId) return _listCopy;
+    final active = ref.read(playerStateProvider).activeScene;
+    return _listCopy = [
+      ?active,
+      for (final queue in ref.read(playbackQueueProvider).queues.values)
+        ...queue.sequence,
+      ?ref.read(sceneRandomNavigationProvider).lastOpened,
+    ].where((scene) => scene.id == widget.sceneId).firstOrNull;
   }
 
-  void _invalidateSceneListUnlessRandom() {
-    if (_isRandomSortActive()) {
-      AppLogStore.instance.add(
-        'SceneDetailsPage [${widget.sceneId}] preserving random list order (skip scene list invalidation)',
-        source: 'SceneDetailsPage',
-      );
-      return;
+  /// Edits the loaded scene: saving the list's copy would clear what it lacks.
+  Future<void> _openEditor() async {
+    final Scene scene;
+    try {
+      scene = await ref.read(sceneDetailsProvider(widget.sceneId).future);
+    } on Object {
+      return; // The page itself shows the failed load.
     }
-    ref.invalidate(sceneListProvider);
+    if (!mounted) return;
+    unawaited(context.push('/scenes/scene/${scene.id}/edit', extra: scene));
   }
 
-  void _swipeToScene(String sceneId, int delta) {
-    final queue = ref.read(playbackQueueProvider);
-    final index = queue.sequence.indexWhere((scene) => scene.id == sceneId);
-    final targetIndex = index + delta;
-    if (index < 0 || targetIndex < 0 || targetIndex >= queue.sequence.length) {
-      return;
-    }
-    if (queue.currentIndex != index) {
-      ref.read(playbackQueueProvider.notifier).setIndex(index);
-    }
-    if (delta > 0) {
-      unawaited(ref.read(playerStateProvider.notifier).playNext());
-    } else {
-      unawaited(ref.read(playerStateProvider.notifier).playPrevious());
-    }
-  }
+  void _swipeToScene(String sceneId, int delta) => unawaited(
+    ref.read(playerStateProvider.notifier).playAdjacentTo(sceneId, delta),
+  );
 
-  Future<void> _openRandomScene(BuildContext context) async {
-    final randomScene = await ref
-        .read(sceneListProvider.notifier)
-        .getRandomScene(excludeSceneId: widget.sceneId);
-    if (!context.mounted) return;
-
-    if (randomScene == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.scenes_no_random)));
-      return;
-    }
-
-    unawaited(context.push('/scenes/scene/${randomScene.id}', extra: true));
-  }
+  Future<void> _openRandomScene(BuildContext context) => ref
+      .read(sceneRandomNavigationProvider)
+      .open(context, excludeSceneId: widget.sceneId);
 
   void _showSceneDetailsSheet(Scene scene) {
     setState(() => _showInfoPanel = true);
-  }
-
-  Future<void> _showDeleteSceneDialog(Scene scene) async {
-    final player = ref.read(playerStateProvider.notifier);
-    var mode = _SceneDeleteMode.metadataOnly;
-    var isDeleting = false;
-
-    final deleted = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (dialogContext, setDialogState) {
-            return AlertDialog(
-              icon: Icon(
-                Icons.delete_outline,
-                color: dialogContext.colors.error,
-              ),
-              title: Text(dialogContext.l10n.delete_scene),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dialogContext.l10n.delete_scenes_help,
-                    style: dialogContext.textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: AppTheme.spacingSmall),
-                  Wrap(
-                    spacing: AppTheme.spacingSmall,
-                    runSpacing: AppTheme.spacingSmall,
-                    children: [
-                      ChoiceChip(
-                        avatar: const Icon(Icons.storage_outlined, size: 18),
-                        label: Text(dialogContext.l10n.metadata_only),
-                        selected: mode == _SceneDeleteMode.metadataOnly,
-                        onSelected: isDeleting
-                            ? null
-                            : (selected) {
-                                if (selected) {
-                                  setDialogState(
-                                    () => mode = _SceneDeleteMode.metadataOnly,
-                                  );
-                                }
-                              },
-                      ),
-                      ChoiceChip(
-                        avatar: const Icon(
-                          Icons.folder_delete_outlined,
-                          size: 18,
-                        ),
-                        label: Text(dialogContext.l10n.files),
-                        selected: mode == _SceneDeleteMode.files,
-                        onSelected: isDeleting
-                            ? null
-                            : (selected) {
-                                if (selected) {
-                                  setDialogState(
-                                    () => mode = _SceneDeleteMode.files,
-                                  );
-                                }
-                              },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppTheme.spacingSmall),
-                  Text(
-                    mode == _SceneDeleteMode.metadataOnly
-                        ? 'Delete metadata only: remove the scene from the database and keep the media file.'
-                        : 'Delete files: remove the scene and delete its media file from storage.',
-                    style: dialogContext.textTheme.bodySmall?.copyWith(
-                      color: dialogContext.colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isDeleting
-                      ? null
-                      : () => Navigator.of(dialogContext).pop(false),
-                  child: Text(dialogContext.l10n.common_cancel),
-                ),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: dialogContext.colors.error,
-                    foregroundColor: dialogContext.colors.onError,
-                  ),
-                  onPressed: isDeleting
-                      ? null
-                      : () async {
-                          setDialogState(() => isDeleting = true);
-                          try {
-                            await ref
-                                .read(sceneRepositoryProvider)
-                                .deleteScene(
-                                  scene.id,
-                                  deleteFile: mode == _SceneDeleteMode.files,
-                                  deleteGenerated: true,
-                                );
-                            if (dialogContext.mounted) {
-                              Navigator.of(dialogContext).pop(true);
-                            }
-                          } on Exception catch (e, stackTrace) {
-                            AppLogStore.instance.addError(
-                              'showDeleteSceneDialog',
-                              e,
-                              stackTrace,
-                              source: 'scene_details_page',
-                            );
-                            setDialogState(() => isDeleting = false);
-                            if (dialogContext.mounted) {
-                              ScaffoldMessenger.of(dialogContext).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    dialogContext.requestErrorMessage(e),
-                                  ),
-                                ),
-                              );
-                            }
-                          }
-                        },
-                  icon: isDeleting
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.delete_outline),
-                  label: Text(dialogContext.l10n.common_delete),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    if (deleted != true) return;
-    final advanced = await player.reconcileDeletedScenes({
-      scene.id,
-    }, replaceDetails: true);
-    if (!mounted) return;
-    ref.invalidate(sceneDetailsProvider(scene.id));
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.l10n.scene_deleted)));
-    if (advanced || ModalRoute.of(context)?.isCurrent != true) return;
-
-    final router = GoRouter.of(context);
-    if (router.canPop()) {
-      router.pop();
-      return;
-    }
-
-    final currentPath = GoRouterState.of(context).uri.path;
-    if (currentPath != '/') {
-      context.go('/scenes');
-    }
-  }
-
-  Future<void> _showAddMarkerDialog(
-    Scene scene, {
-    required double markerSeconds,
-  }) async {
-    final title = await showDialog<String>(
-      context: context,
-      builder: (_) => _AddMarkerDialog(cancelLabel: context.l10n.common_cancel),
-    );
-    if (title == null) return;
-
-    final markerTitle = title.trim().isEmpty
-        ? '${scene.displayTitle} - ${_formatDuration(markerSeconds)}'
-        : title.trim();
-
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .createSceneMarker(
-            sceneId: scene.id,
-            title: markerTitle,
-            seconds: markerSeconds,
-            primaryTagId: scene.tagIds.isNotEmpty ? scene.tagIds.first : null,
-            tagIds: scene.tagIds.isNotEmpty ? [scene.tagIds.first] : const [],
-          );
-      await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-      _invalidateSceneListUnlessRandom();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.scene_details_marker_created)),
-        );
-      }
-    } on Object catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'showAddMarkerDialog',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      // This operation also reports invalid results through StateError.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.scene_details_failed_to_create_marker(
-                context.requestErrorMessage(e),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _showDeleteMarkerDialog({
-    required Scene scene,
-    required SceneMarker marker,
-  }) async {
-    final deleted = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          icon: Icon(Icons.delete_outline, color: dialogContext.colors.error),
-          title: Text(context.l10n.scene_details_delete_marker_title),
-          content: Text(
-            context.l10n.scene_details_delete_marker_content(marker.title),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(context.l10n.common_cancel),
-            ),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: dialogContext.colors.error,
-                foregroundColor: dialogContext.colors.onError,
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              icon: const Icon(Icons.delete_outline),
-              label: Text(context.l10n.common_delete),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (deleted != true) return;
-
-    try {
-      await ref.read(sceneRepositoryProvider).deleteSceneMarker(marker.id);
-      await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-      _invalidateSceneListUnlessRandom();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.scene_details_marker_deleted)),
-        );
-      }
-    } on Object catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'showDeleteMarkerDialog',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      // This operation also reports invalid results through StateError.
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.scene_details_failed_to_delete_marker(
-                context.requestErrorMessage(e),
-              ),
-            ),
-          ),
-        );
-      }
-    }
-  }
-
-  double _currentMarkerSeconds(Scene scene) {
-    final playerState = ref.read(playerStateProvider);
-    if (playerState.activeScene?.id != scene.id) return 0;
-    final position = playerState.player?.state.position ?? Duration.zero;
-    return position.inMilliseconds / 1000.0;
-  }
-
-  Future<void> _saveVideoToGallery(Scene scene) async {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(context.l10n.saving_video),
-        duration: const Duration(seconds: 1),
-      ),
-    );
-
-    try {
-      // Always download the original file, never a transcoded source.
-      final videoUrl = scene.paths.stream?.trim();
-
-      if (videoUrl == null || videoUrl.isEmpty) {
-        throw Exception('No stream URL found');
-      }
-
-      if (kIsWeb) return;
-
-      final headers = ref.read(mediaHeadersProvider);
-
-      // Determine base directory
-      final bool isLinux = !kIsWeb && Platform.isLinux;
-      final Directory baseDir = isLinux
-          ? (await getDownloadsDirectory() ?? await getTemporaryDirectory())
-          : await getTemporaryDirectory();
-
-      final safeTitle = scene.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
-      final baseFileName =
-          'stash_${scene.id}${safeTitle.isNotEmpty ? "_$safeTitle" : ""}';
-      final tempPath = '${baseDir.path}/$baseFileName.tmp';
-
-      final response = await Dio().download(
-        videoUrl,
-        tempPath,
-        options: Options(headers: headers),
-      );
-
-      final contentType = response.headers.value('content-type');
-      String extension = 'mp4';
-      if (contentType != null) {
-        if (contentType.contains('webm')) {
-          extension = 'webm';
-        } else if (contentType.contains('mkv') ||
-            contentType.contains('x-matroska')) {
-          extension = 'mkv';
-        } else if (contentType.contains('avi')) {
-          extension = 'avi';
-        }
-      }
-
-      final finalPath = '${baseDir.path}/$baseFileName.$extension';
-      final file = File(tempPath);
-      if (await file.exists()) {
-        final finalFile = File(finalPath);
-        if (await finalFile.exists()) {
-          await finalFile.delete();
-        }
-        await file.rename(finalPath);
-      }
-
-      // 'gal' only supports Android, iOS, Windows, and macOS.
-      if (isLinux) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(context.l10n.common_saved_to(finalPath)),
-              action: SnackBarAction(
-                label: context.l10n.common_show,
-                onPressed: () => launchUrl(Uri.file(baseDir.path)),
-              ),
-            ),
-          );
-        }
-        return;
-      }
-
-      bool hasPermission = await Gal.hasPermission(toAlbum: true);
-      if (!hasPermission) {
-        hasPermission = await Gal.requestPermission(toAlbum: true);
-      }
-      if (!hasPermission) {
-        throw Exception('Gallery access denied');
-      }
-
-      try {
-        await Gal.putVideo(finalPath, album: 'StashFlow');
-      } finally {
-        final finalFile = File(finalPath);
-        if (await finalFile.exists()) {
-          await finalFile.delete();
-        }
-      }
-
-      if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(context.l10n.saved_to_album)));
-      }
-    } on GalException catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'saveVideoToGallery',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      final message = galErrorMessage(e.type);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(context.l10n.gallery_error(message))),
-        );
-      }
-    } on Exception catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'saveVideoToGallery',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              context.l10n.failed_to_save(context.requestErrorMessage(e)),
-            ),
-          ),
-        );
-      }
-    }
   }
 
   String _formatDuration(double? seconds) =>
@@ -781,17 +182,12 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
     unawaited(() async {
       try {
-        final choice = await ref.read(streamResolverProvider)(scene);
-        if (!mounted || choice == null) return;
-        await notifier.playScene(
+        final started = await notifier.startScene(
           scene,
-          choice.url,
-          mimeType: choice.mimeType,
-          streamLabel: choice.label,
-          streamSource: 'tv-manual-fullscreen',
-          httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+          source: 'tv-manual-fullscreen',
+          isWanted: () => mounted,
         );
-        if (mounted) notifier.requestEnterFullscreen();
+        if (started && mounted) notifier.requestEnterFullscreen();
       } on Object catch (e, stackTrace) {
         AppLogStore.instance.addError(
           'enterFullscreenForScene',
@@ -840,7 +236,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
               RatingDialog.show(
                 context,
                 initialRating: scene.rating100 ?? 0,
-                onRatingSelected: (rating) => _updateRating(scene, rating),
+                onRatingSelected: (rating) =>
+                    unawaited(rateScene(context, scene.id, rating)),
               ),
             ),
           ),
@@ -872,9 +269,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           TvQuickAction(
             icon: Icons.edit_outlined,
             label: context.l10n.common_edit,
-            onSelected: () => unawaited(
-              context.push('/scenes/scene/${scene.id}/edit', extra: scene),
-            ),
+            onSelected: () => unawaited(_openEditor()),
           ),
         ],
       ),
@@ -897,6 +292,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   Widget build(BuildContext context) {
     final isAndroidTv = ref.watch(androidTvModeProvider);
     final sceneAsync = ref.watch(sceneDetailsProvider(widget.sceneId));
+    final listCopy = sceneAsync.isLoading ? _findListCopy() : null;
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
     if (sceneAsync.hasValue) _maybeShowDetailsTip();
     final isVideoFullScreen = ref.watch(
@@ -918,14 +314,14 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
 
     final page = Scaffold(
-      floatingActionButton: !isAndroidTv && randomNavigationEnabled
-          ? sceneAsync.maybeWhen(
-              data: (_) => FloatingActionButton.small(
-                onPressed: () => _openRandomScene(context),
-                tooltip: context.l10n.random_scene,
-                child: const Icon(Icons.casino_outlined),
-              ),
-              orElse: () => null,
+      floatingActionButton:
+          !isAndroidTv &&
+              randomNavigationEnabled &&
+              (sceneAsync.hasValue || listCopy != null)
+          ? FloatingActionButton.small(
+              onPressed: () => _openRandomScene(context),
+              tooltip: context.l10n.random_scene,
+              child: const Icon(Icons.casino_outlined),
             )
           : null,
       body: SafeArea(
@@ -933,219 +329,222 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            return sceneAsync.when(
-              data: (scene) {
-                // Same 768 breakpoint as the header; portrait tablets stay single-column.
-                final useTwoColumns =
-                    isAndroidTv || constraints.maxWidth >= 768;
-                final relatedSections = [
-                  _buildTagsSection(context, scene),
-                  _buildMarkersSection(context, scene),
-                  _buildPerformersSection(context, scene),
-                  _buildGroupsSection(context, scene),
-                  _buildLinkedGalleriesSection(context, scene),
-                  _buildMoreFromStudioSection(context, scene),
-                  ..._buildMoreFromPerformersSections(context, scene),
-                ];
-                final panelSections = [
-                  _buildMainInfo(context, scene),
-                  if (!useTwoColumns) ...relatedSections,
-                ];
-                final bottomInset = MediaQuery.paddingOf(context).bottom;
+            Widget buildScene(Scene scene) {
+              // Same 768 breakpoint as the header; portrait tablets stay single-column.
+              final useTwoColumns = isAndroidTv || constraints.maxWidth >= 768;
+              final relatedSections = [
+                _buildTagsSection(context, scene),
+                _buildMarkersSection(context, scene),
+                _buildPerformersSection(context, scene),
+                _buildGroupsSection(context, scene),
+                _buildLinkedGalleriesSection(context, scene),
+                _buildMoreFromStudioSection(context, scene),
+                ..._buildMoreFromPerformersSections(context, scene),
+              ];
+              final panelSections = [
+                _buildMainInfo(context, scene),
+                if (!useTwoColumns) ...relatedSections,
+              ];
+              final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-                if (isAndroidTv) {
-                  final tvLeftColumn = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.all(
-                          context.dimensions.spacingSmall,
-                        ),
-                        child: TvFocusHighlight(
-                          key: const Key('tv_inline_video_focus'),
-                          focusNode: _tvInlineVideoFocusNode,
-                          autofocus: true,
-                          scaleOnFocus: 1.01,
-                          onTap: () => _enterFullscreenForScene(scene),
-                          onLongPress: () => _toggleInlinePlayPause(scene),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(
-                              AppTheme.radiusMedium,
-                            ),
-                            child: ExcludeFocus(
-                              child: SceneVideoPlayer(
-                                key: _playerKey,
-                                scene: scene,
-                                autoPlayOnMount: widget.autoPlayOnMount,
-                                maxHeight: constraints.maxHeight * 0.56,
-                              ),
+              if (isAndroidTv) {
+                final tvLeftColumn = Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.all(context.dimensions.spacingSmall),
+                      child: TvFocusHighlight(
+                        key: const Key('tv_inline_video_focus'),
+                        focusNode: _tvInlineVideoFocusNode,
+                        autofocus: true,
+                        scaleOnFocus: 1.01,
+                        onTap: () => _enterFullscreenForScene(scene),
+                        onLongPress: () => _toggleInlinePlayPause(scene),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.radiusMedium,
+                          ),
+                          child: ExcludeFocus(
+                            child: SceneVideoPlayer(
+                              key: _playerKey,
+                              scene: scene,
+                              autoPlayOnMount: widget.autoPlayOnMount,
+                              startPosition: widget.startPosition,
+                              maxHeight: constraints.maxHeight * 0.56,
                             ),
                           ),
                         ),
                       ),
-                      Expanded(
-                        child: _showInfoPanel
-                            ? SceneInfoPage(
-                                key: const Key('scene_info_panel'),
-                                scene: scene,
-                                onClose: () =>
-                                    setState(() => _showInfoPanel = false),
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Padding(
-                                    key: const Key('scene_header_title'),
-                                    padding: EdgeInsets.fromLTRB(
-                                      context.dimensions.spacingMedium,
-                                      context.dimensions.spacingSmall,
-                                      context.dimensions.spacingMedium,
-                                      0,
-                                    ),
-                                    child: Text(
-                                      scene.displayTitle,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: context.textTheme.headlineSmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: context.colors.onSurface,
-                                          ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: DetailPageScrollView(
-                                      padding: EdgeInsets.only(
-                                        bottom: bottomInset,
-                                      ),
-                                      children: panelSections,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                      ),
-                    ],
-                  );
-
-                  return FocusScope(
-                    node: _tvSceneFocusScopeNode ??= TvFocusScopeNode(
-                      debugLabel: 'tv_scene_details',
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          flex: 618,
-                          child: FocusTraversalGroup(child: tvLeftColumn),
-                        ),
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: context.colors.outline.withValues(alpha: 0.1),
-                        ),
-                        Expanded(
-                          flex: 382,
-                          child: FocusTraversalGroup(
-                            child: DetailPageScrollView(
-                              children: relatedSections,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                final panelLayout = _ScenePanelLayout(
-                  video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
-                    key: _playerKey,
-                    scene: scene,
-                    autoPlayOnMount: widget.autoPlayOnMount,
-                    maxHeight: maxHeight,
-                    onVerticalDrag: onVerticalDrag,
-                  ),
-                  // The layout's handle overlays each panel's top padding.
-                  panel: (onDrag) => _showInfoPanel
-                      ? SceneInfoPage(
-                          key: const Key('scene_info_panel'),
-                          scene: scene,
-                          onClose: () => setState(() => _showInfoPanel = false),
-                          onHeaderVerticalDrag: onDrag,
-                        )
-                      : FrostedPanel(
-                          key: const Key('scene_details_panel'),
-                          borderRadius: const BorderRadius.vertical(
-                            top: Radius.circular(AppTheme.radiusExtraLarge),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // The title stays put while the rest scrolls and,
-                              // like the handle in its top padding, moves the panel.
-                              GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onVerticalDragUpdate: (details) =>
-                                    onDrag(details.delta.dy),
-                                child: Padding(
+                    Expanded(
+                      child: _showInfoPanel
+                          ? SceneInfoPage(
+                              key: const Key('scene_info_panel'),
+                              scene: scene,
+                              onClose: () =>
+                                  setState(() => _showInfoPanel = false),
+                            )
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
                                   key: const Key('scene_header_title'),
                                   padding: EdgeInsets.fromLTRB(
                                     context.dimensions.spacingMedium,
-                                    context.dimensions.spacingLarge,
+                                    context.dimensions.spacingSmall,
                                     context.dimensions.spacingMedium,
                                     0,
                                   ),
-                                  child: LayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        _buildTitle(
-                                          context,
-                                          scene,
-                                          isWide: constraints.maxWidth >= 768,
+                                  child: Text(
+                                    scene.displayTitle,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: context.textTheme.headlineSmall
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                          color: context.colors.onSurface,
                                         ),
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: DetailPageScrollView(
-                                  padding: EdgeInsets.only(bottom: bottomInset),
-                                  children: panelSections,
+                                Expanded(
+                                  child: DetailPageScrollView(
+                                    padding: EdgeInsets.only(
+                                      bottom: bottomInset,
+                                    ),
+                                    children: panelSections,
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
+                              ],
+                            ),
+                    ),
+                  ],
                 );
 
-                if (useTwoColumns) {
-                  return RefreshIndicator(
-                    onRefresh: _refreshScene,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Left Column: fixed video under the scene panel (61.8%)
-                        Expanded(flex: 618, child: panelLayout),
-                        // Divider
-                        VerticalDivider(
-                          width: 1,
-                          thickness: 1,
-                          color: context.colors.outline.withValues(alpha: 0.1),
-                        ),
-                        // Right Column: Tags, Performers, Related Scenes (38.2%)
-                        Expanded(
-                          flex: 382,
+                return FocusScope(
+                  node: _tvSceneFocusScopeNode ??= TvFocusScopeNode(
+                    debugLabel: 'tv_scene_details',
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 618,
+                        child: FocusTraversalGroup(child: tvLeftColumn),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: context.colors.outline.withValues(alpha: 0.1),
+                      ),
+                      Expanded(
+                        flex: 382,
+                        child: FocusTraversalGroup(
                           child: DetailPageScrollView(
                             children: relatedSections,
                           ),
                         ),
-                      ],
-                    ),
-                  );
-                }
+                      ),
+                    ],
+                  ),
+                );
+              }
+              final panelLayout = _ScenePanelLayout(
+                onVideoPullDown: () =>
+                    unawaited(_playerKey.currentState?.enterFullscreen()),
+                video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
+                  key: _playerKey,
+                  scene: scene,
+                  autoPlayOnMount: widget.autoPlayOnMount,
+                  startPosition: widget.startPosition,
+                  maxHeight: maxHeight,
+                  onVerticalDrag: onVerticalDrag,
+                ),
+                // The layout's handle overlays each panel's top padding.
+                panel: (onDrag) => _showInfoPanel
+                    ? SceneInfoPage(
+                        key: const Key('scene_info_panel'),
+                        scene: scene,
+                        onClose: () => setState(() => _showInfoPanel = false),
+                        onHeaderVerticalDrag: onDrag,
+                      )
+                    : FrostedPanel(
+                        key: const Key('scene_details_panel'),
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(AppTheme.radiusExtraLarge),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The title stays put while the rest scrolls and,
+                            // like the handle in its top padding, moves the panel.
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onVerticalDragUpdate: (details) =>
+                                  onDrag(details.delta.dy),
+                              child: Padding(
+                                key: const Key('scene_header_title'),
+                                padding: EdgeInsets.fromLTRB(
+                                  context.dimensions.spacingMedium,
+                                  context.dimensions.spacingLarge,
+                                  context.dimensions.spacingMedium,
+                                  0,
+                                ),
+                                child: LayoutBuilder(
+                                  builder: (context, constraints) =>
+                                      _buildTitle(
+                                        context,
+                                        scene,
+                                        isWide: constraints.maxWidth >= 768,
+                                      ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: DetailPageScrollView(
+                                padding: EdgeInsets.only(bottom: bottomInset),
+                                children: panelSections,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              );
 
+              if (useTwoColumns) {
                 return RefreshIndicator(
                   onRefresh: _refreshScene,
-                  child: panelLayout,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Left Column: fixed video under the scene panel (61.8%)
+                      Expanded(flex: 618, child: panelLayout),
+                      // Divider
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 1,
+                        color: context.colors.outline.withValues(alpha: 0.1),
+                      ),
+                      // Right Column: Tags, Performers, Related Scenes (38.2%)
+                      Expanded(
+                        flex: 382,
+                        child: DetailPageScrollView(children: relatedSections),
+                      ),
+                    ],
+                  ),
                 );
-              },
-              loading: () => const Center(child: CircularProgressIndicator()),
+              }
+
+              return RefreshIndicator(
+                onRefresh: _refreshScene,
+                child: panelLayout,
+              );
+            }
+
+            return sceneAsync.when(
+              data: buildScene,
+              loading: () => listCopy == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : buildScene(listCopy),
               error: (err, stack) => ErrorStateView(
                 message: context.requestErrorMessage(err),
                 onRetry: () =>
@@ -1180,12 +579,13 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   }
 
   Future<void> _refreshScene() async {
-    await ref
+    // Fetch first so a failed refresh keeps the page.
+    final scene = await ref
         .read(sceneRepositoryProvider)
         .getSceneById(widget.sceneId, refresh: true);
-    ref.invalidate(sceneDetailsProvider(widget.sceneId));
+    if (!mounted) return;
+    ref.read(applySceneChangeProvider)(widget.sceneId, (_) => scene);
     ref.invalidate(sceneGalleriesProvider(widget.sceneId));
-    await ref.read(sceneDetailsProvider(widget.sceneId).future);
   }
 
   Widget _buildSectionContainer(
@@ -1232,8 +632,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final style = isWide
         ? context.textTheme.headlineMedium
         : context.textTheme.headlineSmall;
-    final queue = ref.watch(playbackQueueProvider);
-    final index = queue.sequence.indexWhere((item) => item.id == scene.id);
+    final queue = ref.watch(playbackQueueProvider).activeQueue;
+    final index = queue.indexOf(scene.id);
     return SceneSwipeTitle(
       canGoPrevious: index > 0,
       canGoNext: index >= 0 && index < queue.sequence.length - 1,
@@ -1366,37 +766,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     );
   }
 
-  Future<void> _updateRating(Scene scene, int rating) async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .updateSceneRating(scene.id, rating);
-      await ref
-          .read(sceneRepositoryProvider)
-          .getSceneById(scene.id, refresh: true);
-      if (!mounted) return;
-      ref.invalidate(sceneDetailsProvider(scene.id));
-      _invalidateSceneListUnlessRandom();
-    } on Exception catch (e, stackTrace) {
-      AppLogStore.instance.addError(
-        'updateRating',
-        e,
-        stackTrace,
-        source: 'scene_details_page',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.details_failed_update_rating(
-              context.requestErrorMessage(e),
-            ),
-          ),
-        ),
-      );
-    }
-  }
-
   Future<void> _showActionMenu(Scene scene) async {
     final isDesktop = ref.read(desktopCapabilitiesProvider);
     final action = await showFrostedPanelBottomSheet<String>(
@@ -1454,12 +823,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           markerSeconds: _currentMarkerSeconds(scene),
         );
       case 'edit':
-        unawaited(context.push('/scenes/scene/${scene.id}/edit', extra: scene));
+        await _openEditor();
       case 'delete':
         await _showDeleteSceneDialog(scene);
       case 'refresh':
         await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-        if (mounted) _invalidateSceneListUnlessRandom();
     }
   }
 
@@ -1488,48 +856,20 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
         RatingButton(
           key: const Key('scene_rating_controls'),
           rating100: scene.rating100,
-          onRatingSelected: (rating) => _updateRating(scene, rating),
+          onRatingSelected: (rating) =>
+              unawaited(rateScene(context, scene.id, rating)),
         ),
         Tooltip(
           message: context.l10n.sort_o_count,
           child: TextButton.icon(
             key: const Key('scene_action_add_o'),
             onPressed: () async {
-              try {
-                await ref
-                    .read(sceneRepositoryProvider)
-                    .incrementSceneOCounter(scene.id);
-                await ref
-                    .read(sceneRepositoryProvider)
-                    .getSceneById(scene.id, refresh: true);
-                if (!mounted) return;
-                ref.invalidate(sceneDetailsProvider(scene.id));
-                _invalidateSceneListUnlessRandom();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(context.l10n.details_o_count_incremented),
-                    ),
-                  );
-                }
-              } on Exception catch (e, stackTrace) {
-                AppLogStore.instance.addError(
-                  'buildActions',
-                  e,
-                  stackTrace,
-                  source: 'scene_details_page',
+              if (await addSceneO(context, scene.id) && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(context.l10n.details_o_count_incremented),
+                  ),
                 );
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        context.l10n.details_failed_increment_o_count(
-                          context.requestErrorMessage(e),
-                        ),
-                      ),
-                    ),
-                  );
-                }
               }
             },
             style: TextButton.styleFrom(
@@ -1585,8 +925,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             key: const Key('scene_action_edit'),
             tooltip: context.l10n.common_edit,
             icon: Icon(Icons.edit_outlined, size: 24 * dims.fontSizeFactor),
-            onPressed: () =>
-                context.push('/scenes/scene/${scene.id}/edit', extra: scene),
+            onPressed: _openEditor,
           ),
           IconButton(
             key: const Key('scene_action_refresh'),
@@ -1594,7 +933,6 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
             icon: Icon(Icons.refresh_rounded, size: 24 * dims.fontSizeFactor),
             onPressed: () async {
               await ref.read(sceneDetailsProvider(scene.id).notifier).refresh();
-              if (mounted) _invalidateSceneListUnlessRandom();
             },
           ),
           IconButton(
@@ -1884,18 +1222,17 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
       if (ref.read(playerStateProvider).activeScene?.id == scene.id) {
         await notifier.seek(position);
       } else {
-        final choice = await ref.read(streamResolverProvider)(scene);
-        if (!mounted) return;
-        if (choice == null) throw StateError('No stream URL found');
-        await notifier.playScene(
+        final started = await notifier.startScene(
           scene,
-          choice.url,
-          mimeType: choice.mimeType,
-          streamLabel: choice.label,
-          streamSource: 'manual-start',
-          httpHeaders: ref.read(mediaPlaybackHeadersProvider),
+          source: 'manual-start',
+          isWanted: () => mounted,
           initialPosition: position,
         );
+        if (!mounted) return;
+        // A page opened meanwhile took over; that is no failure here.
+        if (!started && ModalRoute.of(context)?.isCurrent != false) {
+          throw StateError('Playback did not start');
+        }
       }
     } on Object catch (e, stackTrace) {
       AppLogStore.instance.addError(
@@ -2094,10 +1431,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                         sceneId: scene.id,
                         studioId: scene.studioId!,
                       ),
-                      onTap: (selectedScene) => context.push(
-                        '/scenes/scene/${selectedScene.id}',
-                        extra: true,
-                      ),
+                      onTap: (selectedScene) =>
+                          SceneNavigation.open(context, selectedScene.id),
                     ),
                   ],
                 ),
@@ -2159,10 +1494,8 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                             sceneId: scene.id,
                             performerId: performerId,
                           ),
-                          onTap: (selectedScene) => context.push(
-                            '/scenes/scene/${selectedScene.id}',
-                            extra: true,
-                          ),
+                          onTap: (selectedScene) =>
+                              SceneNavigation.open(context, selectedScene.id),
                         ),
                       ],
                     ),
@@ -2175,354 +1508,5 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
 
     return sections;
-  }
-}
-
-class _AddMarkerDialog extends StatefulWidget {
-  const _AddMarkerDialog({required this.cancelLabel});
-
-  final String cancelLabel;
-
-  @override
-  State<_AddMarkerDialog> createState() => _AddMarkerDialogState();
-}
-
-class _AddMarkerDialogState extends State<_AddMarkerDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    Navigator.of(context).pop(_controller.text.trim());
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      icon: const Icon(Icons.add_location_alt_rounded),
-      title: Text(context.l10n.scene_details_add_marker),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textInputAction: TextInputAction.done,
-        decoration: InputDecoration(labelText: context.l10n.auto_marker_name),
-        onSubmitted: (_) => _submit(),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(widget.cancelLabel),
-        ),
-        FilledButton(
-          onPressed: _submit,
-          child: Text(context.l10n.scene_details_create_marker),
-        ),
-      ],
-    );
-  }
-}
-
-/// Keeps the inline video fixed at the top while the scene panel rises over it.
-///
-/// The panel rests flush under the video, which is also its lowest position,
-/// and expands to [_maxPanelFraction] of the available height. Vertical drags on
-/// the video or the panel handle move the panel. Dragging the content scrolls it
-/// first; only a drag that continues past either end of the content moves the
-/// panel. Scroll flings that reach an end do not, but releasing a drag that
-/// moved the panel faster than [_ScenePanelLayoutState._minFlingVelocity]
-/// springs it to its highest or lowest position; a slower release stays put.
-class _ScenePanelLayout extends StatefulWidget {
-  const _ScenePanelLayout({required this.video, required this.panel});
-
-  /// Builds the video no taller than `maxHeight`, which keeps tall videos and
-  /// their controls above the panel's lowest position.
-  final Widget Function(ValueChanged<double> onVerticalDrag, double maxHeight)
-  video;
-
-  /// Builds the vertically scrollable panel content around the callback that
-  /// moves the panel, for pinned headers; its top padding hosts the handle.
-  final Widget Function(ValueChanged<double> onDrag) panel;
-
-  @override
-  State<_ScenePanelLayout> createState() => _ScenePanelLayoutState();
-}
-
-class _ScenePanelLayoutState extends State<_ScenePanelLayout>
-    with SingleTickerProviderStateMixin {
-  static const _maxPanelFraction = 0.88;
-
-  /// Release speed in logical pixels per second, as Material bottom sheets use.
-  static const _minFlingVelocity = 700.0;
-  static final _spring = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 500,
-  );
-
-  final _videoKey = GlobalKey();
-  double? _videoHeight;
-  double _height = 1;
-  double _minSize = 0;
-
-  /// Panel height fraction once the user moves it; null follows the video.
-  ///
-  /// Drags update only this notifier so the video and panel content keep their
-  /// widget instances and skip rebuilding on every frame.
-  final _size = ValueNotifier<double?>(null);
-
-  double get _currentSize =>
-      (_size.value ?? _minSize).clamp(_minSize, _maxPanelFraction);
-
-  late final AnimationController _fling =
-      AnimationController.unbounded(vsync: this)..addListener(
-        () => _size.value = _fling.value.clamp(_minSize, _maxPanelFraction),
-      );
-
-  /// Tracks the first pointer of every gesture, whichever child handles it, so
-  /// the release velocity is known for drags from the video, handle, headers,
-  /// and content overscroll alike.
-  int? _pointer;
-  VelocityTracker? _tracker;
-  bool _movedByPointer = false;
-
-  @override
-  void dispose() {
-    _fling.dispose();
-    _size.dispose();
-    super.dispose();
-  }
-
-  void _onPointerDown(PointerDownEvent event) {
-    if (_pointer != null) return;
-    _fling.stop();
-    _pointer = event.pointer;
-    _movedByPointer = false;
-    _tracker = VelocityTracker.withKind(event.kind)
-      ..addPosition(event.timeStamp, event.position);
-  }
-
-  void _onPointerMove(PointerMoveEvent event) {
-    if (event.pointer == _pointer) {
-      _tracker?.addPosition(event.timeStamp, event.position);
-    }
-  }
-
-  void _onPointerUp(PointerUpEvent event) {
-    if (event.pointer != _pointer) return;
-    final velocity = _tracker!.getVelocity().pixelsPerSecond.dy;
-    _onPointerCancel(null);
-    if (!_movedByPointer || velocity.abs() < _minFlingVelocity) return;
-    final target = velocity < 0 ? _maxPanelFraction : _minSize;
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _size.value = target;
-      return;
-    }
-    final from = _currentSize;
-    _fling
-      ..value = from
-      ..animateWith(
-        SpringSimulation(_spring, from, target, -velocity / _height),
-      );
-  }
-
-  void _onPointerCancel(PointerCancelEvent? event) {
-    if (event != null && event.pointer != _pointer) return;
-    _pointer = null;
-    _tracker = null;
-  }
-
-  void _measureVideo() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final box = _videoKey.currentContext?.findRenderObject() as RenderBox?;
-      final height = box != null && box.hasSize ? box.size.height : null;
-      if (height != null && height != _videoHeight) {
-        setState(() => _videoHeight = height);
-      }
-    });
-  }
-
-  /// Moves the panel by a downward pixel [dy]; returns whether it moved.
-  bool _dragPanel(double dy) {
-    final current = _currentSize;
-    final next = (current - dy / _height).clamp(_minSize, _maxPanelFraction);
-    if (next == current) return false;
-    _movedByPointer = true;
-    _size.value = next;
-    return true;
-  }
-
-  bool _onOverscroll(OverscrollNotification notification) {
-    if (notification.depth != 0 ||
-        notification.metrics.axis != Axis.vertical ||
-        notification.dragDetails == null) {
-      return false;
-    }
-    // Past the end raises the panel; past the start lowers it. Unhandled
-    // overscroll at the lowest position still reaches pull-to-refresh.
-    return _dragPanel(-notification.overscroll);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    _measureVideo();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        _height = max(constraints.maxHeight, 1);
-        // Before the first measurement, assume the 16:9 inline container.
-        final videoHeight = _videoHeight ?? constraints.maxWidth * 9 / 16;
-        // Tall videos shrink to leave a handle strip below them.
-        final peek = min(
-          context.dimensions.buttonHeight * 1.5 / _height,
-          _maxPanelFraction,
-        );
-        _minSize = (1 - videoHeight / _height).clamp(peek, _maxPanelFraction);
-        // Clamping physics reports edge drags as overscroll on every platform;
-        // always-scrollable lets short content reach its ends too.
-        final scrollBehavior = ScrollConfiguration.of(context).copyWith(
-          physics: const AlwaysScrollableScrollPhysics(
-            parent: ClampingScrollPhysics(),
-          ),
-          overscroll: false,
-        );
-        return Listener(
-          onPointerDown: _onPointerDown,
-          onPointerMove: _onPointerMove,
-          onPointerUp: _onPointerUp,
-          onPointerCancel: _onPointerCancel,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: NotificationListener<SizeChangedLayoutNotification>(
-                  onNotification: (_) {
-                    _measureVideo();
-                    return true;
-                  },
-                  child: SizeChangedLayoutNotifier(
-                    child: KeyedSubtree(
-                      key: _videoKey,
-                      child: widget.video(_dragPanel, _height * (1 - peek)),
-                    ),
-                  ),
-                ),
-              ),
-              ValueListenableBuilder<double?>(
-                valueListenable: _size,
-                builder: (context, _, panel) => Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: _currentSize * _height,
-                  child: panel!,
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    NotificationListener<OverscrollNotification>(
-                      onNotification: _onOverscroll,
-                      child: ScrollConfiguration(
-                        behavior: scrollBehavior,
-                        child: widget.panel(_dragPanel),
-                      ),
-                    ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: _PanelDragHandle(onDrag: _dragPanel),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _PanelDragHandle extends StatelessWidget {
-  const _PanelDragHandle({required this.onDrag});
-
-  final ValueChanged<double> onDrag;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeUpDown,
-      child: GestureDetector(
-        key: const Key('scene_panel_handle'),
-        behavior: HitTestBehavior.opaque,
-        onVerticalDragUpdate: (details) => onDrag(details.delta.dy),
-        child: SizedBox(
-          height: context.dimensions.spacingLarge,
-          child: Center(
-            child: Container(
-              width: 32,
-              height: 4,
-              decoration: BoxDecoration(
-                color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Removes a collapsed tag chip from focus while it lies below the visible
-/// rows: clipped chips still occupy layout over the following sections, where
-/// D-pad traversal would otherwise land on them invisibly.
-class _ClippedTagFocusGuard extends StatefulWidget {
-  const _ClippedTagFocusGuard({required this.clipHeight, required this.child});
-
-  /// Visible height of the enclosing clipped `Wrap`; null when expanded.
-  final double? clipHeight;
-  final Widget child;
-
-  @override
-  State<_ClippedTagFocusGuard> createState() => _ClippedTagFocusGuardState();
-}
-
-class _ClippedTagFocusGuardState extends State<_ClippedTagFocusGuard> {
-  bool _clipped = false;
-
-  void _measure() {
-    final clipHeight = widget.clipHeight;
-    final box = context.findRenderObject();
-    final wrap = context.findAncestorRenderObjectOfType<RenderWrap>();
-    if (!mounted || clipHeight == null || box is! RenderBox || wrap == null) {
-      return;
-    }
-    final top = box.localToGlobal(Offset.zero, ancestor: wrap).dy;
-    final clipped = top >= clipHeight;
-    if (clipped != _clipped) setState(() => _clipped = clipped);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.clipHeight != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    }
-    return ExcludeFocus(
-      excluding: widget.clipHeight != null && _clipped,
-      child: widget.child,
-    );
   }
 }

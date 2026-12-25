@@ -36,6 +36,20 @@ class MainActivityTest {
     }
 
     @Test
+    @Config(sdk = [33])
+    fun `a new activity keeps the chosen recents preview`() {
+        MainActivity.recentsPreviewMode = RecentsPreviewMode.NORMAL
+        try {
+            val activity = TestMainActivity()
+            activity.applyRecentsScreenshotPolicy()
+
+            assertEquals(true, activity.recentsScreenshotEnabledValue)
+        } finally {
+            MainActivity.recentsPreviewMode = RecentsPreviewMode.HIDDEN
+        }
+    }
+
+    @Test
     @Config(sdk = [32])
     fun `keeps default recents screenshot behavior below android 13`() {
         val activity = TestMainActivity()

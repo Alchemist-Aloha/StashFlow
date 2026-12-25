@@ -22,7 +22,7 @@ import '../../../core/tv/tv_focus_widgets.dart';
 import '../../../core/tv/tv_key_handler.dart';
 import '../../../core/tv/tv_quick_menu.dart';
 import '../../../core/data/graphql/graphql_client.dart';
-import '../../scenes/presentation/providers/video_player_provider.dart';
+import '../../playback/presentation/providers/video_player_provider.dart';
 import '../../scenes/presentation/providers/scene_list_provider.dart';
 import '../../scenes/presentation/widgets/tiktok_scenes_view.dart';
 import '../../setup/presentation/providers/navigation_tabs_provider.dart';
@@ -36,6 +36,7 @@ import '../../setup/presentation/widgets/app_update_dialog.dart';
 import 'widgets/mini_player.dart';
 import 'widgets/tv_navigation_rail.dart';
 import '../../scenes/presentation/widgets/global_fullscreen_overlay.dart';
+import '../../scenes/presentation/scene_navigation.dart';
 
 /// Material's maximum destination count for a compact navigation bar.
 const _maxCompactDestinations = 5;
@@ -165,8 +166,9 @@ class _ShellPageState extends ConsumerState<ShellPage> {
               icon: Icons.play_circle_outline_rounded,
               label: context.l10n.tv_now_playing,
               highlighted: true,
-              onSelected: () =>
-                  unawaited(context.push('/scenes/scene/$activeSceneId')),
+              onSelected: () => unawaited(
+                context.push(SceneNavigation.detailsPath(activeSceneId)),
+              ),
             ),
           TvQuickAction(
             icon: Icons.construction,
@@ -313,18 +315,6 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     }
   }
 
-  String? _extractSceneIdFromPath(String path) {
-    if (path.startsWith('/scenes/scene/')) {
-      final segments = Uri.parse(path).pathSegments;
-      return segments.length >= 3 ? segments[2] : null;
-    }
-    if (path.startsWith('/scene/')) {
-      final segments = Uri.parse(path).pathSegments;
-      return segments.length >= 2 ? segments[1] : null;
-    }
-    return null;
-  }
-
   @override
   Widget build(BuildContext context) {
     ref.listen(playerStateProvider.select((s) => s.navigationReplacementPath), (
@@ -334,15 +324,14 @@ class _ShellPageState extends ConsumerState<ShellPage> {
       if (path == null || !mounted) return;
       // Only swap the details page itself; a page covering it (image viewer,
       // scene editor, ...) stays put while the next scene plays behind it.
-      final top = Uri.parse(GoRouter.of(context).state.uri.path).pathSegments;
-      final onSceneDetails =
-          (top.length == 3 && top[0] == 'scenes' && top[1] == 'scene') ||
-          (top.length == 2 && top[0] == 'scene');
-      if (onSceneDetails) context.pushReplacement(path);
+      if (SceneNavigation.isDetails(GoRouter.of(context).state.uri)) {
+        context.pushReplacement(path);
+      }
     });
 
     final navigationShell = widget.navigationShell;
-    final currentPath = GoRouterState.of(context).uri.path;
+    final currentUri = GoRouterState.of(context).uri;
+    final currentPath = currentUri.path;
     // Select only what the shell reads so play/pause/buffering ticks skip it.
     final activeSceneId = ref.watch(
       playerStateProvider.select((s) => s.activeScene?.id),
@@ -350,7 +339,7 @@ class _ShellPageState extends ConsumerState<ShellPage> {
     final isPlayerFullScreen = ref.watch(
       playerStateProvider.select((s) => s.isFullScreen),
     );
-    final pathSceneId = _extractSceneIdFromPath(currentPath);
+    final pathSceneId = SceneNavigation.sceneIdOf(currentUri);
     final isTiktokFullScreen = ref.watch(fullScreenModeProvider);
     final allowMainPageGravityOrientation = ref.watch(
       mainPageGravityOrientationProvider,
@@ -652,7 +641,9 @@ class _ShellPageState extends ConsumerState<ShellPage> {
 
     final openNowPlaying = activeSceneId == null
         ? null
-        : () => unawaited(context.push('/scenes/scene/$activeSceneId'));
+        : () => unawaited(
+            context.push(SceneNavigation.detailsPath(activeSceneId)),
+          );
 
     if (isAndroidTv && !isFullScreen) {
       bodyContent = Padding(

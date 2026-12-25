@@ -8,8 +8,10 @@ import 'package:cookie_jar/cookie_jar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:graphql/client.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -19,9 +21,9 @@ import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart'
 import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/profile_credentials_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/profile_credentials_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 import 'support/stash_e2e.dart';
 
@@ -38,8 +40,8 @@ void main() {
     test(
       'switching to a profile edited while inactive uses its saved auth mode',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final storage = AppSecureStorage(
           secureStorage: MemoryFlutterSecureStorage(),
           sharedPreferences: prefs,
@@ -110,8 +112,8 @@ void main() {
     test(
       'the first request after activating an API key profile is authenticated',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
         final storage = AppSecureStorage(
           secureStorage: MemoryFlutterSecureStorage(),
           sharedPreferences: prefs,

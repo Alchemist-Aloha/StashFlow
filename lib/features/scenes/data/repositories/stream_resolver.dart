@@ -1,26 +1,31 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'dart:async';
 
-import '../../../../core/data/graphql/graphql_exception.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:graphql/client.dart';
 
 import '../../../../core/data/graphql/graphql_client.dart';
+import '../../../../core/data/graphql/graphql_exception.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
+import '../../../playback/domain/playback_source.dart';
 import '../../domain/entities/scene.dart';
 import '../graphql/scenes.graphql.dart';
 
 /// Represents a potential video stream candidate for a scene.
-class StreamChoice {
+class StreamChoice implements PlaybackSource {
   const StreamChoice({required this.url, required this.mimeType, this.label});
 
   /// The absolute URL to the video stream.
+  @override
   final String url;
 
   /// The MIME type of the stream (e.g., 'video/mp4', 'application/vnd.apple.mpegurl').
+  @override
   final String mimeType;
 
   /// A human-readable label from the server (e.g., 'Direct', 'HLS').
+  @override
   final String? label;
 }
 
@@ -79,18 +84,6 @@ StreamChoice? pickStreamResolution(
   return best ?? lowest;
 }
 
-/// Classifies a Stash stream URL (`/stream`, `/stream.m3u8`, ...) by kind.
-String streamSourceKind(String url) {
-  final segment = Uri.tryParse(url)?.pathSegments.lastOrNull ?? '';
-  final dot = segment.lastIndexOf('.');
-  if (dot < 0) return 'direct';
-  return switch (segment.substring(dot + 1).toLowerCase()) {
-    'm3u8' => 'hls',
-    'mpd' => 'dash',
-    final ext => ext,
-  };
-}
-
 /// Fetches every stream endpoint Stash offers for [sceneId].
 Future<List<StreamChoice>> fetchSceneStreams(Ref ref, String sceneId) async {
   final result = await ref
@@ -123,20 +116,30 @@ final sceneStreamsProvider = FutureProvider.autoDispose
 
 /// Resolves the scene stream matching the default source preference, falling
 /// back to Stash's direct stream when that kind is unavailable.
-final streamResolverProvider = Provider<StreamResolver>(
-  (ref) => (scene) async {
+///
+/// The last three lookups are kept, so the scenes looked up on either side of
+/// the current one start without another request.
+final streamResolverProvider = Provider<StreamResolver>((ref) {
+  final recent = <Object, Future<List<StreamChoice>>>{};
+  return (scene) async {
     final direct = await resolvePreferredStream(scene);
-    final kind =
-        ref.read(sharedPreferencesProvider).getString(defaultStreamSourceKey) ??
-        'direct';
+    final prefs = ref.read(sharedPreferencesProvider);
+    final kind = prefs.getString(defaultStreamSourceKey) ?? 'direct';
     if (kind == 'direct') return direct;
+    // Stream URLs carry the server and its key.
+    final key = (
+      scene.id,
+      ref.read(serverUrlProvider),
+      ref.read(serverApiKeyProvider),
+    );
+    // Reinserting moves a used lookup to the end, away from eviction.
+    final lookup = recent[key] =
+        recent.remove(key) ?? fetchSceneStreams(ref, scene.id);
+    if (recent.length > 3) unawaited(recent.remove(recent.keys.first));
     try {
-      final streams = await fetchSceneStreams(ref, scene.id);
+      final streams = await lookup;
       final resolution =
-          ref
-              .read(sharedPreferencesProvider)
-              .getString(defaultStreamResolutionKey) ??
-          'ORIGINAL';
+          prefs.getString(defaultStreamResolutionKey) ?? 'ORIGINAL';
       return pickStreamResolution(
             streams.where((s) => streamSourceKind(s.url) == kind).toList(),
             resolution,
@@ -144,14 +147,15 @@ final streamResolverProvider = Provider<StreamResolver>(
           ) ??
           direct;
     } on Object catch (e) {
+      if (identical(recent[key], lookup)) unawaited(recent.remove(key));
       AppLogStore.instance.add(
         'sceneStreams failed scene=${scene.id}: $e',
         source: 'stream_resolver',
       );
       return direct;
     }
-  },
-);
+  };
+});
 
 /// Resolves Stash's direct file stream, or `null` when no path is available.
 Future<StreamChoice?> resolvePreferredStream(Scene scene) async {

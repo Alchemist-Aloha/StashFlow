@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -395,8 +397,9 @@ class _SceneEditPageState extends ConsumerState<SceneEditPage> {
           );
 
       if (mounted) {
-        ref.invalidate(sceneDetailsProvider(widget.scene.id));
-        ref.invalidate(sceneListProvider);
+        unawaited(
+          ref.read(sceneDetailsProvider(widget.scene.id).notifier).refresh(),
+        );
 
         if (mounted) {
           final navigator = Navigator.of(context);

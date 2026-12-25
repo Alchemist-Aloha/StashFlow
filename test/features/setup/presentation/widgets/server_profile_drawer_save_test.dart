@@ -6,7 +6,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_service.dart';
@@ -15,9 +17,9 @@ import 'package:stash_app_flutter/core/data/preferences/secure_storage_provider.
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/connection_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/server_profile_drawer.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
@@ -78,13 +80,13 @@ void main() {
     tester.view.physicalSize = const Size(360, 1200);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       if (profile != null) ...{
         'server_profiles': jsonEncode([profile.toJson()]),
         'active_server_profile_id': profile.id,
       },
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     storage = MemoryStorage();
     service = LoginService();
     container = ProviderContainer(

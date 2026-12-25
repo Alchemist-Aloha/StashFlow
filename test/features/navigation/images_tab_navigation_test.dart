@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/providers/list_scroll_controller_provider.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
@@ -14,7 +16,7 @@ import 'package:stash_app_flutter/features/galleries/presentation/pages/gallery_
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_details_provider.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_filter_panel.dart';
 import 'package:stash_app_flutter/features/images/presentation/widgets/image_details_bottom_sheet.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/gallery_list_provider.dart';
 import 'package:stash_app_flutter/features/images/domain/entities/image.dart'
     as entity;
@@ -39,7 +41,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           'navigation_tabs_config': jsonEncode([
             const NavigationTab(type: NavigationTabType.performers).toJson(),
             NavigationTab(
@@ -65,7 +67,7 @@ void main() {
             ).toJson(),
           ]),
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         final images = MockGraphQLImageRepository()
           ..withData(
             List.generate(
@@ -319,8 +321,8 @@ void main() {
     '/entity-images/tag/entity-1',
   ]) {
     testWidgets('Scoped browser sheet Back works at $path', (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       await pumpTestWidget(
         tester,
         prefs: prefs,

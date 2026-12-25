@@ -8,16 +8,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:mockito/mockito.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:stash_app_flutter/core/utils/app_log_store.dart';
 import 'package:stash_app_flutter/core/utils/pip_mode.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_view_mode.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
 import '../../helpers/test_helpers.dart';
 
@@ -114,12 +116,12 @@ class _PipOrientationPlayerState extends PlayerState {
 
 void main() {
   const nativeFullscreenChannel = MethodChannel('stash_app_flutter/fullscreen');
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
   late Future<Object?> Function(MethodCall call) nativeFullscreenHandler;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
     AppLogStore.instance
       ..isEnabled = true
       ..clear();

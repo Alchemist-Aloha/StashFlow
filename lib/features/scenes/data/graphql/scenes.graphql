@@ -48,6 +48,13 @@ fragment SlimSceneData on Scene {
     id
     name
   }
+}
+
+# Detail fields every supported server provides. custom_fields is selected
+# separately: Stash before v0.31 and Vexxx have no scene custom fields.
+fragment SceneDetailCore on Scene {
+  ...SlimSceneData
+  details
   scene_markers {
     id
     title
@@ -65,13 +72,6 @@ fragment SlimSceneData on Scene {
       name
     }
   }
-}
-
-# Detail fields every supported server provides. custom_fields is selected
-# separately: Stash before v0.31 and Vexxx have no scene custom fields.
-fragment SceneDetailCore on Scene {
-  ...SlimSceneData
-  details
   urls
   director
   code
@@ -178,33 +178,6 @@ query CountScenesMissingPhash {
   }
 }
 
-fragment SceneSavedFilterData on SavedFilter {
-  id
-  mode
-  name
-  find_filter {
-    q
-    page
-    per_page
-    sort
-    direction
-  }
-  object_filter
-  ui_options
-}
-
-query FindSceneSavedFilters {
-  findSavedFilters(mode: SCENES) {
-    ...SceneSavedFilterData
-  }
-}
-
-mutation SaveSceneSavedFilter($input: SaveFilterInput!) {
-  saveFilter(input: $input) {
-    ...SceneSavedFilterData
-  }
-}
-
 query FindScene($id: ID!) {
   findScene(id: $id) {
     ...SceneData
@@ -234,21 +207,8 @@ query SceneStreams($id: ID!) {
   }
 }
 
-mutation UpdateSceneRating($id: ID!, $rating: Int!) {
-  sceneUpdate(input: { id: $id, rating100: $rating }) {
-    id
-    rating100
-  }
-}
-
 mutation SceneAddO($id: ID!) {
   sceneAddO(id: $id) {
-    count
-  }
-}
-
-mutation SceneAddPlay($id: ID!) {
-  sceneAddPlay(id: $id) {
     count
   }
 }
@@ -261,10 +221,10 @@ mutation SceneSaveActivity($id: ID!, $resume_time: Float, $play_duration: Float)
   sceneSaveActivity(id: $id, resume_time: $resume_time, playDuration: $play_duration)
 }
 
-mutation SceneDestroy($id: ID!, $delete_file: Boolean, $delete_generated: Boolean) {
-  sceneDestroy(
+mutation ScenesDestroy($ids: [ID!]!, $delete_file: Boolean, $delete_generated: Boolean) {
+  scenesDestroy(
     input: {
-      id: $id
+      ids: $ids
       delete_file: $delete_file
       delete_generated: $delete_generated
     }
@@ -358,29 +318,8 @@ query ScrapeSceneURL($url: String!) {
   }
 }
 
-mutation SceneMerge($input: SceneMergeInput!) {
-  sceneMerge(input: $input) {
-    id
-  }
-}
-
 mutation SceneUpdate($input: SceneUpdateInput!) {
   sceneUpdate(input: $input) {
     id
-  }
-}
-
-query SceneStreamsForPlayer($id: ID!) {
-  sceneStreams(id: $id) {
-    url
-    mime_type
-    label
-  }
-  findScene(id: $id) {
-    sceneStreams {
-      url
-      mime_type
-      label
-    }
   }
 }

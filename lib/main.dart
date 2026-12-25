@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/foundation.dart';
+import 'package:stash_app_flutter/features/setup/presentation/providers/recents_preview_provider.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/presentation/providers/app_language_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/preferences/preferences_cache.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
@@ -22,7 +24,7 @@ import 'core/utils/root_app_runner.dart' as root_app_runner;
 
 import 'package:audio_service/audio_service.dart';
 import 'package:audio_service_mpris/audio_service_mpris.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 
 import 'core/utils/desktop_window.dart';
 
@@ -32,19 +34,17 @@ import 'core/presentation/theme/theme_color_provider.dart';
 import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
-import 'core/presentation/widgets/app_lock_gate.dart';
-import 'core/presentation/widgets/side_system_bar_inset.dart';
+import 'app/presentation/widgets/app_lock_gate.dart';
+import 'features/navigation/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
 import 'core/data/graphql/graphql_exception.dart';
 import 'core/data/auth/server_certificate_policy.dart';
 import 'core/tv/android_tv_provider.dart';
 
-import 'core/utils/environment.dart' as env;
-
-final bool isTestMode = env.isTestMode;
-
-StashMediaHandler? mediaHandler;
+import 'core/utils/environment.dart';
+import 'app/composition/app_config_settings_registry.dart';
+import 'core/data/app_config/app_config_providers.dart';
 
 StashMediaHandler _buildMediaHandler() => StashMediaHandler();
 
@@ -134,7 +134,7 @@ Future<void> main() async {
       }
     }
 
-    final sharedPreferences = await SharedPreferences.getInstance();
+    final sharedPreferences = await openPreferences();
     installServerCertificatePolicy(sharedPreferences);
 
     AppLogStore.instance.isEnabled =
@@ -145,7 +145,7 @@ Future<void> main() async {
     );
     final graphqlStore = DeferredGraphqlStore();
 
-    // Migrate API key from SharedPreferences to Secure Storage if needed.
+    // Migrate API key from SharedPreferencesWithCache to Secure Storage if needed.
     if (sharedPreferences.containsKey('server_api_key')) {
       final oldApiKey = sharedPreferences.getString('server_api_key');
       if (oldApiKey != null && oldApiKey.isNotEmpty) {
@@ -187,6 +187,9 @@ Future<void> main() async {
             : ProviderContainer.defaultRetry(count, error),
         overrides: [
           sharedPreferencesProvider.overrideWithValue(sharedPreferences),
+          appConfigSettingsProvider.overrideWithValue(
+            const AppConfigSettingsRegistry(),
+          ),
           secureStorageProvider.overrideWithValue(secureStorage),
           graphqlCacheStoreProvider.overrideWithValue(graphqlStore),
           androidTvModeProvider.overrideWithValue(isAndroidTv),
@@ -232,7 +235,9 @@ Future<void> _attachPersistentGraphqlStore(
   }
 }
 
-Future<void> _enforceStartupCacheLimits(SharedPreferences prefs) async {
+Future<void> _enforceStartupCacheLimits(
+  SharedPreferencesWithCache prefs,
+) async {
   final imageLimitMb = prefs.getInt('max_image_cache_size_mb') ?? 500;
   final videoLimitMb = prefs.getInt('max_video_cache_size_mb') ?? 1024;
 
@@ -345,6 +350,7 @@ class MyApp extends ConsumerWidget {
     final performerAvatarSize = ref.watch(performerAvatarSizeProvider);
     final fontSizeFactor = ref.watch(appGlobalScaleProvider);
     final isAndroidTv = ref.watch(androidTvModeProvider);
+    ref.watch(recentsPreviewModeProvider);
 
     return MaterialApp.router(
       routerConfig: router,

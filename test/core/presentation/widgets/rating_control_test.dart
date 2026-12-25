@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/presentation/widgets/rating_control.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
@@ -74,7 +76,7 @@ void main() {
 
       await choose(4);
       expect(repo.ratings, [80]);
-      expect(repo.getSceneByIdRefreshValues, contains(true));
+      expect(repo.getSceneByIdRefreshValues, hasLength(1));
       expect(
         tester.widget<RatingButton>(find.byType(RatingButton)).rating100,
         80,
@@ -133,8 +135,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    SharedPreferences.setMockInitialValues({'app_global_scale_factor': 1.5});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({'app_global_scale_factor': 1.5});
+    final prefs = await openPreferences();
     await pumpTestWidget(
       tester,
       prefs: prefs,

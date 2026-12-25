@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/data/repositories/graphql_saved_filter_repository.dart';
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
-import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/widgets/grid_utils.dart';
 import '../../../../core/presentation/widgets/list_page_scaffold.dart';
@@ -300,27 +300,17 @@ class _EntityGalleryGridState extends ConsumerState<EntityGalleryGrid> {
       useMasonry: true,
       padding: GridUtils.defaultPadding(context),
       actions: [
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.sort),
-              tooltip: context.l10n.common_sort,
-              onPressed: _showSortPanel,
-            ),
-            if (_sortOption != GallerySortOption.path || _sortDescending)
-              const Positioned(right: 8, top: 8, child: _ActionDot()),
-          ],
+        ToolbarDotButton(
+          icon: Icons.sort,
+          tooltip: context.l10n.common_sort,
+          active: _sortOption != GallerySortOption.path || _sortDescending,
+          onPressed: _showSortPanel,
         ),
-        Stack(
-          children: [
-            IconButton(
-              tooltip: context.l10n.common_filter,
-              icon: const Icon(Icons.filter_list),
-              onPressed: _showFilterPanel,
-            ),
-            if (hasActiveFilters)
-              const Positioned(right: 8, top: 8, child: _ActionDot()),
-          ],
+        ToolbarDotButton(
+          icon: Icons.filter_list,
+          tooltip: context.l10n.common_filter,
+          active: hasActiveFilters,
+          onPressed: _showFilterPanel,
         ),
         IconButton(
           tooltip: context.l10n.common_saved_filters,
@@ -340,22 +330,6 @@ class _EntityGalleryGridState extends ConsumerState<EntityGalleryGrid> {
           memCacheWidth: memCacheWidth,
         );
       },
-    );
-  }
-}
-
-class _ActionDot extends StatelessWidget {
-  const _ActionDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: context.colors.secondary,
-        shape: BoxShape.circle,
-      ),
-      constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
     );
   }
 }

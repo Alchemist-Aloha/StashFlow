@@ -1,0 +1,138 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/data/graphql/graphql_client.dart';
+import '../../../../core/data/graphql/url_resolver.dart';
+import '../../../playback/domain/playback_activity.dart';
+import '../../../playback/domain/playback_source.dart';
+import '../../data/repositories/graphql_scene_repository.dart';
+import '../../data/repositories/stream_resolver.dart';
+import '../../domain/entities/scene.dart';
+import '../../domain/entities/scene_title_utils.dart';
+import 'scene_details_provider.dart';
+import 'scene_list_provider.dart';
+import 'scene_playback_position_provider.dart';
+
+/// Binds the player's activity events to the active library and its views.
+final class ScenePlaybackActivity implements PlaybackActivity {
+  ScenePlaybackActivity(this._ref) {
+    // The final save runs during owner disposal, where reading a provider is
+    // invalid. Follow profile changes and drop the old repository on errors.
+    _ref.listen(
+      sceneRepositoryProvider,
+      (_, next) => _repository = next,
+      onError: (_, _) => _repository = null,
+      fireImmediately: true,
+    );
+  }
+
+  final Ref _ref;
+  GraphQLSceneRepository? _repository;
+
+  @override
+  Future<void> incrementPlayCount(String id) async {
+    await _repository?.incrementScenePlayCount(id);
+    _changeDetails(
+      id,
+      (scene) => scene.copyWith(
+        playCount: scene.playCount + 1,
+        lastPlayedAt: DateTime.now().toUtc().toIso8601String(),
+      ),
+    );
+  }
+
+  @override
+  Future<void> save(
+    String id,
+    double resumeSeconds,
+    double playedSeconds,
+  ) async {
+    await _repository?.saveSceneActivity(
+      id,
+      resumeTime: resumeSeconds,
+      playDuration: playedSeconds,
+    );
+    _changeDetails(
+      id,
+      (scene) => scene.copyWith(
+        resumeTime: resumeSeconds,
+        playDuration: (scene.playDuration ?? 0) + playedSeconds,
+      ),
+    );
+  }
+
+  /// The mutations return no scene, so mirror what they saved.
+  void _changeDetails(String id, Scene Function(Scene scene) change) {
+    if (_ref.mounted && _ref.read(sceneDetailsProvider(id).exists)) {
+      _ref.read(sceneDetailsProvider(id).notifier).change(change);
+    }
+  }
+
+  @override
+  void updatePosition(String id, Duration position) =>
+      _ref.read(scenePlaybackPositionProvider(id).notifier).update(position);
+
+  @override
+  void removeDeleted(Set<String> ids) {
+    if (_ref.read(sceneListProvider.exists)) {
+      _ref.read(sceneListProvider.notifier).removeDeletedScenes(ids);
+    }
+  }
+}
+
+/// Maps a scene to the user's preferred stream and authenticated subtitle.
+final class ScenePlaybackSources implements PlaybackSources<Scene> {
+  ScenePlaybackSources(this._ref);
+  final Ref _ref;
+
+  @override
+  Future<PlaybackSource?> resolve(Scene item) =>
+      _ref.read(streamResolverProvider)(item);
+
+  @override
+  String? subtitleUrl(Scene item, String languageCode, String? captionType) =>
+      resolveSceneSubtitleUrl(
+        paths: item.paths,
+        languageCode: languageCode,
+        captionType: captionType,
+        apiKey: _ref.read(serverApiKeyProvider),
+        server: Uri.parse(_ref.read(serverUrlProvider)),
+      );
+
+  @override
+  String displayTitle(Scene item) => item.displayTitle;
+
+  /// A list's copy of the scene predates anything played in this session.
+  @override
+  Duration? resumePosition(Scene item) => sceneResumePosition(
+    item.copyWith(
+      resumeTime:
+          _ref.read(scenePlaybackPositionProvider(item.id)) ?? item.resumeTime,
+    ),
+  );
+
+  @override
+  Duration? duration(Scene item) => sceneFileDuration(item);
+}
+
+/// Builds the authenticated external subtitle URL for a scene caption.
+String? resolveSceneSubtitleUrl({
+  required ScenePaths paths,
+  required String languageCode,
+  required Uri server,
+  String? captionType,
+  String apiKey = '',
+}) {
+  if (languageCode == 'none') return null;
+  final captionPath = paths.caption?.trim() ?? '';
+  // [ScenePaths.vtt] is no substitute: it maps the scrubber's sprite sheet.
+  if (captionPath.isEmpty) return null;
+  final uri = Uri.parse(captionPath);
+  final query = Map<String, String>.from(uri.queryParameters);
+  if (languageCode.isNotEmpty) query['lang'] = languageCode;
+  if (captionType?.isNotEmpty ?? false) query['type'] = captionType!;
+  return appendApiKey(
+    uri.replace(queryParameters: query).toString(),
+    apiKey,
+    server: server,
+  );
+}

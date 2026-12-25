@@ -2,15 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_tabs_provider.dart';
 
 void main() {
   group('NavigationTabsNotifier', () {
     test('reordering and visibility survive provider recreation', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      seedPreferences({});
+      final prefs = await openPreferences();
       final container = ProviderContainer(
         overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
       );
@@ -49,7 +51,7 @@ void main() {
     test(
       'restores saved order, appends missing tabs and keeps a destination',
       () async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           'navigation_tabs_config': jsonEncode([
             {'id': 'galleries', 'visible': false},
             {'id': 'scenes', 'visible': false},
@@ -59,7 +61,7 @@ void main() {
             {'id': 'galleries', 'visible': false},
           ]),
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
         );
@@ -89,8 +91,8 @@ void main() {
     test(
       'defaults groups, images and markers to hidden in a fresh config',
       () async {
-        SharedPreferences.setMockInitialValues({});
-        final prefs = await SharedPreferences.getInstance();
+        seedPreferences({});
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
@@ -110,7 +112,7 @@ void main() {
     test(
       'appends missing optional tabs as hidden when restoring older config',
       () async {
-        SharedPreferences.setMockInitialValues({
+        seedPreferences({
           'navigation_tabs_config': jsonEncode([
             {'id': 'scenes', 'visible': true},
             {'id': 'performers', 'visible': true},
@@ -119,7 +121,7 @@ void main() {
             {'id': 'galleries', 'visible': true},
           ]),
         });
-        final prefs = await SharedPreferences.getInstance();
+        final prefs = await openPreferences();
 
         final container = ProviderContainer(
           overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],

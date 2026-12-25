@@ -558,9 +558,9 @@ Both platforms ran the identical 13-scenario end-to-end profile suite via `flutt
   - Dropped `blurSigma` to `0` on `_buildSeekFeedbackOverlay` when hidden and on `_buildTimePill` when `!_controlsVisible`.
   - Removed dead `position` and `duration` listeners from `_onVideoTick`.
   - Deduplicated time-pill updates to `1 Hz` (`stream.position.map((d) => d.inSeconds).distinct()`) and throttled non-scrubbing progress-bar updates to `200 ms` intervals (keeping scrubbing instant).
-- **`lib/features/scenes/presentation/widgets/video_controls/player_gesture_feedback.dart`:**
+- **`lib/features/playback/presentation/widgets/video_controls/player_gesture_feedback.dart`:**
   - Dropped `blurSigma` to `0` when `!visible`.
-- **`lib/features/scenes/presentation/widgets/video_controls/video_progress_bar.dart`:**
+- **`lib/features/playback/presentation/widgets/video_controls/video_progress_bar.dart`:**
   - Isolated the progress slider inside a `RepaintBoundary`.
 - **`lib/features/scenes/presentation/widgets/player_surface.dart`:**
   - Switched `playerStateProvider` and `castServiceProvider` watches to focused `.select(...)` tuples.

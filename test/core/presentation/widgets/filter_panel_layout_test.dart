@@ -6,7 +6,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -52,8 +54,8 @@ void main() {
           tester.view.physicalSize = Size(width, 1000);
           addTearDown(tester.view.resetDevicePixelRatio);
           addTearDown(tester.view.resetPhysicalSize);
-          SharedPreferences.setMockInitialValues({});
-          final prefs = await SharedPreferences.getInstance();
+          seedPreferences({});
+          final prefs = await openPreferences();
           final captureKey = GlobalKey();
           await tester.pumpWidget(
             ProviderScope(

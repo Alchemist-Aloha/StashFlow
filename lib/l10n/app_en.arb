@@ -11,6 +11,44 @@
   "local_captions_downloaded": "Downloaded models",
   "local_captions_multilingual": "Multilingual",
   "local_captions_configure": "Transcription and translation",
+  "local_captions_transcription": "Transcription",
+  "local_captions_translation": "Translation",
+  "local_captions_transcribe_with": "Transcribe with",
+  "local_captions_translate_with": "Translate with",
+  "local_captions_engine_local": "On device",
+  "local_captions_engine_api": "OpenAI-compatible API",
+  "local_captions_engine_subtitles": "Skip – translate existing subtitles",
+  "local_captions_engine_off": "Skip",
+  "local_captions_subtitle_input": "Subtitle to translate",
+  "local_captions_subtitles_help": "Translation reads a subtitle the scene already has instead of listening to the audio.",
+  "local_captions_remote_speech_help": "Sends audio to the server instead of using a downloaded speech model.",
+  "local_captions_remote_translate_help": "Sends subtitle text to a chat server instead of using downloaded translation models.",
+  "local_captions_remote_source_required": "Choose the source language: downloaded translation models need it.",
+  "local_captions_remote_url": "API base URL",
+  "local_captions_remote_key": "API key",
+  "local_captions_remote_speech_model": "Transcription model",
+  "local_captions_remote_translation_model": "Translation model",
+  "local_captions_remote_translation_url": "Translation API base URL",
+  "local_captions_remote_translation_url_help": "Optional. Leave empty to translate on the transcription server, or enter a chat server such as llama.cpp.",
+  "local_captions_remote_translation_key": "Translation API key",
+  "local_captions_remote_invalid": "Enter a valid http(s) URL and model names.",
+  "local_captions_remote_check": "Check server",
+  "local_captions_remote_check_ok": "Connected · {count, plural, =1{1 model} other{{count} models}}",
+  "local_captions_remote_check_failed": "Server check failed: {reason}",
+  "@local_captions_remote_check_ok": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@local_captions_remote_check_failed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "local_captions_source": "Source language",
   "local_captions_output": "Output language",
   "local_captions_automatic": "Detect automatically",
@@ -60,8 +98,8 @@
       }
     }
   },
-  "local_captions_title": "On-device subtitles",
-  "local_captions_help": "Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.",
+  "local_captions_title": "Generated captions",
+  "local_captions_help": "Transcribe audio or translate subtitles while you watch, on this device or through an OpenAI-compatible server. Downloads may use mobile data; starting and seeking need preparation time.",
   "local_captions_speech_models": "Speech models",
   "local_captions_translation_models": "Translation models",
   "local_captions_model": "{model} — {language}",
@@ -71,9 +109,8 @@
   "local_captions_select": "Use model",
   "local_captions_model_error": "Model operation failed. Check storage and connection, then retry.",
   "local_captions_mismatch": "Download a translation model matching the source and output languages.",
-  "local_captions_transcribe": "Transcribe audio",
-  "local_captions_translate": "Translate audio",
-  "local_captions_preparing": "Preparing on-device subtitles…",
+  "local_captions_transcribe": "Generate captions…",
+  "local_captions_preparing": "Generating captions…",
   "local_captions_failed": "Subtitles failed. Retry from the subtitle menu.",
   "local_captions_unsupported": "On-device subtitles require a native player. Web and casting are not supported.",
   "local_captions_manage": "Manage subtitle models",
@@ -1259,14 +1296,6 @@
       }
     }
   },
-  "details_failed_load_galleries": "Failed to load galleries: {error}",
-  "@details_failed_load_galleries": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
   "scene_info_id": "Scene ID",
   "scene_info_original_file_path": "Original File Path",
   "scene_info_resume_time": "Resume Time",
@@ -1333,6 +1362,11 @@
   "auth_biometric_reason": "Unlock StashFlow",
   "settings_security_background_lock_timer": "Background lock timer",
   "settings_security_background_lock_timer_subtitle": "How long the app can stay in background before locking.",
+  "settings_security_recents_preview": "Recent apps preview",
+  "settings_security_recents_preview_subtitle": "What Android shows for StashFlow on the recent apps screen.",
+  "settings_security_recents_hidden": "Hidden",
+  "settings_security_recents_blurred": "Blurred",
+  "settings_security_recents_normal": "Normal",
   "settings_security_set_passcode": "Set passcode",
   "settings_security_passcode_prompt": "Passcode (4-8 digits)",
   "settings_security_confirm_passcode": "Confirm",

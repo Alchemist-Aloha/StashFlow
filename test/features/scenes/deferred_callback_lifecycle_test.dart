@@ -15,7 +15,7 @@ void main() {
         'lib/features/scenes/presentation/widgets/tiktok_scenes_view.dart',
       ).readAsStringSync();
       final castSelectionSheet = File(
-        'lib/features/scenes/presentation/widgets/video_controls/cast_selection_sheet.dart',
+        'lib/features/playback/presentation/widgets/video_controls/cast_selection_sheet.dart',
       ).readAsStringSync();
 
       expect(

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/graphql/deferred_graphql_store.dart';
 
 void main() {

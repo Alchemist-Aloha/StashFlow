@@ -1,7 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
@@ -38,11 +40,11 @@ void main() {
     String entityId = '7',
     Map<String, Object> prefs = const {},
   }) async {
-    SharedPreferences.setMockInitialValues(prefs);
+    seedPreferences(prefs);
     final pushed = <String>[];
     await pumpTestWidget(
       tester,
-      prefs: await SharedPreferences.getInstance(),
+      prefs: await openPreferences(),
       overrides: [imageRepositoryProvider.overrideWithValue(repository)],
       child: Scaffold(
         body: SingleChildScrollView(

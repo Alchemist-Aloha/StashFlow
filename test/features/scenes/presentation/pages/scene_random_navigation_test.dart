@@ -2,14 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_details_page.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scenes_page.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
@@ -49,8 +51,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('random navigation marks playlist return focus', () async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final randomScene = _scene('random');
     final repo = MockGraphQLSceneRepository()..withData([randomScene]);
     final container = ProviderContainer(
@@ -72,8 +74,8 @@ void main() {
   testWidgets('ScenesPage random button preserves the main queue', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final listedScene = _scene('listed');
     final randomScene = _scene('backend-random');
     final queuedA = _scene('queue-a');
@@ -141,8 +143,8 @@ void main() {
   testWidgets('SceneDetailsPage random button uses the list provider', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     final currentScene = _scene('current');
     final randomScene = _scene('backend-next');
     final repo = MockGraphQLSceneRepository()

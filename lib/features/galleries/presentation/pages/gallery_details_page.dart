@@ -13,7 +13,8 @@ import '../../../../core/utils/l10n_extensions.dart';
 import '../../../images/presentation/pages/images_page.dart';
 import '../../../images/presentation/providers/image_browser_context.dart';
 import '../../../images/presentation/providers/image_list_provider.dart';
-import '../../../scenes/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../scenes/presentation/scene_navigation.dart';
 import '../../../scenes/presentation/widgets/scene_strip.dart';
 import '../../domain/entities/gallery.dart';
 import '../providers/gallery_details_provider.dart';
@@ -179,6 +180,8 @@ class _GalleryDetailsPageState extends ConsumerState<GalleryDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final galleryAsync = ref.watch(galleryDetailsProvider(widget.galleryId));
+    // Load the linked scenes beside the details, which render them later.
+    ref.listen(galleryScenesProvider(widget.galleryId), (_, _) {});
 
     final gallery = galleryAsync.value;
 
@@ -539,8 +542,7 @@ class _CompactGalleryDetails extends ConsumerWidget {
                     key: const Key('gallery_linked_scenes'),
                     scenes: scenes,
                     queueId: PlaybackQueueIds.galleryScenes(gallery.id),
-                    onTap: (scene) =>
-                        context.push('/scenes/scene/${scene.id}', extra: true),
+                    onTap: (scene) => SceneNavigation.open(context, scene.id),
                   ),
                 ],
               ],

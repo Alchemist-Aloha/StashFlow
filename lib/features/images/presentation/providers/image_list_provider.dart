@@ -9,10 +9,10 @@ import '../../domain/entities/image_filter.dart';
 import '../../data/repositories/graphql_image_repository.dart';
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../../../core/domain/entities/filter_options.dart';
-import '../../../../core/utils/app_log_store.dart';
 import '../../../galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'image_browser_context.dart';
 
@@ -159,27 +159,12 @@ class ImageFilterState extends _$ImageFilterState {
       return (galleryId: browser.galleryId, filter: const ImageFilter());
     }
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return (
-          galleryId: null,
-          filter: ImageFilter.fromJson(
-            jsonDecode(jsonString) as Map<String, dynamic>,
-          ),
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'image_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        // Fall through to the empty default for corrupt legacy preferences.
-      }
-    }
-    return (galleryId: null, filter: ImageFilter.empty());
+    return (
+      galleryId: null,
+      filter:
+          readSavedFilter(prefs, _storageKey, ImageFilter.fromJson) ??
+          ImageFilter.empty(),
+    );
   }
 
   void setGalleryId(String? id) {
@@ -215,16 +200,7 @@ class ImageOrganizedOnly extends _$ImageOrganizedOnly {
       return OrganizedFilter.all;
     }
     final prefs = ref.watch(sharedPreferencesProvider);
-    final val = prefs.getString(_organizedKey);
-    return OrganizedFilter.values.firstWhere(
-      (e) => e.name == val,
-      orElse: () {
-        // Fallback for migration
-        final oldVal = prefs.getBool('image_organized_only');
-        if (oldVal == true) return OrganizedFilter.organized;
-        return OrganizedFilter.all;
-      },
-    );
+    return readSavedOrganized(prefs, 'image');
   }
 
   void set(OrganizedFilter value) => state = value;
@@ -274,8 +250,6 @@ ImageFilter imageEffectiveFilter(Ref ref) {
   ],
 )
 class ImageList extends _$ImageList with ListPagination<entity.Image> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<entity.Image>> build() async {
     final generation = resetPagination();
@@ -296,7 +270,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
 
     final firstPage = await repository.findImages(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       filter: query.isEmpty ? null : query,
       sort: effectiveSort,
       descending: sortConfig.descending,
@@ -304,7 +278,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
       imageFilter: imageFilter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -324,15 +298,8 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
     ref.invalidateSelf();
   }
 
-  void setPerPage(int perPage) {
-    if (_perPage == perPage) return;
-    _perPage = perPage;
-    resetPagination();
-    ref.invalidateSelf();
-  }
-
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final repository = ref.read(imageRepositoryProvider);
       final query = ref.read(imageSearchQueryProvider);
@@ -346,7 +313,7 @@ class ImageList extends _$ImageList with ListPagination<entity.Image> {
       }
       return repository.findImages(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         filter: query.isEmpty ? null : query,
         sort: effectiveSort,
         descending: sortConfig.descending,

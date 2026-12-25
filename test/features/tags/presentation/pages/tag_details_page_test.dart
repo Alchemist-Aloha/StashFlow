@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/core/presentation/providers/related_entities_provider.dart';
-import 'package:stash_app_flutter/core/presentation/widgets/related_entities.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/providers/related_entities_provider.dart';
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/tags/domain/entities/tag.dart';
@@ -81,6 +81,7 @@ void main() {
                   subtitle: null,
                   imagePath: null,
                   route: '/performers/performer/p1',
+                  entity: null,
                 ),
               ],
             ),

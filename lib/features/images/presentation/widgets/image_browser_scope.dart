@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../setup/presentation/providers/server_profiles_provider.dart';
+import '../../../../core/data/server_profiles/server_profiles_provider.dart';
 import '../providers/image_browser_context.dart';
 
 /// Owns transient browsing state for a grid and its fullscreen child route.

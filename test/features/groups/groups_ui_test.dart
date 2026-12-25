@@ -9,7 +9,9 @@ import 'package:stash_app_flutter/core/presentation/widgets/list_page_scaffold.d
 import 'package:stash_app_flutter/core/data/repositories/graphql_saved_filter_repository.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/groups/domain/entities/group.dart';
 import 'package:stash_app_flutter/features/groups/presentation/pages/groups_page.dart';
 import 'package:stash_app_flutter/features/groups/presentation/providers/group_list_provider.dart';
@@ -17,11 +19,11 @@ import 'package:stash_app_flutter/features/groups/presentation/providers/group_l
 import '../../helpers/test_helpers.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   const testGroup = Group(

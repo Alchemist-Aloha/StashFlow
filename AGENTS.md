@@ -32,6 +32,33 @@ Repository-specific instructions for agents working in this checkout.
 - The ignored `stash/` directory contains the official Stash project for
   reference. Do not edit it.
 
+## Codebase Structure
+
+- Keep dependency direction `app → features → core`. Put cross-feature wiring
+  (configuration registration, startup gates, routing) in `lib/app/`. Core must
+  not import or export features or app code. Server profiles, credentials and
+  certificate policy belong to core; setup screens consume them.
+- Under `lib/features/<feature>/`, keep entities and contracts in `domain/`,
+  transport, persistence and native adapters in `data/`, and Riverpod state,
+  pages and widgets in `presentation/`. Domain code must not depend on
+  presentation. Pass feature-specific behavior into shared widgets rather
+  than importing a feature from a generic scaffold.
+- Split by ownership, not line count. Keep a single owner for each controller,
+  timer, subscription and pending operation. Extract workflow state from
+  rendering; avoid parallel sources of truth. Playback owns player lifetime;
+  scene adapters handle scene persistence, selection and navigation.
+- Use `mediaHeadersProvider` for media authentication. Validate the destination
+  before sending credentials, including every redirect. Do not log signed URLs.
+- Reusable libraries live in their own repositories and come from pub.dev
+  (for example `offline_video_captions`, `webvtt_sprites`, `marian_native`).
+  They must not depend on StashFlow. Change them in their repository with its
+  own tests, example, license and release notes; run `dart analyze`,
+  `dart test` and `dart pub publish --dry-run` there, publish a new version,
+  then raise the constraint in `pubspec.yaml`.
+- Run `dart scripts/check_architecture.dart` from the root after moving
+  code or changing imports. Fix violations at the owning boundary, not by
+  adding re-export shims or excluding authored files.
+
 ## Authored and Generated Files
 
 - Do not hand-edit generated Dart files, including `*.g.dart`, `*.freezed.dart`,

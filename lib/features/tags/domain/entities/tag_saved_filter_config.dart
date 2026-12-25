@@ -12,49 +12,29 @@ class TagSavedFilterConfig extends SavedFilterConfig<TagFilter> {
     super.perPage,
   }) : super(filterMode: 'TAGS');
 
-  factory TagSavedFilterConfig.fromServerPayload({
-    required String id,
-    required String name,
+  TagSavedFilterConfig.fromServerPayload({
+    required String super.id,
+    required super.name,
     Object? findFilter,
     Object? objectFilter,
-  }) {
-    final payload = savedFilterReadPayload(
-      findFilter: findFilter,
-      objectFilter: objectFilter,
-      emptyFilter: TagFilter.empty(),
-      fromJson: TagFilter.fromJson,
-      serverToLocalKeys: _serverToLocalKeys,
-      criterionTypes: _criterionTypes,
-    );
-
-    return TagSavedFilterConfig(
-      id: id,
-      name: name,
-      searchQuery: payload.searchQuery,
-      sort: payload.sort,
-      descending: payload.descending,
-      perPage: payload.perPage,
-      filter: payload.filter,
-    );
-  }
+  }) : super.fromPayload(
+         filterMode: 'TAGS',
+         payload: savedFilterReadPayload(
+           findFilter: findFilter,
+           objectFilter: objectFilter,
+           emptyFilter: TagFilter.empty(),
+           fromJson: TagFilter.fromJson,
+           serverToLocalKeys: _serverToLocalKeys,
+           criterionTypes: _criterionTypes,
+         ),
+       );
 
   @override
-  Map<String, dynamic> toSaveInput() {
-    return savedFilterBuildInput(
-      id: id,
-      mode: filterMode,
-      name: name,
-      searchQuery: searchQuery,
-      sort: sort,
-      descending: descending,
-      perPage: perPage,
-      objectFilter: savedFilterToServerObjectFilter(
-        localJson: filter.toJson(),
-        localToServerKeys: _localToServerKeys,
-        criterionTypes: _criterionTypes,
-      ),
-    );
-  }
+  Map<String, dynamic> toSaveInput() => buildSaveInput(
+    filterJson: filter.toJson(),
+    localToServerKeys: _localToServerKeys,
+    criterionTypes: _criterionTypes,
+  );
 
   static const _localToServerKeys = {
     'sortName': 'sort_name',

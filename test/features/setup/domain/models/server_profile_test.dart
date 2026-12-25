@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 
 void main() {

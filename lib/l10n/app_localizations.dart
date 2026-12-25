@@ -177,6 +177,150 @@ abstract class AppLocalizations {
   /// **'Transcription and translation'**
   String get local_captions_configure;
 
+  /// No description provided for @local_captions_transcription.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription'**
+  String get local_captions_transcription;
+
+  /// No description provided for @local_captions_translation.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation'**
+  String get local_captions_translation;
+
+  /// No description provided for @local_captions_transcribe_with.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcribe with'**
+  String get local_captions_transcribe_with;
+
+  /// No description provided for @local_captions_translate_with.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate with'**
+  String get local_captions_translate_with;
+
+  /// No description provided for @local_captions_engine_local.
+  ///
+  /// In en, this message translates to:
+  /// **'On device'**
+  String get local_captions_engine_local;
+
+  /// No description provided for @local_captions_engine_api.
+  ///
+  /// In en, this message translates to:
+  /// **'OpenAI-compatible API'**
+  String get local_captions_engine_api;
+
+  /// No description provided for @local_captions_engine_subtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip – translate existing subtitles'**
+  String get local_captions_engine_subtitles;
+
+  /// No description provided for @local_captions_engine_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get local_captions_engine_off;
+
+  /// No description provided for @local_captions_subtitle_input.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitle to translate'**
+  String get local_captions_subtitle_input;
+
+  /// No description provided for @local_captions_subtitles_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation reads a subtitle the scene already has instead of listening to the audio.'**
+  String get local_captions_subtitles_help;
+
+  /// No description provided for @local_captions_remote_speech_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends audio to the server instead of using a downloaded speech model.'**
+  String get local_captions_remote_speech_help;
+
+  /// No description provided for @local_captions_remote_translate_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends subtitle text to a chat server instead of using downloaded translation models.'**
+  String get local_captions_remote_translate_help;
+
+  /// No description provided for @local_captions_remote_source_required.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the source language: downloaded translation models need it.'**
+  String get local_captions_remote_source_required;
+
+  /// No description provided for @local_captions_remote_url.
+  ///
+  /// In en, this message translates to:
+  /// **'API base URL'**
+  String get local_captions_remote_url;
+
+  /// No description provided for @local_captions_remote_key.
+  ///
+  /// In en, this message translates to:
+  /// **'API key'**
+  String get local_captions_remote_key;
+
+  /// No description provided for @local_captions_remote_speech_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription model'**
+  String get local_captions_remote_speech_model;
+
+  /// No description provided for @local_captions_remote_translation_model.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation model'**
+  String get local_captions_remote_translation_model;
+
+  /// No description provided for @local_captions_remote_translation_url.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation API base URL'**
+  String get local_captions_remote_translation_url;
+
+  /// No description provided for @local_captions_remote_translation_url_help.
+  ///
+  /// In en, this message translates to:
+  /// **'Optional. Leave empty to translate on the transcription server, or enter a chat server such as llama.cpp.'**
+  String get local_captions_remote_translation_url_help;
+
+  /// No description provided for @local_captions_remote_translation_key.
+  ///
+  /// In en, this message translates to:
+  /// **'Translation API key'**
+  String get local_captions_remote_translation_key;
+
+  /// No description provided for @local_captions_remote_invalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid http(s) URL and model names.'**
+  String get local_captions_remote_invalid;
+
+  /// No description provided for @local_captions_remote_check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check server'**
+  String get local_captions_remote_check;
+
+  /// No description provided for @local_captions_remote_check_ok.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected · {count, plural, =1{1 model} other{{count} models}}'**
+  String local_captions_remote_check_ok(int count);
+
+  /// No description provided for @local_captions_remote_check_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Server check failed: {reason}'**
+  String local_captions_remote_check_failed(String reason);
+
   /// No description provided for @local_captions_source.
   ///
   /// In en, this message translates to:
@@ -288,13 +432,13 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_title.
   ///
   /// In en, this message translates to:
-  /// **'On-device subtitles'**
+  /// **'Generated captions'**
   String get local_captions_title;
 
   /// No description provided for @local_captions_help.
   ///
   /// In en, this message translates to:
-  /// **'Download speech and matching translation models. Audio and text stay on this device. Downloads may use mobile data; starting and seeking need preparation time.'**
+  /// **'Transcribe audio or translate subtitles while you watch, on this device or through an OpenAI-compatible server. Downloads may use mobile data; starting and seeking need preparation time.'**
   String get local_captions_help;
 
   /// No description provided for @local_captions_speech_models.
@@ -354,19 +498,13 @@ abstract class AppLocalizations {
   /// No description provided for @local_captions_transcribe.
   ///
   /// In en, this message translates to:
-  /// **'Transcribe audio'**
+  /// **'Generate captions…'**
   String get local_captions_transcribe;
-
-  /// No description provided for @local_captions_translate.
-  ///
-  /// In en, this message translates to:
-  /// **'Translate audio'**
-  String get local_captions_translate;
 
   /// No description provided for @local_captions_preparing.
   ///
   /// In en, this message translates to:
-  /// **'Preparing on-device subtitles…'**
+  /// **'Generating captions…'**
   String get local_captions_preparing;
 
   /// No description provided for @local_captions_failed.
@@ -5667,12 +5805,6 @@ abstract class AppLocalizations {
   /// **'Failed to update favorite: {error}'**
   String details_failed_update_favorite(String error);
 
-  /// No description provided for @details_failed_load_galleries.
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to load galleries: {error}'**
-  String details_failed_load_galleries(String error);
-
   /// No description provided for @scene_info_id.
   ///
   /// In en, this message translates to:
@@ -5942,6 +6074,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How long the app can stay in background before locking.'**
   String get settings_security_background_lock_timer_subtitle;
+
+  /// No description provided for @settings_security_recents_preview.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent apps preview'**
+  String get settings_security_recents_preview;
+
+  /// No description provided for @settings_security_recents_preview_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What Android shows for StashFlow on the recent apps screen.'**
+  String get settings_security_recents_preview_subtitle;
+
+  /// No description provided for @settings_security_recents_hidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get settings_security_recents_hidden;
+
+  /// No description provided for @settings_security_recents_blurred.
+  ///
+  /// In en, this message translates to:
+  /// **'Blurred'**
+  String get settings_security_recents_blurred;
+
+  /// No description provided for @settings_security_recents_normal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get settings_security_recents_normal;
 
   /// No description provided for @settings_security_set_passcode.
   ///

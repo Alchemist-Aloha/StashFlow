@@ -1,16 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_position_provider.dart';
-import 'package:stash_app_flutter/features/setup/presentation/providers/server_profiles_provider.dart';
+import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late ProviderContainer container;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'server_profiles':
           '[{"id":"a","baseUrl":"http://a","authMode":"apiKey"},'
           '{"id":"b","baseUrl":"http://b","authMode":"apiKey"}]',
@@ -18,9 +20,7 @@ void main() {
     });
     container = ProviderContainer(
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(
-          await SharedPreferences.getInstance(),
-        ),
+        sharedPreferencesProvider.overrideWithValue(await openPreferences()),
       ],
     );
   });

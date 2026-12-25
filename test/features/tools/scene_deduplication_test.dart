@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
@@ -14,18 +16,21 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
 
-class _PartialDeleteRepository extends MockGraphQLSceneRepository {
+class _BatchDeleteRepository extends MockGraphQLSceneRepository {
+  final requests = <List<String>>[];
+  final gone = <String>{};
   final deletedIds = <String>[];
   int duplicateLoads = 0;
 
   @override
-  Future<void> deleteScene(
-    String id, {
+  Future<void> deleteScenes(
+    List<String> ids, {
     required bool deleteFile,
     bool deleteGenerated = true,
   }) async {
-    if (id == 'c') throw Exception('delete failed');
-    deletedIds.add(id);
+    requests.add(ids);
+    if (gone.any(ids.contains)) throw Exception('scene not found');
+    deletedIds.addAll(ids);
   }
 
   @override
@@ -38,7 +43,10 @@ class _PartialDeleteRepository extends MockGraphQLSceneRepository {
       for (final group in duplicateGroups)
         SceneDuplicateGroup(
           scenes: group.scenes
-              .where((scene) => !deletedIds.contains(scene.id))
+              .where(
+                (scene) =>
+                    !deletedIds.contains(scene.id) && !gone.contains(scene.id),
+              )
               .toList(),
         ),
     ];
@@ -46,11 +54,11 @@ class _PartialDeleteRepository extends MockGraphQLSceneRepository {
 }
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   test('selects all but largest file using Stash codec safety', () {
@@ -249,56 +257,77 @@ void main() {
     expect(find.text('Scene b'), findsOneWidget);
   });
 
-  testWidgets('reloads results after a partially successful batch deletion', (
-    tester,
-  ) async {
-    final repo = _PartialDeleteRepository()
-      ..duplicateGroups = [
-        SceneDuplicateGroup(
-          scenes: [
-            duplicateScene(id: 'a', fileSize: 300, videoCodec: 'h264'),
-            duplicateScene(id: 'b', fileSize: 200, videoCodec: 'h264'),
-            duplicateScene(id: 'c', fileSize: 100, videoCodec: 'h264'),
+  testWidgets(
+    'deletes a batch in one request and recovers from a stale scene',
+    (tester) async {
+      final repo = _BatchDeleteRepository()
+        ..duplicateGroups = [
+          SceneDuplicateGroup(
+            scenes: [
+              duplicateScene(id: 'a', fileSize: 300, videoCodec: 'h264'),
+              duplicateScene(id: 'b', fileSize: 200, videoCodec: 'h264'),
+              duplicateScene(id: 'c', fileSize: 100, videoCodec: 'h264'),
+            ],
+          ),
+        ];
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            sceneRepositoryProvider.overrideWithValue(repo),
           ],
+          child: MaterialApp(
+            localizationsDelegates: appLocalizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            theme: AppTheme.lightTheme,
+            home: const SceneDeduplicationPage(),
+          ),
         ),
-      ];
+      );
+      await tester.pumpAndSettle();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
-          sceneRepositoryProvider.overrideWithValue(repo),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: appLocalizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          theme: AppTheme.lightTheme,
-          home: const SceneDeduplicationPage(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('delete_selected_scenes')),
+        findsNothing,
+      );
+      await tester.ensureVisible(find.text('Select'));
+      await tester.tap(find.text('Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('All but largest file'));
+      await tester.pumpAndSettle();
+      final deleteSelected = find.byKey(
+        const ValueKey('delete_selected_scenes'),
+      );
+      expect(deleteSelected, findsOneWidget);
+      await tester.tap(deleteSelected);
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Delete 2 scenes?'), findsOneWidget);
+      repo.gone.add('c');
+      await tester.tap(find.text('Delete metadata'));
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('delete_selected_scenes')), findsNothing);
-    await tester.ensureVisible(find.text('Select'));
-    await tester.tap(find.text('Select'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('All but largest file'));
-    await tester.pumpAndSettle();
-    final deleteSelected = find.byKey(const ValueKey('delete_selected_scenes'));
-    expect(deleteSelected, findsOneWidget);
-    await tester.tap(deleteSelected);
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    expect(find.text('Delete 2 scenes?'), findsOneWidget);
-    await tester.tap(find.text('Delete metadata'));
-    await tester.pumpAndSettle();
+      expect(repo.requests, [
+        ['b', 'c'],
+      ]);
+      expect(repo.deletedIds, isEmpty);
+      expect(repo.duplicateLoads, 2);
+      expect(find.text('Scene b'), findsOneWidget);
+      expect(find.text('Scene c'), findsNothing);
 
-    expect(repo.deletedIds, ['b']);
-    expect(repo.duplicateLoads, 2);
-    expect(find.text('Scene b'), findsNothing);
-    expect(find.text('Scene c'), findsOneWidget);
-  });
+      // The scene still on the server stays selected, so a retry works.
+      await tester.tap(deleteSelected);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete 1 scenes?'), findsOneWidget);
+      await tester.tap(find.text('Delete metadata'));
+      await tester.pumpAndSettle();
+      expect(repo.requests.last, ['b']);
+      expect(repo.deletedIds, ['b']);
+      expect(find.text('Scene b'), findsNothing);
+      expect(deleteSelected, findsNothing);
+    },
+  );
 
   testWidgets(
     'SceneDeduplicationPage stacks duplicate scene actions on mobile',

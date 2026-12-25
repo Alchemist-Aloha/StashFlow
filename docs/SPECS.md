@@ -37,7 +37,15 @@ StashFlow uses feature-oriented layers under `lib/features/`:
 - `data/` owns GraphQL documents, response mapping, and repositories.
 - `presentation/` owns Riverpod state, pages, and widgets.
 - `lib/core/` contains only cross-feature infrastructure with multiple proven
-  consumers.
+  consumers, including server profiles, credentials and certificate policies.
+  It cannot depend on features or application composition.
+- `lib/app/` composes features, including configuration backup registration
+  and the application lock gate. Domain code cannot depend on presentation.
+- Standalone libraries (`offline_video_captions`, `webvtt_sprites`,
+  `marian_native`) are published on pub.dev from their own repositories, with
+  their own tests and no dependency on the application.
+  `dart scripts/check_architecture.dart` checks the application's import
+  boundaries, including conditional imports and exports.
 
 Repositories validate GraphQL results consistently and expose domain objects.
 Stash before v0.31 and forks such as Vexxx lack performer `career_start` and
@@ -94,6 +102,8 @@ sheets, saved-filter UI, `StashImage`, and common state views.
   unmatched scenes and configuration expansion per server profile. Reopening
   clears the search and starts on page one or an idle random scan. If the
   saved scraper is unavailable, the first available scraper is selected.
+  Opening a scene stops the inline preview and keeps the tagger below it, so
+  Back returns to the same results.
 - Scene Tagger's Random unorganized mode uses one random order per run,
   disables page size, sort and direction, and leaves Current page preferences intact.
   Hide unmatched scenes is on by default. Turning it off reveals checked
@@ -250,6 +260,11 @@ example, a gallery and image viewer opened from performer details). Returning
 to that branch restores its own details page and scroll state, not the borrowed
 pages. Re-selecting the active destination after unwinding stops at its own top
 page; re-selecting again resets it to the primary list and scrolls to the top.
+
+Pages opened above the shell, such as a scene from Tools, stay above it:
+`AppRouter` sends their pushes to the matching top-level route, because a second
+copy of the shell cannot share its keys. Every details page a tab can open
+therefore needs a top-level route with the same children.
 Unwinding uses normal guarded pops, completes pushed-route futures, and lets
 nested navigators reconcile between pops. A vetoed pop or superseding navigation
 cancels the tab change; rapid repeated selections must not race the unwind.
@@ -301,7 +316,14 @@ Random selection must:
   widgets;
 - handle empty and single-result sets without navigation loops;
 - preserve the originating list/filter context when practical;
-- avoid duplicate requests from repeated taps.
+- avoid duplicate requests from repeated taps;
+- report an empty result or a failed request to the user.
+
+`SceneNavigation` (`lib/features/scenes/presentation/scene_navigation.dart`)
+owns the scene details route: build, recognize, and open it there, not with
+literal paths. `SceneRandomNavigation` opens random scenes for every surface.
+An optional `t` query parameter holds the start position in seconds; malformed
+values are ignored. Back on a details page without history opens Scenes.
 
 ### Desktop and web interaction
 
@@ -555,7 +577,11 @@ serialization differences.
 
 - `StashImage` is the common authenticated/cached image boundary. Native images
   and VTT sprite sheets share its `cached_network_image_ce` manager (7-day
-  freshness, 100 entries) and Dio transport with persistent session cookies.
+  freshness, 100 entries) and Dio transport. Media requests use the active
+  profile's headers, not a separate image cookie jar. Authenticated downloads
+  validate the destination before sending credentials. Native downloads
+  follow at most five same-origin redirects. Web rejects redirects because
+  the browser does not expose the next destination before following it.
   On web, `StashImage` fetches bytes with the same authentication fallback and
   relies on the browser cache; prefetch is native-only.
 - On native platforms, AVIF and JPEG XL bytes that the engine codec rejects
@@ -579,6 +605,14 @@ serialization differences.
 - Prefetch only the visible region plus a small forward buffer.
 - Deduplicate concurrent requests for the same URL and decode size.
 - Scene VTT sprites load only after a hover/scrub-capable interaction begins.
+  Credentials (API key query parameter, Basic user info, media auth headers)
+  are only attached to URLs on the active server origin (`isServerOrigin` in
+  `url_resolver.dart`); VTT tracks and sprites elsewhere are skipped and
+  logged. Keep at most 64 recently used tracks, expire cached 404 responses
+  after one minute so newly generated previews can appear, and share concurrent
+  loads independently of cache eviction.
+  `webvtt_sprites` rejects malformed cues and non-finite coordinates and
+  requires positive, finite dimensions. Timing cannot cross a cue boundary.
 - A scene card without a usable VTT must not intercept horizontal pan gestures.
 - Randomized strip ordering must remain stable across unrelated rebuilds.
 
@@ -663,7 +697,10 @@ Layout contract:
   above the panel's handle strip. The panel spans the full width in one column
   and only the left column in two columns,
   where the related-content column keeps its own scrolling. Vertical swipes on
-  the inline video or the panel handle move the panel. Dragging the content
+  the inline video or the panel handle move the panel. Pulling the inline video
+  down at least 64 logical pixels while the panel is already at its lowest
+  position enters fullscreen on release, starting the scene if needed; a drag
+  that first lowers the panel never does. Dragging the content
   scrolls it first; only a drag that continues past either end of the content
   moves the panel, and scroll flings never do. Releasing any drag that moved
   the panel faster than 700 logical pixels per second springs it to its highest
@@ -710,7 +747,8 @@ remain distinct.
 
 Scene marker rows jump playback to the marker's start time, preserving fractional
 seconds. If the scene is not active, selecting a marker starts it at that time
-instead of its saved resume position. The separate delete action only opens
+instead of its saved resume position. Marker cards and related markers open the
+scene at that time too. The separate delete action only opens
 confirmation and must not seek playback.
 
 The scene media section appears when a scene has a cover or a preview. Its
@@ -799,7 +837,11 @@ primary visual file's size in readable byte units, or a placeholder when
 unavailable. Fullscreen image rating retains its image/gallery target selector.
 
 Scene rating and metadata edits go through the scene repository. Successful
-mutations update or invalidate both details and affected lists. Failed mutations
+mutations update the loaded details, the scene's main-list entry, its playback
+queue copies and the playing scene in place,
+so the list and feed keep their loaded pages, order and position; membership
+and sorting catch up on the next list refresh. Playback checkpoints likewise
+update loaded details without refetching the scene. Failed mutations
 leave the last confirmed value visible and provide localized feedback.
 
 ### Images and galleries
@@ -964,7 +1006,23 @@ widgets must never compete for ownership.
 
 Responsibilities:
 
-- `video_player_provider.dart` owns session lifecycle and global player state.
+- `lib/features/playback/` owns the media engine, queue, playback settings,
+  controls, offline captions, PiP, notification artwork, and shared player
+  surface. Scene pages, scene cards, sprites, and inline acquisition stay in
+  `features/scenes/`. Scene-specific adapters connect playback to stream
+  resolution, resume persistence and navigation. Scenes presentation embeds
+  playback widgets. No other feature may reach into playback internals.
+- `GlobalPlayerState` lives in `global_player_state.dart`; PiP transitions and
+  notification artwork are separate controllers that `PlayerState` drives
+  through their public APIs.
+- `video_player_provider.dart` coordinates global player state with dedicated
+  audio-focus, background lifecycle and neighbour preloading controllers.
+  Playback domain contracts keep scene persistence and navigation out of
+  those controllers.
+  Every start without an explicit position, including next, previous, auto-next
+  and the feed, uses `PlayerState.savedPositionOf`: the position from this
+  session, then the server's, and none when resuming is off or the position is
+  too close to either end. Loading at zero is not a position and is not saved.
   Closing or leaving a paused scene saves a changed resume position, including
   a seek back to zero. Checkpoints for the same scene are written in order so
   a slow save cannot replace a newer position or drop elapsed play time.
@@ -998,7 +1056,7 @@ Responsibilities:
   respond.
 - One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
-  uses the drag to move its scene panel.
+  uses the drag to move its scene panel or, pulling down, to enter fullscreen.
 - `GlobalFullscreenOverlay` owns overlay visibility and platform fullscreen
   effects while rendering the active global scene.
 - `TransformableVideoSurface` owns pinch zoom and free rotation.
@@ -1042,12 +1100,14 @@ included in configuration backups.
 
 Playback Settings links to a Player controls page that customizes inline and
 fullscreen utility buttons separately: stream source, subtitles, speed, volume
-(desktop), cast, PiP, fullscreen, playlist, and random scene. Each button can
+(desktop), cast, PiP, fullscreen, playlist, random scene, rating, and O-count. Each button can
 be hidden, reordered by drag, and placed in the bottom row or the top-right
 cluster; order within each placement follows the list. Buttons unavailable in
 the current context (no PiP support, no random callback, no desktop volume) are
 skipped. Defaults reproduce the original layout: playlist top right in both
-modes, random top right and fullscreen-only, everything else in the bottom row.
+modes; random, rating and O-count top right and fullscreen-only; everything else
+in the bottom row. Rating shows the score and opens the shared rating dialog;
+O-count shows the count and adds one per tap; both sit left of playlist.
 Saved layouts tolerate unknown or duplicate ids, append newly added buttons,
 and are included in configuration backups; Reset restores the defaults.
 
@@ -1075,12 +1135,25 @@ lowest offered when all are higher. An unavailable kind or failed query falls
 back to the direct stream. Downloads always use the direct file. Both
 preferences are included in configuration backups.
 
+Direct streams start through a relay on the device's loopback address
+(`stream_relay_io.dart`), because mpv opens a file with several requests in a
+row, each on a new connection. The relay requests the start and the last 128 KB
+at once, reuses connections, and keeps up to about 4 MB of the start. It only
+serves requests made in the first 15 seconds. Later seeks, and any answer other
+than a normal partial response, are redirected to the original address, so
+errors and session recovery behave as without it. Its address holds an
+unguessable token, ends with the player's media, and must never appear in player
+state, logs or cast requests. iOS, where suspended apps lose listening sockets,
+and the web open the original address.
+
 The optional video debug overlay groups stream, active decoder/output, and
 performance diagnostics in a bounded, scrollable panel. It follows controls
 visibility and samples native mpv properties once per second only while visible.
 It distinguishes source/output frame rates and decoder/output dropped frames;
-unsupported metrics are shown as unavailable, not zero. Startup and prewarm
-latencies retain their existing session meaning. The panel never displays media
+unsupported metrics are shown as unavailable, not zero. Startup is the time from
+the request, such as pressing Next, to the first moving frame. Prewarm appears
+when the scene had been opened ahead: whether that player was used, and how long
+it had taken to load. The `provider first-frame` log line lists each step. The panel never displays media
 URLs or authentication headers.
 
 ### On-device transcription and translation
@@ -1098,6 +1171,11 @@ installed models are usable. Existing snapshots remain selectable offline, and
 a repository already installed reuses that snapshot until removed. Model cards
 remain with downloaded files; large models may exceed device memory. Selections,
 validated manifests and inference options are backed up, never weights or text.
+
+`offline_video_captions` owns scheduling, model management and worker routing.
+The app supplies the native recognition and translation backends and decodes
+the selected media track. The package must be usable without Flutter or
+bundled inference binaries.
 
 The subtitle menu offers one Transcribe action, opening a transcription dialog
 with translation as an optional switch, not a separate mode selector or menu
@@ -1156,7 +1234,8 @@ quantized operators. If accelerated recognizer creation fails, the worker
 retries once on the CPU; Silero VAD always runs on the CPU.
 
 The shared subtitle menu is available even without server captions, including
-the feed. Transcription, with or without translation, is opt-in and session-scoped and disables
+the feed. Its "Generate captions…" action opens the configuration dialog.
+Generation, with or without translation, is opt-in and session-scoped and disables
 the selected server subtitle track. None or selecting a server track stops
 generation. Web and casting cannot generate subtitles. Native inline,
 fullscreen, feed and PiP surfaces share timed Flutter-rendered cues and existing
@@ -1166,6 +1245,17 @@ once by the UI scale, without a server-subtitle-only multiplier. Both use the
 ambient system text scaler; media-kit's default viewport-relative subtitle
 shrinking must be overridden so external SRT and generated captions retain the
 same configured font size even in small video surfaces.
+`SubtitleOverlay` draws both above the video, never inside a scaled video box,
+so cover-fitted portrait and mini-player surfaces keep the size too.
+
+mpv loads server captions with the media's headers, so they are added only after
+the media has loaded, without delaying playback. If a caption cannot be loaded,
+the former track stays and the menu shows that track. A track the viewer picks
+applies to later scenes, including feed scenes opened in the global player,
+until playback stops: the same language in another format is used when needed,
+and a scene without that language shows None but keeps the choice. Until then,
+every scene follows the default subtitle language. Player errors are logged
+without URL credentials or queries.
 
 A separate, silent, untimed mpv PCM decoder serves configured contiguous windows
 from one continuous segment that decodes ahead of transcription (at most 30
@@ -1178,13 +1268,65 @@ of audio opens a new segment. It reuses the active media URL, headers and
 audio-track ID; it never changes audible playback settings. PCM output must
 be accepted before opening media. ASR (sherpa-onnx) and translation
 (CTranslate2/Marian with SentencePiece) run on a worker isolate. No microphone,
-cloud inference, Google ML Kit, or extra FFmpeg distribution is involved.
+Google ML Kit, or extra FFmpeg distribution is involved; cloud inference only
+happens when the user opts into an OpenAI-compatible API.
+
+The dialog and the Playback settings card group options by stage. A
+"Transcribe with" and a "Translate with" dropdown each pick On device,
+OpenAI-compatible API or Skip, and only the chosen engine's models or server
+fields follow. Both stages cannot be skipped. Skipping transcription
+translates one of the scene's server subtitles instead of audio: the dialog
+offers that choice only when the scene has captions, lists them (preferring the
+selected track), and takes the subtitle's language code as the source when it
+is a known language. The authenticated Stash caption, always served as WebVTT,
+is fetched once through the media client, parsed into timed text cues (markup
+stripped, lines joined), and each window's cues, clipped to it, are
+translated by the API or a translation-only worker, then shown like generated
+captions. In Playback settings, engine choices and model selections save at
+once; server fields save with their button. The API engine sends
+transcription or translation to a user-supplied base URL (http or https, no URL credentials), a
+transcription model (default `whisper-1`, called through
+`/audio/transcriptions` with `verbose_json` segments; each HTTP 400 first drops
+the `language` hint, for auto-detecting models such as OpenASR's Qwen3-ASR, then
+switches to plain `json`, one cue per window, for models such as
+`gpt-4o-transcribe`, and the session keeps that downgrade) and a translation model (default `gpt-4o-mini`, called
+through `/chat/completions` at the default temperature, returning a JSON array
+per window; requests ask thinking models to skip reasoning with
+`reasoning_effort: "none"` and `chat_template_kwargs.enable_thinking: false`,
+drop both for the session after an HTTP 400, and ignore inline `<think>`
+blocks; a failed translation request, such as a speech-only server's 404,
+reports translation unavailable). "Check server" calls `GET /models` with the entered key and
+offers the returned ids in both model fields, which still accept free text.
+Any pairing works: API speech with API or downloaded translation, or a
+downloaded speech model with API translation. Downloaded translation after API
+transcription runs on a translation-only worker and needs a fixed source
+language, because API cues carry no detected language; the dialog says so and
+blocks Apply under `auto`. A downloaded speech model with API translation sends
+recognized cues to `/chat/completions` on the main endpoint. When both stages
+use the API, an optional translation base URL and key send `/chat/completions`
+to a separate server, such as llama.cpp's `llama-server`, while transcription
+stays on the speech server (for example OpenASR); left empty, translation uses
+the speech server and its key. Each key is sent only to its own host, and the
+translation key is stored only while a separate URL is set. Settings saved
+before the split, with one switch, keep both stages on the API.
+The same decoder, windows, languages, delay and bilingual
+options apply; local thread, acceleration and VAD settings do not. Each window
+is uploaded as 16 kHz mono WAV, near-silent windows are skipped, and segments
+with a high no-speech probability are dropped. The API key lives in secure
+storage, is sent only as a bearer token to the configured host, never follows
+redirects, and is not backed up; the endpoint settings are. Applying a
+configuration with no API stage keeps the endpoint fields.
 Initial generation and uncached seeks show preparation status; real-time
 throughput and accuracy depend on hardware and models, not guaranteed latency.
 
 Seeks invalidate pending results. Scene/controller, audio-track, server/auth or
 model-selection or inference-option changes stop the session and clear cues; inline/fullscreen/PiP
-handoffs of the same controller do not. At most 32 windows of text are kept in
+handoffs of the same controller do not. Generation pauses while the player is
+not focused: in picture-in-picture, with the app in the background (hidden or
+paused, not the transient inactive state), or while the miniplayer stands in
+for the player. Pausing abandons in-flight decoding or API requests, schedules
+no new windows and blanks the caption; refocusing resumes look-ahead from the
+current position with cached windows intact. At most 32 windows of text are kept in
 session memory; each segment's temporary append-only PCM file is removed when
 the segment closes. Native errors
 are replaced with localized recovery messages, never authenticated URLs or
@@ -1232,7 +1374,7 @@ mobile PiP and non-host platforms require device/platform acceptance.
   direct interop receives the X11/Wayland display through the pinned plugin;
   NVDEC direct interop depends on NVIDIA drivers. Copy-back modes also work with
   software output. Direct VDPAU is not offered because its X11/OpenGL requirements
-  do not match the plugin's cross-session GLES integration. Hardware/driver
+  do not match the plugin's cross-session EGL integration. Hardware/driver
   availability determines whether decoding succeeds or falls back to software.
   These Linux-only choices are filtered out on other platforms and on web.
 - Direct Android output requires `hwdec=mediacodec` and does not support mpv
@@ -1274,7 +1416,20 @@ Queue invariants:
   by ID so refreshes (including after deleting the playing scene) retain
   previous/next navigation.
 - Selecting a scene activates the queue that supplied it.
-- Next/previous uses the active queue order.
+- Picking a scene from a list fills its queue from that list as shown.
+  Refreshing or paging a list mirrors it into its queue, so entity grids also
+  grow the open playlist. When a reload returns only the first pages, unchanged,
+  and the selection lies past them, the loaded tail is kept.
+- Next/previous uses the active queue order, starting from the scene that is
+  playing. A scene from outside the queue, such as a random one, continues from
+  the queue's selection. Replaying an earlier scene reactivates the queue whose
+  selection it is. Title swipes start from the scene the page shows.
+- While the last loaded scene of a paged list plays, the next page loads ahead
+  so Next stays available and playback continues past it. A failed page is
+  retried when that scene ends or the user steps; playback stops only when the
+  list has ended or that retry fails.
+- Page starts go through `PlayerState.startScene`: only the newest request may
+  start, and never after its page closed or changed scenes.
 - Playlist selection keeps one scene-details destination above the scene list
   or feed, clearing older scene-details history. Repeated playlist selections
   must return to the list/feed with one Back action after fullscreen exits,
@@ -1297,13 +1452,31 @@ Queue invariants:
   interrupt playback.
 - End-of-list behavior follows the user's playback-end setting and must not
   navigate repeatedly.
-- Best-effort prewarming probes the scene after the active video, not the queue
-  index before a navigation transaction commits. Feed decoder preloading does
-  not also require a network probe. Stale resolutions and stopped sessions must
-  not restart probes. Requests are cancellable during connection/header/body
-  phases, limited to a 2 MB body budget even when Range is ignored, and bounded
-  to five seconds. Prewarming does not cache video bytes for the decoder or
-  guarantee gapless playback.
+- Two `PlaybackPreloader`s hold at most one paused player each, for the scenes
+  after and before the active one, so next, auto-next and previous take one over
+  instead of opening a stream. A step keeps the outgoing player, parked where its
+  scene resumes, if it is a neighbour of the new scene, played without an error
+  and is not lent by the feed; any other neighbour is opened ahead.
+- Opening ahead waits for the current scene's first frame and ten seconds of
+  buffer, the rest of the file, or 15 seconds without a stall. The next scene
+  loads before the previous one. A paused player reads at most ten seconds ahead
+  until taken. Only direct files are kept or opened ahead: a transcode would run
+  on the server beside the current one.
+- A start takes a preload only when scene, URL, start position and player
+  settings all match; otherwise it is disposed before the other stream opens.
+  Preloads are also dropped when their scene is no longer a neighbour, on stop,
+  casting, entering the feed (which opens its own neighbours) or background
+  without background playback. A failed preload or memory pressure is not retried
+  for that scene. Browsers do not preload.
+- Scene details show a copy already loaded by the player, a queue or random
+  navigation while the full details load, and start playback from it. That copy
+  has no details text, markers or groups, so the editor must wait for the loaded
+  scene. Changing servers clears the queues, because IDs repeat across servers.
+- Performer, studio, tag and group pages opened from a list, a related-entity row
+  or random navigation receive the loaded entry as the route's `extra` and show
+  it until their details arrive. Their editors also wait for the full details.
+- Saving the outgoing scene's progress must not delay the switch. The position
+  is read before the switch and the request runs in the background.
 
 Do not collapse contextual queues into one global sequence or reintroduce the
 removed manual-queue design.
@@ -1576,6 +1749,15 @@ remains the fallback. The prompt is shown automatically once per lock, only
 while the app is in the foreground. `MainActivity` must stay a
 `FlutterFragmentActivity` (via `AudioServiceFragmentActivity`) with an
 AppCompat `LaunchTheme` for the system prompt to work.
+On Android, Security Settings chooses what the recent-apps screen shows for the
+app: hidden (default), blurred or normal. The recents card is the live window
+when recents opens over the app, and a stored screenshot otherwise, so
+`RecentsPreviewCover` covers the native window as soon as Android announces
+recents or Home, and on activity pause. In blurred mode on Android 13+ the
+stored screenshot stays disabled until the blurred frame is on screen: a missed
+frame gives a blank card, never a clear one. The notification shade and split
+screen are not covered while in use, and the cover never stays in
+picture-in-picture. User screenshots are not blocked in any mode.
 Each profile can opt into accepting a self-signed HTTPS certificate for its own
 host and port on native platforms. The option defaults to off, is included in
 configuration backups, and cannot override browser certificate validation.
@@ -1603,7 +1785,8 @@ inactive. API key, bearer, and Basic GraphQL requests also wait for credential
 hydration, so the first request after launch or a profile switch is
 authenticated. A Stash auth rejection triggers
 one shared login and one replay. Native playback checks the session before
-opening a stream. If mpv reports an open failure and Stash rejects the player's
+opening a stream; `StashPlayer`, which recovers by itself, skips that check while
+the server accepted the same session in the last five minutes. If mpv reports an open failure and Stash rejects the player's
 cookie, it reopens once at the current position with the renewed session.
 Transient login failures get a short retry; later network requests can retry
 after connectivity returns. A failed credential read does not block edits or
@@ -1624,8 +1807,10 @@ cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
 GraphQL HTTP requests have a 15-second deadline covering session recovery and
-response transfer. Applying scraped scene data allows 60 seconds for cover
-uploads and server processing. While saving, Scene Tagger locks that scene's
+response transfer. Applying scraped scene data and deleting scenes allow 60
+seconds for cover uploads, file removal and server processing. The deduplicator
+deletes its selection in one all-or-nothing request, then reloads and keeps
+scenes that still exist selected. While saving, Scene Tagger locks that scene's
 selection, Skip and Apply actions. A failed save keeps the match for manual retry.
 Expired requests are cancelled; a visible failure offers
 Retry instead of starting another automatic attempt. Library and detail loads
@@ -2008,7 +2193,10 @@ interaction where browser security permits it.
   and JPEG XL images that `scripts/e2e_seed_extra_images.sh` adds to the
   seeded server, then logs in with a password and queries through the session
   cookie. The dev server proxies Stash (`test_driver/web_dev_config.yaml`) so
-  the app and server share an origin. CI builds it as WebAssembly and passes
+  the app and server share an origin. Set `STASH_EXTERNAL_HOST` to the
+  browser origin (`http://localhost:8099`) when starting the web fixture:
+  the proxy rewrites Host, and media credentials must never be forwarded to
+  the private upstream origin. CI builds it as WebAssembly and passes
   `E2E_EXPECT_WASM`, so a JavaScript fallback fails. CI allows autoplay because synthetic
   taps are not user gestures. GUI e2e tests share
   `integration_test/e2e_helpers.dart`.

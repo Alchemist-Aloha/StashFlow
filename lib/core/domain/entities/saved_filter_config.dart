@@ -12,6 +12,17 @@ abstract class SavedFilterConfig<TFilter> {
     this.perPage,
   });
 
+  SavedFilterConfig.fromPayload({
+    required this.id,
+    required this.name,
+    required this.filterMode,
+    required SavedFilterPayload<TFilter> payload,
+  }) : searchQuery = payload.searchQuery,
+       sort = payload.sort,
+       descending = payload.descending,
+       filter = payload.filter,
+       perPage = payload.perPage;
+
   final String? id;
   final String name;
   final String filterMode;
@@ -22,6 +33,30 @@ abstract class SavedFilterConfig<TFilter> {
   final int? perPage;
 
   Map<String, dynamic> toSaveInput();
+
+  /// Shared body of [toSaveInput]; [filterJson] is the filter's local JSON.
+  Map<String, dynamic> buildSaveInput({
+    required Map<String, dynamic> filterJson,
+    required Map<String, String> localToServerKeys,
+    required Map<String, SavedFilterCriterionType> criterionTypes,
+  }) => {
+    'id': ?id,
+    'mode': filterMode,
+    'name': name,
+    'find_filter': {
+      if (searchQuery.isNotEmpty) 'q': searchQuery,
+      'page': 1,
+      'per_page': ?perPage,
+      'sort': ?sort,
+      'direction': descending ? 'DESC' : 'ASC',
+    },
+    'object_filter': savedFilterToServerObjectFilter(
+      localJson: filterJson,
+      localToServerKeys: localToServerKeys,
+      criterionTypes: criterionTypes,
+    ),
+    'ui_options': <String, Object?>{},
+  };
 }
 
 class SavedFilterSkipValue {
@@ -87,32 +122,6 @@ SavedFilterPayload<TFilter> savedFilterReadPayload<TFilter>({
             ),
           ),
   );
-}
-
-Map<String, dynamic> savedFilterBuildInput({
-  String? id,
-  required String mode,
-  required String name,
-  required String searchQuery,
-  required String? sort,
-  required bool descending,
-  required Map<String, dynamic> objectFilter,
-  int? perPage,
-}) {
-  return {
-    'id': ?id,
-    'mode': mode,
-    'name': name,
-    'find_filter': {
-      if (searchQuery.isNotEmpty) 'q': searchQuery,
-      'page': 1,
-      'per_page': ?perPage,
-      'sort': ?sort,
-      'direction': descending ? 'DESC' : 'ASC',
-    },
-    'object_filter': objectFilter,
-    'ui_options': <String, Object?>{},
-  };
 }
 
 Map<String, dynamic> savedFilterAsMap(Object? value) {

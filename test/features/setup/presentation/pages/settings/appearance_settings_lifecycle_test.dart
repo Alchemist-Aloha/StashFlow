@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/appearance_settings_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/theme_color_picker_dialog.dart';
 import 'package:stash_app_flutter/core/presentation/theme/theme_color_provider.dart';
@@ -14,11 +16,11 @@ import 'package:stash_app_flutter/core/presentation/providers/app_language_provi
 import '../../../../../helpers/test_helpers.dart';
 
 void main() {
-  late SharedPreferences prefs;
+  late SharedPreferencesWithCache prefs;
 
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
-    prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    prefs = await openPreferences();
   });
 
   test('AppearanceSettingsPage does not register no-op focus listeners', () {

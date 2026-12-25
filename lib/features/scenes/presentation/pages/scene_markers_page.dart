@@ -7,7 +7,7 @@ import '../../../../core/data/repositories/graphql_saved_filter_repository.dart'
 import '../../../../core/domain/entities/filter_options.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
-import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/presentation/widgets/grid_utils.dart';
 import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
@@ -230,27 +230,17 @@ class _SceneMarkersPageState extends ConsumerState<SceneMarkersPage> {
       ),
       padding: GridUtils.defaultPadding(context),
       actions: [
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.sort),
-              tooltip: context.l10n.common_sort,
-              onPressed: _showSortPanel,
-            ),
-            if (hasCustomSort)
-              const Positioned(right: 8, top: 8, child: _ActionDot()),
-          ],
+        ToolbarDotButton(
+          icon: Icons.sort,
+          tooltip: context.l10n.common_sort,
+          active: hasCustomSort,
+          onPressed: _showSortPanel,
         ),
-        Stack(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.filter_list),
-              tooltip: context.l10n.common_filter,
-              onPressed: _showFilterPanel,
-            ),
-            if (!filter.isEmpty)
-              const Positioned(right: 8, top: 8, child: _ActionDot()),
-          ],
+        ToolbarDotButton(
+          icon: Icons.filter_list,
+          tooltip: context.l10n.common_filter,
+          active: !filter.isEmpty,
+          onPressed: _showFilterPanel,
         ),
         IconButton(
           tooltip: context.l10n.common_saved_filters,
@@ -265,22 +255,6 @@ class _SceneMarkersPageState extends ConsumerState<SceneMarkersPage> {
           memCacheHeight: memCacheHeight,
         );
       },
-    );
-  }
-}
-
-class _ActionDot extends StatelessWidget {
-  const _ActionDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: context.colors.secondary,
-        shape: BoxShape.circle,
-      ),
-      constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
     );
   }
 }

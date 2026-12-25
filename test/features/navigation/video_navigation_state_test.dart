@@ -6,19 +6,21 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/native_video_controls.dart';
+
+import '../../support/preferences_fixture.dart';
+
+import 'package:stash_app_flutter/features/playback/presentation/widgets/native_video_controls.dart';
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/router.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/pages/scene_details_page.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_queue_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/player_view_mode.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_view_mode.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/video_player_provider.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/widgets/playlist_floating_panel.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/playlist_floating_panel.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/global_fullscreen_overlay.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_card.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/widgets/tiktok_scenes_view.dart';
@@ -26,7 +28,7 @@ import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
 import '../../integration_navigation_test.dart' show createTestScene;
-import '../scenes/presentation/widgets/native_video_controls_test.dart'
+import '../playback/presentation/widgets/native_video_controls_test.dart'
     show FakeVideoController, FakePlayer;
 
 import 'package:media_kit/media_kit.dart' as mk;
@@ -144,8 +146,8 @@ void main() {
               messenger.setMockMessageHandler(wakeChannel, null);
             });
 
-            SharedPreferences.setMockInitialValues({});
-            final prefs = await SharedPreferences.getInstance();
+            seedPreferences({});
+            final prefs = await openPreferences();
             final scenes = [
               for (var i = 0; i < 3; i++)
                 createTestScene(id: '$i', title: 'Navigation Scene $i'),
@@ -649,7 +651,7 @@ void main() {
               final randomCalls = repository.findSceneCalls
                   .skip(callsBefore)
                   .toList();
-              expect(randomCalls.length, changesScene ? 1 : 3);
+              expect(randomCalls.length, 1);
               expect(
                 randomCalls.every((call) => call.sort == 'random'),
                 isTrue,

@@ -5,9 +5,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
-import '../../../features/setup/domain/models/server_profile.dart';
-import '../../../features/setup/presentation/providers/profile_credentials_provider.dart';
-import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
+import '../../domain/entities/server_profile.dart';
+import '../server_profiles/profile_credentials_provider.dart';
+import '../server_profiles/server_profiles_provider.dart';
 import '../graphql/graphql_exception.dart';
 import '../graphql/server_endpoint.dart';
 import '../preferences/secure_storage_provider.dart';
@@ -456,6 +456,20 @@ class AuthProvider extends Notifier<AuthState> {
     );
   }
 
+  /// The last answer that accepted the current session.
+  ({int generation, int revision, Stopwatch age})? _confirmed;
+
+  /// Whether the server accepted the current session in the last five minutes.
+  bool get sessionIsFresh {
+    final confirmed = _confirmed;
+    return confirmed != null &&
+        !_requiresLogin &&
+        !_signedOut &&
+        confirmed.generation == _generation &&
+        confirmed.revision == _sessionRevision &&
+        confirmed.age.elapsed < const Duration(minutes: 5);
+  }
+
   Future<bool> _ensureSession(ServerProfile profile, int generation) async {
     await _hydration;
     if (!_isCurrent(generation, profile) || _signedOut) return false;
@@ -633,6 +647,15 @@ class AuthProvider extends Notifier<AuthState> {
     if (!isCurrent()) {
       await response.stream.listen(null).cancel();
       cancelled();
+    }
+    if (previousCookie == null &&
+        response.statusCode == 200 &&
+        revision == _sessionRevision) {
+      _confirmed = (
+        generation: generation,
+        revision: revision,
+        age: Stopwatch()..start(),
+      );
     }
     return (response: response, renewed: rejected);
   }

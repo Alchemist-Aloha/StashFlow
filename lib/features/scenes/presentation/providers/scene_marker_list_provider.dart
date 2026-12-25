@@ -5,11 +5,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
+import '../../../../core/presentation/providers/saved_list_defaults.dart';
 import '../../../../core/utils/pagination.dart';
 import '../../../../core/presentation/providers/list_pagination.dart';
 import '../../data/repositories/graphql_scene_marker_repository.dart';
 import '../../domain/entities/scene_marker.dart';
-import '../../../../core/utils/app_log_store.dart';
 
 part 'scene_marker_list_provider.g.dart';
 
@@ -60,24 +60,8 @@ class SceneMarkerFilterState extends _$SceneMarkerFilterState {
   @override
   SceneMarkerFilter build() {
     final prefs = ref.watch(sharedPreferencesProvider);
-    final jsonString = prefs.getString(_storageKey);
-    if (jsonString != null) {
-      try {
-        return SceneMarkerFilter.fromJson(
-          jsonDecode(jsonString) as Map<String, dynamic>,
-        );
-      } on Object catch (error, stackTrace) {
-        AppLogStore.instance.addError(
-          'build',
-          error,
-          stackTrace,
-          source: 'scene_marker_list_provider',
-        );
-        // Malformed stored data can also fail with a cast error.
-        return const SceneMarkerFilter();
-      }
-    }
-    return const SceneMarkerFilter();
+    return readSavedFilter(prefs, _storageKey, SceneMarkerFilter.fromJson) ??
+        const SceneMarkerFilter();
   }
 
   void update(SceneMarkerFilter filter) => state = filter;
@@ -92,8 +76,6 @@ class SceneMarkerFilterState extends _$SceneMarkerFilterState {
 @Riverpod(keepAlive: true)
 class SceneMarkerList extends _$SceneMarkerList
     with ListPagination<SceneMarkerSummary> {
-  int _perPage = kDefaultPageSize;
-
   @override
   FutureOr<List<SceneMarkerSummary>> build() async {
     final generation = resetPagination();
@@ -105,14 +87,14 @@ class SceneMarkerList extends _$SceneMarkerList
 
     final firstPage = await repository.findSceneMarkers(
       page: 1,
-      perPage: _perPage,
+      perPage: kDefaultPageSize,
       searchQuery: query.isEmpty ? null : query,
       sort: sortConfig.sort,
       descending: sortConfig.descending,
       filter: filter,
     );
     // A short page is the last one; this also stops layout-driven paging.
-    updatePagination(firstPage, _perPage, generation);
+    updatePagination(firstPage, kDefaultPageSize, generation);
     return firstPage;
   }
 
@@ -123,7 +105,7 @@ class SceneMarkerList extends _$SceneMarkerList
   }
 
   Future<void> fetchNextPage() => loadNextPage(
-    perPage: _perPage,
+    perPage: kDefaultPageSize,
     fetch: (page) {
       final query = ref.read(sceneMarkerSearchQueryProvider);
       final sortConfig = ref.read(sceneMarkerSortProvider);
@@ -131,7 +113,7 @@ class SceneMarkerList extends _$SceneMarkerList
       final repository = ref.read(sceneMarkerRepositoryProvider);
       return repository.findSceneMarkers(
         page: page,
-        perPage: _perPage,
+        perPage: kDefaultPageSize,
         searchQuery: query.isEmpty ? null : query,
         sort: sortConfig.sort,
         descending: sortConfig.descending,
@@ -139,10 +121,4 @@ class SceneMarkerList extends _$SceneMarkerList
       );
     },
   );
-
-  void setPerPage(int perPage) {
-    if (perPage <= 0 || perPage == _perPage) return;
-    _perPage = perPage;
-    ref.invalidateSelf();
-  }
 }

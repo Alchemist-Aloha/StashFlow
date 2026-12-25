@@ -8,7 +8,7 @@
 ## 🎨 UI & UX Improvements
 
 *   **Library Stats Feedback**: Wrapped the library stats entry point in [list_page_scaffold.dart](../../lib/core/presentation/widgets/list_page_scaffold.dart) with a proper tooltip (`stats_library_stats_tooltip`) and an `InkWell` layout to provide clean touch/press feedback.
-*   **Playback Speed Semantics**: Enhanced the video playback speed control button in [video_playback_controls.dart](../../lib/features/scenes/presentation/widgets/video_controls/video_playback_controls.dart) with accessibility semantic labels and a tooltip.
+*   **Playback Speed Semantics**: Enhanced the video playback speed control button in [video_playback_controls.dart](../../lib/features/playback/presentation/widgets/video_controls/video_playback_controls.dart) with accessibility semantic labels and a tooltip.
 *   **Scene Preview & Key Management**: Re-structured scene preview components in [scene_tagger_page.dart](../../lib/features/scenes/presentation/pages/scene_tagger_page.dart) to improve key management (`ValueKey('scene_preview_player_${scene.id}')`), preventing unnecessary widget recreations, improving thumbnail loading, and fixing caching issues.
 *   **Deduplication Controls Layout**: Refactored the top control actions in [scene_deduplication_page.dart](../../lib/features/scenes/presentation/pages/scene_deduplication_page.dart) from a wrapping layout to a horizontal scrollable single-row `ListView`, optimizing button styling to scale gracefully between compact and regular modes.
 

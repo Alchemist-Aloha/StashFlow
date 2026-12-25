@@ -22,7 +22,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphql_flutter/graphql_flutter.dart';
+import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/domain/entities/criterion.dart';
@@ -34,9 +34,12 @@ import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scen
 import 'package:stash_app_flutter/features/scenes/data/repositories/graphql_scene_repository.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene.dart';
 import 'package:stash_app_flutter/features/scenes/domain/entities/scene_marker.dart';
-import 'package:stash_app_flutter/features/scenes/presentation/providers/playback_activity_tracker.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_details_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
+import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_playback_adapter.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/playback_activity_tracker.dart';
 import 'package:stash_app_flutter/features/setup/data/graphql/config.graphql.dart';
-import 'package:stash_app_flutter/features/setup/domain/models/server_profile.dart';
+import 'package:stash_app_flutter/core/domain/entities/server_profile.dart';
 import 'package:stash_app_flutter/features/studios/data/repositories/graphql_studio_repository.dart';
 import 'package:stash_app_flutter/features/tags/data/repositories/graphql_tag_repository.dart';
 
@@ -315,6 +318,25 @@ void main() {
 
       final tagRepo = GraphQLTagRepository(client);
       final tags = await tagRepo.findTags(perPage: 100);
+      final wantedTags = tags.take(3).map((tag) => tag.id).toList();
+      expect(
+        (await tagRepo.findTags(ids: wantedTags)).map((tag) => tag.id),
+        unorderedEquals(wantedTags),
+      );
+      final performerRepo = GraphQLPerformerRepository(client);
+      final wantedPerformers = (await performerRepo.findPerformers(perPage: 2))
+          .map((performer) => performer.id)
+          .toList();
+      expect(
+        (await performerRepo.findPerformers(ids: wantedPerformers))
+            .map((performer) => performer.id),
+        unorderedEquals(wantedPerformers),
+      );
+      // Every supported server accepts these sort names.
+      await tagRepo.findTags(sort: 'scene_count');
+      await performerRepo.findPerformers(sort: 'scene_count');
+      await GraphQLStudioRepository(client).findStudios(sort: 'scene_count');
+      await GraphQLSceneRepository(client).findScenes(sort: 'rating100');
       final abstract = await tagRepo.getTagById(
         tags.singleWhere((t) => t.name == 'Abstract').id,
         refresh: true,
@@ -606,7 +628,6 @@ void main() {
           resumeTime: resume,
           playDuration: elapsed,
         ),
-        refreshSceneDetails: (_) {},
         log: (_) {},
       );
       addTearDown(tracker.dispose);
@@ -658,7 +679,6 @@ void main() {
         incrementPlayCount: delayedScenes.incrementScenePlayCount,
         saveSceneActivity: (id, resume, elapsed) => delayedScenes
             .saveSceneActivity(id, resumeTime: resume, playDuration: elapsed),
-        refreshSceneDetails: (_) {},
         log: (_) {},
       );
       addTearDown(tracker.dispose);
@@ -691,6 +711,91 @@ void main() {
       final saved = await scenes.getSceneById(original.id, refresh: true);
       expect(saved.resumeTime, 13);
       expect(saved.playDuration, original.playDuration! + 2);
+    });
+
+    test('local scene changes match what the server saved', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final local = ProviderContainer(
+        overrides: [sceneRepositoryProvider.overrideWithValue(scenes)],
+      );
+      addTearDown(local.dispose);
+      final id = scenesByTitle['Coastal Drift']!.id;
+      final details = sceneDetailsProvider(id);
+      final original = await local.read(details.future);
+      restoreSceneActivity(client, scenes, original);
+      addTearDown(
+        () => updateFixtureScene(client, {
+          'id': id,
+          'rating100': original.rating100,
+        }),
+      );
+
+      await scenes.updateSceneRating(id, 60);
+      local.read(applySceneChangeProvider)(
+        id,
+        (scene) => scene.copyWith(rating100: 60),
+      );
+      final activityProvider = Provider(ScenePlaybackActivity.new);
+      final activity = local.read(activityProvider);
+      await activity.incrementPlayCount(id);
+      addTearDown(() async {
+        final undone = await client.mutate(
+          MutationOptions(
+            document: gql(
+              r'mutation($id: ID!) { sceneDeletePlay(id: $id) { count } }',
+            ),
+            variables: {'id': id},
+          ),
+        );
+        validateGraphQLResult(undone);
+      });
+      await activity.save(id, 7, 3);
+
+      final shown = local.read(details).requireValue;
+      final saved = await scenes.getSceneById(id);
+      expect(shown.rating100, saved.rating100);
+      expect(shown.playCount, saved.playCount);
+      expect(shown.resumeTime, saved.resumeTime);
+      expect(shown.playDuration, saved.playDuration);
+      expect(
+        DateTime.parse(shown.lastPlayedAt!)
+            .difference(DateTime.parse(saved.lastPlayedAt!))
+            .abs(),
+        lessThan(const Duration(seconds: 10)),
+      );
+    });
+
+    test('deletes scenes in one all-or-nothing request', () async {
+      final scenes = GraphQLSceneRepository(client);
+      final ids = <String>[];
+      for (final title in ['Disposable one', 'Disposable two']) {
+        final created = await client.mutate(
+          MutationOptions(
+            document: gql(
+              r'mutation($title: String!) '
+              r'{ sceneCreate(input: {title: $title}) { id } }',
+            ),
+            variables: {'title': title},
+          ),
+        );
+        validateGraphQLResult(created);
+        final scene = created.data!['sceneCreate'] as Map<String, dynamic>;
+        ids.add(scene['id'] as String);
+      }
+
+      await expectLater(
+        scenes.deleteScenes([...ids, '99999999'], deleteFile: false),
+        throwsA(isA<AppGraphQLException>()),
+      );
+      expect((await scenes.getSceneById(ids.first)).id, ids.first);
+
+      await scenes.deleteScenes(ids, deleteFile: false);
+      for (final id in ids) {
+        await expectLater(
+          scenes.getSceneById(id, refresh: true),
+          throwsA(anything),
+        );
+      }
     });
 
     test('rejects an invalid API key', () async {

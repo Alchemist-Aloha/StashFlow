@@ -9,7 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/preferences_fixture.dart';
+
 import 'package:window_manager/window_manager.dart';
 
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
@@ -84,8 +86,8 @@ Future<void> main() async {
       Pointer<Void>.fromAddress(handle!),
     );
     if (window == null) throw StateError('Main window binding failed');
-    SharedPreferences.setMockInitialValues({});
-    final prefs = await SharedPreferences.getInstance();
+    seedPreferences({});
+    final prefs = await openPreferences();
     // Empty media URLs isolate window lifecycle and input from image services.
     // The native deadlock also occurs with the viewer's unavailable-image UI.
     final images = [

@@ -10,6 +10,9 @@ import '../providers/gallery_list_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/filter_bottom_sheet_scaffold.dart';
 import '../../../../core/presentation/widgets/filter_widgets.dart';
+
+import 'package:stash_app_flutter/features/related_entities/presentation/widgets/entity_filter_inputs.dart';
+
 import '../../../studios/domain/entities/studio.dart';
 import '../../../performers/domain/entities/performer.dart';
 import '../../../tags/domain/entities/tag.dart';

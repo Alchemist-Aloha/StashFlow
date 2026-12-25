@@ -17,10 +17,6 @@ class GraphQLImageRepository {
 
   GraphQLImageRepository(this._client);
 
-  Uri get _graphqlEndpoint => _client.link is HttpLink
-      ? (_client.link as HttpLink).uri
-      : Uri.parse('http://localhost:9999/graphql');
-
   Image _mapImage(Map<String, dynamic> map) {
     map['files'] = map['visual_files'];
 
@@ -28,15 +24,15 @@ class GraphQLImageRepository {
     map['paths'] = {
       'thumbnail': resolveGraphqlMediaUrl(
         rawUrl: paths['thumbnail'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       'preview': resolveGraphqlMediaUrl(
         rawUrl: paths['preview'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
       'image': resolveGraphqlMediaUrl(
         rawUrl: paths['image'] as String?,
-        graphqlEndpoint: _graphqlEndpoint,
+        graphqlEndpoint: _client.endpoint,
       ),
     };
 
@@ -56,7 +52,7 @@ class GraphQLImageRepository {
         .map(
           (performer) => resolveGraphqlMediaUrl(
             rawUrl: performer['image_path']?.toString(),
-            graphqlEndpoint: _graphqlEndpoint,
+            graphqlEndpoint: _client.endpoint,
           ),
         )
         .toList();

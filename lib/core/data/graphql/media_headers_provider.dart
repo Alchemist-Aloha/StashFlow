@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
-import '../../../features/setup/presentation/providers/server_profiles_provider.dart';
+import '../server_profiles/server_profiles_provider.dart';
 import 'http_client_factory.dart';
 import 'graphql_client.dart';
 import 'url_resolver.dart';
@@ -16,26 +16,25 @@ final mediaHeadersProvider = Provider<Map<String, String>>((ref) {
   return getAuthHeaders(authState: authState, apiKey: apiKey);
 });
 
-final mediaPlaybackHeadersProvider = Provider<Map<String, String>>((ref) {
-  final authState = ref.watch(authProvider);
-  final apiKey = ref.watch(serverApiKeyProvider);
-  return getAuthHeaders(authState: authState, apiKey: apiKey);
-});
-
 /// The exact cookie and effective origin handed to a native player.
 typedef PlaybackCookie = ({String origin, String header});
 
 /// Prepares a native Stash stream before handing it to a player that cannot
 /// renew session cookies. Probe GraphQL instead of starting a second transcode.
+///
+/// [recovers] is for a player that checks the session itself when its stream is
+/// refused. It skips the probe, a whole round trip or more, while a recent
+/// answer already confirmed the session.
 typedef PreparePlaybackRequest =
     Future<({String url, Map<String, String> headers, bool renewed})> Function(
       String url, {
       Map<String, String>? headers,
       PlaybackCookie? previousCookie,
+      bool recovers,
     });
 
 final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
-  return (url, {headers, previousCookie}) async {
+  return (url, {headers, previousCookie, recovers = false}) async {
     if (kIsWeb) {
       return (
         url: ref.read(webMediaUrlProvider)(url),
@@ -47,9 +46,7 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
     if (profile == null || ref.read(authProvider).mode != AuthMode.password) {
       return (
         url: url,
-        headers:
-            headers ??
-            ref.read<Map<String, String>>(mediaPlaybackHeadersProvider),
+        headers: headers ?? ref.read<Map<String, String>>(mediaHeadersProvider),
         renewed: false,
       );
     }
@@ -71,6 +68,20 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
       return (url: url, headers: const <String, String>{}, renewed: false);
     }
     final auth = ref.read(authProvider.notifier);
+    if (recovers && previousCookie == null && auth.sessionIsFresh) {
+      final mediaUri = service.endpointFor(uri);
+      final cookie = await service.cookieHeaderFor(requestUri: mediaUri);
+      if (!ref.mounted || ref.read(activeProfileProvider) != profile) {
+        throw http.ClientException('Stash media profile changed', uri);
+      }
+      if (cookie.isNotEmpty) {
+        return (
+          url: mediaUri.toString(),
+          headers: {'Cookie': cookie},
+          renewed: false,
+        );
+      }
+    }
     final client = createGraphqlHttpClient(
       withCredentials: true,
       profile: profile,
@@ -112,10 +123,12 @@ final webMediaUrlProvider = Provider<String Function(String url)>((ref) {
   if (!kIsWeb) return (url) => url;
   final authState = ref.watch(authProvider);
   final apiKey = ref.watch(serverApiKeyProvider);
+  final server = Uri.parse(ref.watch(serverUrlProvider));
   return (url) => applyWebMediaAuthFallback(
     url: url,
     authMode: authState.mode,
     apiKey: apiKey,
+    graphqlEndpoint: server,
     username: authState.username,
     password: authState.password,
   );

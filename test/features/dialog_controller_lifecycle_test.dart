@@ -8,7 +8,7 @@ void main() {
       'lib/features/setup/presentation/pages/settings/security_settings_page.dart',
     ).readAsStringSync();
     final castSelectionSheet = File(
-      'lib/features/scenes/presentation/widgets/video_controls/cast_selection_sheet.dart',
+      'lib/features/playback/presentation/widgets/video_controls/cast_selection_sheet.dart',
     ).readAsStringSync();
 
     expect(

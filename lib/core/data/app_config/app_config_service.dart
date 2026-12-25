@@ -7,7 +7,6 @@ import '../auth/auth_mode.dart';
 import '../preferences/secure_storage_provider.dart';
 import 'app_config_backup.dart';
 import 'app_config_backup_codec.dart';
-import 'app_config_settings_registry.dart';
 import '../../utils/app_log_store.dart';
 
 final class AppConfigReplaceException implements Exception {
@@ -19,6 +18,16 @@ final class AppConfigReplaceException implements Exception {
   String toString() => 'AppConfigReplaceException(rolledBack: $rolledBack)';
 }
 
+/// The application defines which preferences are portable and how to validate them.
+abstract interface class AppConfigSettings {
+  Future<Map<String, Object>> read(SharedPreferencesWithCache prefs);
+  void validate(Map<String, Object> values);
+  Future<void> replace(
+    SharedPreferencesWithCache prefs,
+    Map<String, Object> values,
+  );
+}
+
 /// Creates and transactionally restores portable configuration snapshots.
 final class AppConfigService {
   AppConfigService({
@@ -26,7 +35,7 @@ final class AppConfigService {
     required this._secureStorage,
     required this.appVersion,
     required this._now,
-    this._settingsRegistry = const AppConfigSettingsRegistry(),
+    required this._settingsRegistry,
     this._codec = const AppConfigBackupCodec(),
   });
 
@@ -40,11 +49,11 @@ final class AppConfigService {
     'cookie_header',
   ];
 
-  final SharedPreferences preferences;
+  final SharedPreferencesWithCache preferences;
   final AppSecureStorageStore _secureStorage;
   final String appVersion;
   final DateTime Function() _now;
-  final AppConfigSettingsRegistry _settingsRegistry;
+  final AppConfigSettings _settingsRegistry;
   final AppConfigBackupCodec _codec;
 
   Future<Uint8List> export({required bool includeCredentials}) async {
@@ -235,16 +244,14 @@ final class AppConfigService {
 
   Future<void> _setOptionalString(String key, String? value) async {
     if (value == null || value.isEmpty) {
-      if (!await preferences.remove(key)) throw StateError('write failed');
+      await preferences.remove(key);
     } else {
       await _setString(key, value);
     }
   }
 
   Future<void> _setString(String key, String value) async {
-    if (!await preferences.setString(key, value)) {
-      throw StateError('write failed');
-    }
+    await preferences.setString(key, value);
   }
 
   static void _validateAuthModes(Iterable<AppConfigProfile> profiles) {

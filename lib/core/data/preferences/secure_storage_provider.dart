@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stash_app_flutter/core/data/preferences/preferences_cache.dart';
 
 import '../../utils/app_log_store.dart';
 
@@ -26,8 +27,8 @@ class AppSecureStorage implements AppSecureStorageStore {
   static const String _fallbackPrefix = 'secure_fallback_';
 
   final FlutterSecureStorage _secureStorage;
-  final SharedPreferences? _sharedPreferences;
-  SharedPreferences? _lazyPrefs;
+  final SharedPreferencesWithCache? _sharedPreferences;
+  SharedPreferencesWithCache? _lazyPrefs;
 
   @override
   Future<String?> read({required String key}) async {
@@ -103,9 +104,9 @@ class AppSecureStorage implements AppSecureStorageStore {
         message.contains('unexpected security result code');
   }
 
-  Future<SharedPreferences?> _resolvePrefs() async {
+  Future<SharedPreferencesWithCache?> _resolvePrefs() async {
     if (_sharedPreferences != null) return _sharedPreferences;
-    _lazyPrefs ??= await SharedPreferences.getInstance();
+    _lazyPrefs ??= await openPreferences();
     return _lazyPrefs;
   }
 }

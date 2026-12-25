@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -10,6 +9,7 @@ import '../../../../core/presentation/widgets/stash_image.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/tv/tv_focus_widgets.dart';
 import '../../domain/entities/scene_marker.dart';
+import '../scene_navigation.dart';
 import 'scene_card.dart';
 import '../../../../core/utils/format_duration.dart';
 
@@ -34,10 +34,7 @@ class SceneMarkerCard extends StatelessWidget {
 
   void _openMarker(BuildContext context) {
     unawaited(
-      context.push(
-        '/scenes/scene/${marker.sceneId}?t=${marker.seconds}',
-        extra: true,
-      ),
+      SceneNavigation.open(context, marker.sceneId, start: marker.seconds),
     );
   }
 

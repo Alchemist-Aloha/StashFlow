@@ -17,25 +17,27 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_title_utils.dart';
-import '../providers/player_view_mode.dart';
-import '../providers/player_settings.dart';
-import '../providers/playback_queue_provider.dart';
-import '../providers/playback_session_controller.dart';
+import '../../../playback/presentation/providers/player_view_mode.dart';
+import '../../../playback/presentation/providers/player_settings.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_session_controller.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/video_player_provider.dart';
+import '../scene_feedback.dart';
+import '../scene_navigation.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../../../setup/presentation/providers/main_page_orientation_provider.dart';
 import '../../data/repositories/stream_resolver.dart';
-import '../../data/repositories/playback_media.dart';
-import '../../data/repositories/stash_player.dart';
+import '../../../playback/data/repositories/playback_media.dart';
+import '../../../playback/data/repositories/stash_player.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/pagination_feedback.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
-import 'transformable_video_surface.dart';
-import 'video_controls/scene_stream_menu.dart';
-import 'video_controls/scene_subtitle_menu.dart';
+import '../../../playback/presentation/widgets/transformable_video_surface.dart';
+import '../../../playback/presentation/widgets/video_controls/scene_stream_menu.dart';
+import '../../../playback/presentation/widgets/video_controls/scene_subtitle_menu.dart';
 
 class FullScreenMode extends Notifier<bool> {
   @override
@@ -291,10 +293,12 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
     final playerNotifier = ref.read(playerStateProvider.notifier);
     final queue = ref.read(playbackQueueProvider);
     if (queue.activeQueueId != PlaybackQueueIds.main ||
-        queue.currentIndex != _currentIndex) {
+        queue.currentIndex != _currentIndex ||
+        _currentIndex >= queue.sequence.length ||
+        queue.sequence[_currentIndex].id != currentSceneId) {
       ref
           .read(playbackQueueProvider.notifier)
-          .setIndex(_currentIndex, queueId: PlaybackQueueIds.main);
+          .setSequenceForScene(PlaybackQueueIds.main, scenes, currentSceneId);
     }
 
     // 1. If global player is already playing this scene, it might be returning from DetailsPage.
@@ -389,7 +393,7 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
       final choice = await resolver(scene);
       if (choice == null || !mounted) return;
 
-      final headers = ref.read(mediaPlaybackHeadersProvider);
+      final headers = ref.read(mediaHeadersProvider);
       final effectiveUrl = ref.read(webMediaUrlProvider)(choice.url);
 
       final player = StashPlayer(
@@ -413,21 +417,10 @@ class _TiktokScenesViewState extends ConsumerState<TiktokScenesView> {
           final randomOffset = Random().nextDouble() * 0.9 * durationSeconds;
           startPosition = Duration(milliseconds: (randomOffset * 1000).toInt());
         }
-      } else if (ref.read(playerStateProvider).resumePlayPosition) {
-        final resumeSec = scene.resumeTime;
-        if (resumeSec != null && resumeSec > 0) {
-          final totalDuration = scene.files.firstOrNull?.duration ?? 0.0;
-          if (totalDuration > 0) {
-            final percentage = resumeSec / totalDuration;
-            if (percentage >= 0.1 && percentage <= 0.9) {
-              startPosition = Duration(
-                milliseconds: (resumeSec * 1000).round(),
-              );
-            }
-          } else {
-            startPosition = Duration(milliseconds: (resumeSec * 1000).round());
-          }
-        }
+      } else {
+        startPosition = ref
+            .read(playerStateProvider.notifier)
+            .savedPositionOf(scene);
       }
 
       await PlayerSettingsStore(ref.read(sharedPreferencesProvider))
@@ -674,52 +667,20 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
   }
 
   Future<void> _updateSceneRating(int value) async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .updateSceneRating(widget.scene.id, value);
-      if (!mounted) return;
+    final sceneId = widget.scene.id;
+    if (await rateScene(context, sceneId, value) &&
+        mounted &&
+        widget.scene.id == sceneId) {
       setState(() => _localRating = value);
-      ref.invalidate(sceneListProvider);
-    } on Exception catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'updateSceneRating',
-        error,
-        stackTrace,
-        source: 'tiktok_scenes_view',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.l10n.details_failed_update_rating('$error')),
-        ),
-      );
     }
   }
 
   Future<void> _incrementOCount() async {
-    try {
-      await ref
-          .read(sceneRepositoryProvider)
-          .incrementSceneOCounter(widget.scene.id);
-      if (!mounted) return;
+    final sceneId = widget.scene.id;
+    if (await addSceneO(context, sceneId) &&
+        mounted &&
+        widget.scene.id == sceneId) {
       setState(() => _localOCount++);
-      ref.invalidate(sceneListProvider);
-    } on Exception catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'incrementSceneOCounter',
-        error,
-        stackTrace,
-        source: 'tiktok_scenes_view',
-      );
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.l10n.details_failed_increment_o_count('$error'),
-          ),
-        ),
-      );
     }
   }
 
@@ -771,7 +732,7 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
 
       if (mounted) {
         // Navigate to details THEN set global fullscreen state
-        context.go('/scenes/scene/${widget.scene.id}');
+        context.go(SceneNavigation.detailsPath(widget.scene.id));
         ref.read(playerStateProvider.notifier).setFullScreen(true);
         ref
             .read(playerStateProvider.notifier)
@@ -1155,7 +1116,9 @@ class _TiktokSceneItemState extends ConsumerState<TiktokSceneItem> {
                                       if (context.mounted) {
                                         unawaited(
                                           context.push(
-                                            '/scenes/scene/${widget.scene.id}',
+                                            SceneNavigation.detailsPath(
+                                              widget.scene.id,
+                                            ),
                                           ),
                                         );
                                       }

@@ -4,7 +4,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/utils/l10n_extensions.dart';
 import 'package:stash_app_flutter/features/navigation/presentation/shell_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/providers/navigation_tabs_provider.dart';
@@ -18,7 +20,7 @@ void main() {
     (tester) async {
       final allowPop = ValueNotifier(false);
       addTearDown(allowPop.dispose);
-      SharedPreferences.setMockInitialValues({
+      seedPreferences({
         'navigation_tabs_config': jsonEncode([
           for (final type in NavigationTabType.values)
             NavigationTab(
@@ -29,7 +31,7 @@ void main() {
             ).toJson(),
         ]),
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await openPreferences();
       final router = GoRouter(
         initialLocation: '/performers/detail',
         routes: [
@@ -104,13 +106,13 @@ void main() {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({
+    seedPreferences({
       'navigation_tabs_config': jsonEncode([
         for (final type in NavigationTabType.values)
           NavigationTab(type: type, visible: true).toJson(),
       ]),
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = await openPreferences();
     final router = GoRouter(
       initialLocation: '/scenes',
       routes: [

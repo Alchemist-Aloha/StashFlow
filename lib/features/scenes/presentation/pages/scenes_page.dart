@@ -12,16 +12,17 @@ import '../../domain/entities/scene.dart';
 import '../../domain/entities/scene_filter.dart';
 import '../../domain/entities/scene_saved_filter_config.dart';
 import '../../../../core/domain/entities/filter_options.dart';
-import '../providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../providers/scene_list_provider.dart';
-import '../providers/player_view_mode.dart';
-import '../providers/video_player_provider.dart';
+import '../scene_navigation.dart';
+import '../../../playback/presentation/providers/player_view_mode.dart';
+import '../../../playback/presentation/providers/video_player_provider.dart';
 import '../widgets/scene_card.dart';
 import '../widgets/tiktok_scenes_view.dart';
 import '../widgets/scene_onboarding_dialogs.dart';
 import '../../../../core/data/preferences/one_time_tips.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
-import '../../../setup/presentation/providers/navigation_customization_provider.dart';
+import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../setup/presentation/providers/navigation_tabs_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
@@ -30,6 +31,7 @@ import '../../../../core/presentation/widgets/list_page_scaffold.dart';
 import '../../../../core/presentation/widgets/list_sort_bottom_sheet.dart';
 import '../../../../core/presentation/widgets/bottom_sheet_panel_chrome.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
+import '../../../../core/presentation/widgets/toolbar_dot_button.dart';
 import '../../../../core/tv/android_tv_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 
@@ -167,27 +169,22 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
 
   /// Opens the "Casino mode" random scene view.
   Future<void> _openRandomScene() async {
-    final randomScene = await ref
-        .read(sceneListProvider.notifier)
-        .getRandomScene(excludeSceneId: _lastRandomSceneId);
-    if (!mounted || randomScene == null) return;
-
-    _lastRandomSceneId = randomScene.id;
-    await context.push<void>('/scenes/scene/${randomScene.id}', extra: true);
+    final scene = await ref
+        .read(sceneRandomNavigationProvider)
+        .open(context, excludeSceneId: _lastRandomSceneId);
+    if (scene != null) _lastRandomSceneId = scene.id;
   }
 
-  Future<void> _openScene(Scene scene, int index, int itemCount) async {
+  void _openScene(Scene scene, List<Scene> scenes) {
     ref.read(sceneListRandomReturnProvider.notifier).reset();
     AppLogStore.instance.add(
-      'ScenesPage: Scene card tapped: ${scene.id}, index=$index, total=$itemCount',
+      'ScenesPage: Scene card tapped: ${scene.id}, total=${scenes.length}',
       source: 'scenes_page',
     );
-    if (index != -1) {
-      ref
-          .read(playbackQueueProvider.notifier)
-          .setIndex(index, queueId: PlaybackQueueIds.main);
-    }
-    await context.push<void>('/scenes/scene/${scene.id}', extra: true);
+    ref
+        .read(playbackQueueProvider.notifier)
+        .setSequenceForScene(PlaybackQueueIds.main, scenes, scene.id);
+    unawaited(SceneNavigation.open(context, scene.id));
   }
 
   void _restoreSceneFocus() {
@@ -370,14 +367,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
     final hasActiveFilters =
         filterActive || organizedFilter != OrganizedFilter.all;
 
-    // ⚡ Bolt: Hoist scene lookup map out of the itemBuilder loop.
-    // Why: Previously, every item built during scrolling performed an O(N) indexWhere lookup,
-    // causing O(N^2) complexity and potential frame drops.
-    // Impact: Reduces lookup from O(N) to O(1), significantly improving scrolling performance.
     final scenes = scenesAsync.value ?? [];
-    final sceneIndexMap = {
-      for (var i = 0; i < scenes.length; i++) scenes[i].id: i,
-    };
 
     // ⚡ Bolt: Hoist routing layout variables out of the itemBuilder loop.
     // Why: Looking up the router via InheritedWidget causes redundant O(1) traversals
@@ -413,49 +403,17 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       });
     }
     final sceneActions = <Widget>[
-      Stack(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.sort),
-            tooltip: context.l10n.scenes_sort_tooltip,
-            onPressed: _showSortPanel,
-          ),
-          if (_sortField != SceneSortField.date || !_sortDescending)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: context.colors.secondary,
-                  shape: BoxShape.circle,
-                ),
-                constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-              ),
-            ),
-        ],
+      ToolbarDotButton(
+        icon: Icons.sort,
+        tooltip: context.l10n.scenes_sort_tooltip,
+        active: _sortField != SceneSortField.date || !_sortDescending,
+        onPressed: _showSortPanel,
       ),
-      Stack(
-        children: [
-          IconButton(
-            tooltip: context.l10n.common_filter,
-            icon: const Icon(Icons.filter_list),
-            onPressed: _showFilterPanel,
-          ),
-          if (hasActiveFilters)
-            Positioned(
-              right: 8,
-              top: 8,
-              child: Container(
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  color: context.colors.secondary,
-                  shape: BoxShape.circle,
-                ),
-                constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
-              ),
-            ),
-        ],
+      ToolbarDotButton(
+        icon: Icons.filter_list,
+        tooltip: context.l10n.common_filter,
+        active: hasActiveFilters,
+        onPressed: _showFilterPanel,
       ),
       IconButton(
         tooltip: context.l10n.common_saved_filters,
@@ -507,7 +465,6 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
       ),
       padding: GridUtils.defaultPadding(context),
       itemBuilder: (context, scene, memCacheWidth, memCacheHeight) {
-        final index = sceneIndexMap[scene.id] ?? -1;
         final focused = scene.id == _focusedSceneId;
 
         // Keep masonry parent data when the return-focus target changes key.
@@ -521,7 +478,7 @@ class _ScenesPageState extends ConsumerState<ScenesPage> {
             memCacheHeight: memCacheHeight,
             useHero: isAtRoot,
             focusNode: focused ? _returnedSceneFocusNode : null,
-            onTap: () => _openScene(scene, index, scenes.length),
+            onTap: () => _openScene(scene, scenes),
           ),
         );
       },

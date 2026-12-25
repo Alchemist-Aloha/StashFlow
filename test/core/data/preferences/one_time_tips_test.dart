@@ -1,11 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../../support/preferences_fixture.dart';
+
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 
 void main() {
-  Future<SharedPreferences> prefsWith(Map<String, Object> values) {
-    SharedPreferences.setMockInitialValues(values);
-    return SharedPreferences.getInstance();
+  Future<SharedPreferencesWithCache> prefsWith(Map<String, Object> values) {
+    seedPreferences(values);
+    return openPreferences();
   }
 
   test('nothing is pending before tips were ever armed', () async {
