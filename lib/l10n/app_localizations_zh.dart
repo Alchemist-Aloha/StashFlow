@@ -2099,6 +2099,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
 
   @override
+  String get settings_playback_swipe_seek => '滑动跳转灵敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在视频上滑动或拖动时跳转的距离。数值越大，跳转越远。';
+
+  @override
   String get settings_playback_end_behavior => '播放结束时的行为';
 
   @override
@@ -6369,6 +6376,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
+
+  @override
+  String get settings_playback_swipe_seek => '滑动跳转灵敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在视频上滑动或拖动时跳转的距离。数值越大，跳转越远。';
 
   @override
   String get settings_playback_end_behavior => '播放结束时的行为';
@@ -10645,6 +10659,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       '影片播放時控制項保持顯示的時間。';
+
+  @override
+  String get settings_playback_swipe_seek => '滑動跳轉靈敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在影片上滑動或拖曳時跳轉的距離。數值越大，跳轉越遠。';
 
   @override
   String get settings_playback_end_behavior => '播放結束時的行為';

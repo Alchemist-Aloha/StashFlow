@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/async_value_extensions.dart';
 import '../widgets/performer_placeholder.dart';
 
@@ -77,17 +78,14 @@ class PerformerDetailsPage extends ConsumerWidget {
   }
 
   Future<void> _openRandomPerformer(BuildContext context, WidgetRef ref) async {
-    final randomPerformer = await ref
-        .read(performerListProvider.notifier)
-        .getRandomPerformer(excludePerformerId: performerId);
-    if (!context.mounted) return;
-
-    if (randomPerformer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.performers_no_random)),
-      );
-      return;
-    }
+    final randomPerformer = await pickRandomWithFeedback(
+      context,
+      () => ref
+          .read(performerListProvider.notifier)
+          .getRandomPerformer(excludePerformerId: performerId),
+      emptyMessage: context.l10n.performers_no_random,
+    );
+    if (!context.mounted || randomPerformer == null) return;
 
     unawaited(
       context.push(

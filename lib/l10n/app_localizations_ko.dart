@@ -2124,6 +2124,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '동영상 재생 중 컨트롤이 표시되는 시간입니다.';
 
   @override
+  String get settings_playback_swipe_seek => '스와이프 탐색 감도';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '동영상을 스와이프하거나 드래그할 때 이동하는 거리입니다. 값이 클수록 더 멀리 이동합니다.';
+
+  @override
   String get settings_playback_end_behavior => '재생 종료 시 동작';
 
   @override

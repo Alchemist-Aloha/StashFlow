@@ -165,6 +165,11 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       min: PlayerSettingsStore.minControlsAutoHideSeconds,
       max: PlayerSettingsStore.maxControlsAutoHideSeconds,
     ),
+    _int(
+      PlayerSettingsStore.swipeSeekSensitivityKey,
+      min: PlayerSettingsStore.minSwipeSeekSensitivity,
+      max: PlayerSettingsStore.maxSwipeSeekSensitivity,
+    ),
     _bool('video_background_playback'),
     _bool('video_respect_audio_focus'),
     _bool(PlayerSettingsStore.systemMediaControlsKey),

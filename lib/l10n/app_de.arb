@@ -845,6 +845,8 @@
   "settings_appearance_font_size_subtitle": "Skalieren Sie Typografie und Abstände proportional",
   "settings_playback_controls_auto_hide": "Ausblendverzögerung der Player-Steuerung",
   "settings_playback_controls_auto_hide_subtitle": "Wie lange die Steuerung während der Videowiedergabe sichtbar bleibt.",
+  "settings_playback_swipe_seek": "Empfindlichkeit beim Wischen zum Spulen",
+  "settings_playback_swipe_seek_subtitle": "Wie weit Wischen oder Ziehen über das Video spult. Höhere Werte springen weiter.",
   "settings_playback_end_behavior": "Verhalten bei Wiedergabeende",
   "settings_playback_end_behavior_subtitle": "Was tun, wenn die aktuelle Wiedergabe endet?",
   "settings_playback_end_behavior_stop": "Stoppen",

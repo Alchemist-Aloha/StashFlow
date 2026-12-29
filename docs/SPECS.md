@@ -1098,6 +1098,12 @@ no valid preference is saved; existing saved delays are preserved. The selected
 delay applies to inline and fullscreen controls while video is playing; paused controls remain visible. Opening scene details starts the inline player with its controls hidden until the viewer taps the video, playback pauses, or a player error leaves it paused (such as a browser blocking autoplay); fullscreen controls start visible. The preference is
 included in configuration backups.
 
+Swipe seek sensitivity (a 1×–5× slider in whole steps; default 1×) multiplies how far a
+horizontal touch drag or mouse drag on the player surface seeks. At 1× a
+full-width drag covers 30% of the video, and shorter drags cover progressively
+less. It is read when a drag starts, is included in configuration backups, and
+is not offered on Android TV.
+
 Playback Settings links to a Player controls page that customizes inline and
 fullscreen utility buttons separately: stream source, subtitles, speed, volume
 (desktop), cast, PiP, fullscreen, playlist, random scene, rating, and O-count. Each button can

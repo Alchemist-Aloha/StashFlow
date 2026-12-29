@@ -3855,6 +3855,18 @@ abstract class AppLocalizations {
   /// **'How long controls stay visible while a video plays.'**
   String get settings_playback_controls_auto_hide_subtitle;
 
+  /// No description provided for @settings_playback_swipe_seek.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe seek sensitivity'**
+  String get settings_playback_swipe_seek;
+
+  /// No description provided for @settings_playback_swipe_seek_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How far a swipe or drag across the video seeks. Higher values jump further.'**
+  String get settings_playback_swipe_seek_subtitle;
+
   /// No description provided for @settings_playback_end_behavior.
   ///
   /// In en, this message translates to:

@@ -824,6 +824,8 @@
   "settings_appearance_font_size_subtitle": "按比例縮放版式和間距",
   "settings_playback_controls_auto_hide": "播放器控制項自動隱藏延遲",
   "settings_playback_controls_auto_hide_subtitle": "影片播放時控制項保持顯示的時間。",
+  "settings_playback_swipe_seek": "滑動跳轉靈敏度",
+  "settings_playback_swipe_seek_subtitle": "在影片上滑動或拖曳時跳轉的距離。數值越大，跳轉越遠。",
   "settings_playback_end_behavior": "播放結束時的行為",
   "settings_playback_end_behavior_subtitle": "目前播放結束後該怎麼辦",
   "settings_playback_end_behavior_stop": "停止",

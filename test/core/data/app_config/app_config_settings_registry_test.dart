@@ -101,6 +101,7 @@ void main() {
       {'video_mpv_hwdec': 'invalid'},
       {'video_mpv_hwdec': false},
       {'video_controls_auto_hide_seconds': 11},
+      {'video_swipe_seek_sensitivity': 6},
       {'subtitle_position_bottom_ratio': 2.0},
       {'scene_filter_state': 'not-json'},
       {'image_organized_only_v2': 'sometimes'},

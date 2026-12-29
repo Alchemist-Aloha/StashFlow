@@ -2212,6 +2212,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wie lange die Steuerung während der Videowiedergabe sichtbar bleibt.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Empfindlichkeit beim Wischen zum Spulen';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Wie weit Wischen oder Ziehen über das Video spult. Höhere Werte springen weiter.';
+
+  @override
   String get settings_playback_end_behavior => 'Verhalten bei Wiedergabeende';
 
   @override

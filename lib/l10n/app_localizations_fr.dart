@@ -2218,6 +2218,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Durée pendant laquelle les commandes restent visibles lors de la lecture.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Sensibilité de la recherche par balayage';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Distance parcourue en balayant ou en faisant glisser sur la vidéo. Des valeurs plus élevées sautent plus loin.';
+
+  @override
   String get settings_playback_end_behavior => 'Comportement en fin de lecture';
 
   @override

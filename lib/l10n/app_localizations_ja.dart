@@ -2124,6 +2124,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の再生中に操作ボタンを表示しておく時間です。';
 
   @override
+  String get settings_playback_swipe_seek => 'スワイプシークの感度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '動画上をスワイプまたはドラッグしたときに移動する長さです。値が大きいほど大きく移動します。';
+
+  @override
   String get settings_playback_end_behavior => '再生終了時の動作';
 
   @override

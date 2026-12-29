@@ -2225,6 +2225,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Cuánto tiempo permanecen visibles los controles durante la reproducción.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Sensibilidad de avance al deslizar';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Cuánto avanza o retrocede el vídeo al deslizar o arrastrar sobre él. Los valores más altos saltan más lejos.';
+
+  @override
   String get settings_playback_end_behavior =>
       'Comportamiento al finalizar la reproducción';
 

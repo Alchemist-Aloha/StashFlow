@@ -2217,6 +2217,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Per quanto tempo i controlli rimangono visibili durante la riproduzione.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Sensibilità della ricerca con scorrimento';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Di quanto si sposta il video scorrendo o trascinando su di esso. Valori più alti saltano più lontano.';
+
+  @override
   String get settings_playback_end_behavior =>
       'Comportamento al termine della riproduzione';
 

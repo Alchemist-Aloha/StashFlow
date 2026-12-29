@@ -2191,6 +2191,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'How long controls stay visible while a video plays.';
 
   @override
+  String get settings_playback_swipe_seek => 'Swipe seek sensitivity';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'How far a swipe or drag across the video seeks. Higher values jump further.';
+
+  @override
   String get settings_playback_end_behavior => 'End-of-playback behavior';
 
   @override

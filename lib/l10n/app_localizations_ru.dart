@@ -2204,6 +2204,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Как долго элементы управления видны во время воспроизведения видео.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Чувствительность перемотки свайпом';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Насколько перематывается видео при свайпе или перетаскивании. Чем больше значение, тем дальше переход.';
+
+  @override
   String get settings_playback_end_behavior =>
       'Поведение при завершении воспроизведения';
 

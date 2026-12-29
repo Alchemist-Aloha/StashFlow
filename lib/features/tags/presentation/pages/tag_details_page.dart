@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/async_value_extensions.dart';
 import '../../domain/entities/tag.dart';
 import '../../../../core/utils/l10n_extensions.dart';
@@ -52,16 +53,13 @@ class TagDetailsPage extends ConsumerWidget {
   }
 
   Future<void> _openRandomTag(BuildContext context, WidgetRef ref) async {
-    final randomTag = await ref
-        .read(tagListProvider.notifier)
-        .getRandomTag(excludeTagId: tagId);
-    if (!context.mounted) return;
-
-    if (randomTag == null) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(context.l10n.tags_no_random)));
-      return;
-    }
+    final randomTag = await pickRandomWithFeedback(
+      context,
+      () =>
+          ref.read(tagListProvider.notifier).getRandomTag(excludeTagId: tagId),
+      emptyMessage: context.l10n.tags_no_random,
+    );
+    if (!context.mounted || randomTag == null) return;
 
     unawaited(context.push('/tags/tag/${randomTag.id}', extra: randomTag));
   }

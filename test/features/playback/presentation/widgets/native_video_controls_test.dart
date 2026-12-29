@@ -594,6 +594,36 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
+  testWidgets('swipe seek sensitivity multiplies the seek distance', (
+    tester,
+  ) async {
+    Future<int> swipe(int? sensitivity) async {
+      seedPreferences({'video_swipe_seek_sensitivity': ?sensitivity});
+      await tester.pumpWidget(const SizedBox());
+      await _pumpControls(tester, scene: _buildScene());
+      final rect = tester.getRect(find.byType(NativeVideoControls));
+      final gesture = await tester.startGesture(
+        Offset(rect.left + rect.width / 4, rect.center.dy),
+      );
+      // The first move only wins the gesture arena and picks the axis.
+      await gesture.moveBy(const Offset(40, 0));
+      await gesture.moveBy(Offset(rect.width / 2, 0));
+      await tester.pump();
+      final label = tester
+          .widget<Text>(find.textContaining(RegExp(r'^\+\d+s$')))
+          .data!;
+      await gesture.up();
+      await tester.pump(const Duration(seconds: 1));
+      return int.parse(label.substring(1, label.length - 1));
+    }
+
+    final base = await swipe(null);
+    expect(base, greaterThan(0));
+    expect(await swipe(5), closeTo(base * 5, 3));
+    // An out-of-range stored value falls back to the default.
+    expect(await swipe(6), base);
+  });
+
   testWidgets('mouse drag seeks even when it moves mostly vertically', (
     tester,
   ) async {

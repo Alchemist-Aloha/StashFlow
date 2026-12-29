@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -195,17 +196,14 @@ class _PerformersPageState extends ConsumerState<PerformersPage> {
   }
 
   Future<void> _openRandomPerformer() async {
-    final random = await ref
-        .read(performerListProvider.notifier)
-        .getRandomPerformer(excludePerformerId: _lastRandomPerformerId);
-    if (!mounted) return;
-
-    if (random == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.performers_no_random)),
-      );
-      return;
-    }
+    final random = await pickRandomWithFeedback(
+      context,
+      () => ref
+          .read(performerListProvider.notifier)
+          .getRandomPerformer(excludePerformerId: _lastRandomPerformerId),
+      emptyMessage: context.l10n.performers_no_random,
+    );
+    if (!mounted || random == null) return;
 
     _lastRandomPerformerId = random.id;
     unawaited(

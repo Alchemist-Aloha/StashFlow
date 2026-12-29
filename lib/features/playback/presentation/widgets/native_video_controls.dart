@@ -18,6 +18,8 @@ import 'package:screen_brightness/screen_brightness.dart';
 import 'video_controls/video_progress_bar.dart';
 import 'video_controls/video_debug_overlay.dart';
 import '../providers/player_controls_layout.dart';
+import '../providers/player_settings.dart';
+import '../../../../core/data/preferences/shared_preferences_provider.dart';
 import 'video_controls/video_playback_controls.dart';
 import 'video_controls/player_gesture_feedback.dart';
 import '../../../../core/presentation/providers/desktop_capabilities_provider.dart';
@@ -117,6 +119,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   Duration? _dragSeekStartPosition;
   Duration? _dragSeekTarget;
   double _dragSeekAccumulatedDx = 0;
+  int _dragSeekMultiplier = 1;
   bool _dragSeekShouldResumePlayback = false;
   int? _seekFeedbackSeconds;
   Timer? _seekFeedbackTimer;

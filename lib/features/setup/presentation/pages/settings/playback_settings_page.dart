@@ -9,6 +9,7 @@ import '../../../../../core/utils/l10n_extensions.dart';
 
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
 import 'package:stash_app_flutter/features/scenes/data/repositories/stream_resolver.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
@@ -40,6 +41,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
 
   VideoEndBehavior _playEndBehavior = VideoEndBehavior.stop;
   int _controlsAutoHideSeconds = 2;
+  int _swipeSeekSensitivity = 1;
   bool _enableBackgroundPlayback = true;
   bool _respectAudioFocus = true;
   bool _systemMediaControls = true;
@@ -92,6 +94,7 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
     _controlsAutoHideSeconds = PlayerSettingsStore(prefs)
         .load()
         .controlsAutoHideSeconds;
+    _swipeSeekSensitivity = PlayerSettingsStore(prefs).swipeSeekSensitivity;
     _enableBackgroundPlayback =
         prefs.getBool(_enableBackgroundPlaybackKey) ?? true;
     _respectAudioFocus = PlayerSettingsStore(prefs).load().respectAudioFocus;
@@ -260,6 +263,11 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
                         ],
                         Divider(height: context.dimensions.spacingLarge),
                         _buildControlsAutoHideSlider(),
+                        // A TV remote cannot swipe.
+                        if (!AndroidTvScope.of(context)) ...[
+                          Divider(height: context.dimensions.spacingLarge),
+                          _buildSwipeSeekSlider(),
+                        ],
                         Divider(height: context.dimensions.spacingLarge),
                         ListTile(
                           key: const Key('player_controls_layout_tile'),
@@ -747,6 +755,56 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
             },
             onChangeEnd: (value) async {
               await _saveToggleSettings();
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSwipeSeekSlider() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(child: Text(context.l10n.settings_playback_swipe_seek)),
+            SizedBox(width: context.dimensions.spacingSmall),
+            Text(
+              '$_swipeSeekSensitivity×',
+              style: context.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+        Text(
+          context.l10n.settings_playback_swipe_seek_subtitle,
+          style: context.textTheme.bodyMedium?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        TvDirectionalSlider(
+          child: Slider(
+            key: const Key('swipe-seek-sensitivity-slider'),
+            min: PlayerSettingsStore.minSwipeSeekSensitivity.toDouble(),
+            max: PlayerSettingsStore.maxSwipeSeekSensitivity.toDouble(),
+            divisions:
+                PlayerSettingsStore.maxSwipeSeekSensitivity -
+                PlayerSettingsStore.minSwipeSeekSensitivity,
+            value: _swipeSeekSensitivity.toDouble(),
+            label: '$_swipeSeekSensitivity×',
+            onChanged: (value) {
+              setState(() => _swipeSeekSensitivity = value.round());
+            },
+            onChangeEnd: (value) async {
+              await ref
+                  .read(sharedPreferencesProvider)
+                  .setInt(
+                    PlayerSettingsStore.swipeSeekSensitivityKey,
+                    value.round(),
+                  );
             },
           ),
         ),

@@ -754,6 +754,8 @@
   "settings_playback_resume_position_subtitle": "When opening a video, automatically resume from where you left off",
   "settings_playback_controls_auto_hide": "Player controls auto-hide delay",
   "settings_playback_controls_auto_hide_subtitle": "How long controls stay visible while a video plays.",
+  "settings_playback_swipe_seek": "Swipe seek sensitivity",
+  "settings_playback_swipe_seek_subtitle": "How far a swipe or drag across the video seeks. Higher values jump further.",
   "settings_playback_end_behavior": "End-of-playback behavior",
   "settings_playback_end_behavior_subtitle": "What to do when current playback ends",
   "settings_playback_end_behavior_stop": "Stop",
