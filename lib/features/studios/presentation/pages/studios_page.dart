@@ -8,7 +8,6 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../domain/entities/studio_filter.dart';
 import '../providers/studio_list_provider.dart';
 import '../widgets/studio_filter_panel.dart';
-import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 import '../../../../core/presentation/providers/list_scroll_controller_provider.dart';
@@ -283,14 +282,17 @@ class _StudiosPageState extends ConsumerState<StudiosPage> {
   }
 
   Future<void> _openRandomStudio() async {
-    final randomStudio = await pickRandomWithFeedback(
-      context,
-      () => ref
-          .read(studioListProvider.notifier)
-          .getRandomStudio(excludeStudioId: _lastRandomStudioId),
-      emptyMessage: context.l10n.studios_no_random,
-    );
-    if (!mounted || randomStudio == null) return;
+    final randomStudio = await ref
+        .read(studioListProvider.notifier)
+        .getRandomStudio(excludeStudioId: _lastRandomStudioId);
+    if (!mounted) return;
+
+    if (randomStudio == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.studios_no_random)));
+      return;
+    }
 
     _lastRandomStudioId = randomStudio.id;
     unawaited(

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -113,13 +112,9 @@ class _GalleriesPageState extends ConsumerState<GalleriesPage> {
 
   /// Opens a random gallery image view.
   Future<void> _openRandomGallery() async {
-    final gallery = await pickRandomWithFeedback(
-      context,
-      () => ref
-          .read(galleryListProvider.notifier)
-          .getRandomGallery(excludeGalleryId: _lastRandomGalleryId),
-      emptyMessage: context.l10n.galleries_no_random,
-    );
+    final gallery = await ref
+        .read(galleryListProvider.notifier)
+        .getRandomGallery(excludeGalleryId: _lastRandomGalleryId);
     if (!mounted || gallery == null) return;
 
     _lastRandomGalleryId = gallery.id;

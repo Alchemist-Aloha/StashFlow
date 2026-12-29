@@ -6,7 +6,6 @@ import 'package:go_router/go_router.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../providers/tag_list_provider.dart';
-import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../widgets/tag_filter_panel.dart';
 
@@ -253,14 +252,16 @@ class _TagsPageState extends ConsumerState<TagsPage> {
   }
 
   Future<void> _openRandomTag() async {
-    final randomTag = await pickRandomWithFeedback(
-      context,
-      () => ref
-          .read(tagListProvider.notifier)
-          .getRandomTag(excludeTagId: _lastRandomTagId),
-      emptyMessage: context.l10n.tags_no_random,
-    );
-    if (!mounted || randomTag == null) return;
+    final randomTag = await ref
+        .read(tagListProvider.notifier)
+        .getRandomTag(excludeTagId: _lastRandomTagId);
+    if (!mounted) return;
+
+    if (randomTag == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.tags_no_random)));
+      return;
+    }
 
     _lastRandomTagId = randomTag.id;
     unawaited(context.push('/tags/tag/${randomTag.id}', extra: randomTag));
