@@ -2516,6 +2516,46 @@ class AppLocalizationsDe extends AppLocalizations {
       'App-Protokolle zur Fehlerbehebung aufzeichnen';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Log bei Serverfehlern automatisch speichern';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Das Log vor jedem Fehler im sicheren Speicher ablegen und die neuesten 20 behalten. Erfordert die Debug-Protokollierung.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Gespeicherte Serverfehler-Logs löschen';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Alle gespeicherten Logs aus dem sicheren Speicher löschen.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Gespeicherte Logs gelöscht.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Die gespeicherten Logs konnten nicht gelöscht werden.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Zu speichernde Zeilen vor dem Fehler';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Gespeicherte Serverfehler-Logs';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Keine gespeicherten Serverfehler-Logs.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Die gespeicherten Logs konnten nicht gelesen werden.';
+
+  @override
   String get settings_develop_diagnostics => 'Diagnose-Tools';
 
   @override

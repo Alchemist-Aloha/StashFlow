@@ -5,6 +5,7 @@ import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
 
 import '../../utils/app_log_store.dart';
+import '../services/server_error_logs.dart';
 
 enum GraphQLFailureKind {
   timeout,
@@ -30,6 +31,7 @@ class AppGraphQLException extends GraphQLConnectionFailure {
     required this.message,
     required this.operationException,
     this.serverDetail,
+    this.statusCode,
   }) : super(kind);
 
   final String message;
@@ -37,6 +39,9 @@ class AppGraphQLException extends GraphQLConnectionFailure {
 
   /// A short validation message suitable for display, not a transport dump.
   final String? serverDetail;
+
+  /// The HTTP status of the failed response, or null if none was received.
+  final int? statusCode;
 
   @override
   String toString() => 'AppGraphQLException($kind): $message';
@@ -65,6 +70,14 @@ void validateGraphQLResult(QueryResult result) {
       StackTrace.current,
       source: 'graphql',
     );
+    if (failure.statusCode != null ||
+        const {
+          GraphQLFailureKind.server,
+          GraphQLFailureKind.unauthorized,
+          GraphQLFailureKind.schema,
+        }.contains(failure.kind)) {
+      ServerErrorLogs.instance?.save();
+    }
     throw failure;
   }
 }
@@ -122,6 +135,7 @@ AppGraphQLException normalizeGraphQLException(OperationException exception) {
     kind: kind,
     message: message,
     operationException: exception,
+    statusCode: status,
     serverDetail: kind == GraphQLFailureKind.server && (status ?? 200) < 500
         ? _displayableServerDetail(errors)
         : null,

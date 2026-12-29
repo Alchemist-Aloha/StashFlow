@@ -2373,6 +2373,37 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_develop_enable_logging_subtitle => '记录应用日志以供排查问题';
 
   @override
+  String get settings_develop_save_error_logs => '服务器出错时自动保存日志';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '将错误发生前的日志保存到安全存储，仅保留最新的 20 份。需要启用调试日志。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '从安全存储中删除所有已保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '无法清除已保存的日志。';
+
+  @override
+  String get settings_develop_error_log_lines => '保存错误前的行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '没有已保存的服务器错误日志。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '无法读取已保存的日志。';
+
+  @override
   String get settings_develop_diagnostics => '诊断工具';
 
   @override
@@ -6650,6 +6681,37 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_develop_enable_logging_subtitle => '记录应用日志以供排查问题';
+
+  @override
+  String get settings_develop_save_error_logs => '服务器出错时自动保存日志';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '将错误发生前的日志保存到安全存储，仅保留最新的 20 份。需要启用调试日志。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '从安全存储中删除所有已保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '无法清除已保存的日志。';
+
+  @override
+  String get settings_develop_error_log_lines => '保存错误前的行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '没有已保存的服务器错误日志。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '无法读取已保存的日志。';
 
   @override
   String get settings_develop_diagnostics => '诊断工具';
@@ -10934,6 +10996,37 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_develop_enable_logging_subtitle => '記錄應用程式日誌以供排查問題';
+
+  @override
+  String get settings_develop_save_error_logs => '伺服器發生錯誤時自動儲存日誌';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '將錯誤發生前的日誌儲存到安全儲存空間，僅保留最新的 20 份。需要啟用調試日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已儲存的伺服器錯誤日誌';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '從安全儲存空間刪除所有已儲存的日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除儲存的日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '無法清除已儲存的日誌。';
+
+  @override
+  String get settings_develop_error_log_lines => '儲存錯誤前的行數';
+
+  @override
+  String get settings_develop_saved_error_logs => '已儲存的伺服器錯誤日誌';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '沒有已儲存的伺服器錯誤日誌。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '無法讀取已儲存的日誌。';
 
   @override
   String get settings_develop_diagnostics => '診斷工具';

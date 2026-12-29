@@ -2512,6 +2512,46 @@ class AppLocalizationsRu extends AppLocalizations {
       'Записывать логи приложения для устранения неполадок';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Автосохранение лога при ошибках сервера';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Сохранять лог, предшествующий каждой ошибке, в защищённом хранилище, оставляя 20 последних. Требуется отладочное логирование.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Очистить сохранённые логи ошибок сервера';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Удалить все сохранённые логи из защищённого хранилища.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Сохранённые логи удалены.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Не удалось удалить сохранённые логи.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Сколько строк сохранять до ошибки';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Сохранённые логи ошибок сервера';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Нет сохранённых логов ошибок сервера.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Не удалось прочитать сохранённые логи.';
+
+  @override
   String get settings_develop_diagnostics => 'Инструменты диагностики';
 
   @override

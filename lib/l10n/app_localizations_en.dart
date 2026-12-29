@@ -2484,6 +2484,44 @@ class AppLocalizationsEn extends AppLocalizations {
       'Record app logs for troubleshooting';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Auto-Save Log on Server Errors';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Save the log leading up to each error in secure storage, keeping the newest 20. Requires debug logging.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Clear Saved Server Error Logs';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Delete every saved log from secure storage.';
+
+  @override
+  String get settings_develop_clear_error_logs_done => 'Saved logs cleared.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Could not clear the saved logs.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Lines to save before the error';
+
+  @override
+  String get settings_develop_saved_error_logs => 'Saved server error logs';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'No saved server error logs.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Could not read the saved logs.';
+
+  @override
   String get settings_develop_diagnostics => 'Diagnostic Tools';
 
   @override

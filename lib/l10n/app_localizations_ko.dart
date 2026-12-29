@@ -2405,6 +2405,38 @@ class AppLocalizationsKo extends AppLocalizations {
       '문제 해결을 위해 앱 로그를 기록합니다';
 
   @override
+  String get settings_develop_save_error_logs => '서버 오류 시 로그 자동 저장';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '각 오류 직전의 로그를 보안 저장소에 저장하고 최신 20개를 보관합니다. 디버그 로깅이 필요합니다.';
+
+  @override
+  String get settings_develop_clear_error_logs => '저장된 서버 오류 로그 삭제';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      '보안 저장소에서 저장된 로그를 모두 삭제합니다.';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '저장된 로그를 삭제했습니다.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '저장된 로그를 삭제할 수 없습니다.';
+
+  @override
+  String get settings_develop_error_log_lines => '오류 전 저장할 줄 수';
+
+  @override
+  String get settings_develop_saved_error_logs => '저장된 서버 오류 로그';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '저장된 서버 오류 로그가 없습니다.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '저장된 로그를 읽을 수 없습니다.';
+
+  @override
   String get settings_develop_diagnostics => '진단 도구';
 
   @override

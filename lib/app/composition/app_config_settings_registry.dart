@@ -9,6 +9,7 @@ import '../../features/playback/data/local_captions/openai_caption_client.dart';
 import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
+import '../../core/data/services/server_error_logs.dart';
 import '../../core/utils/app_log_store.dart';
 
 final class AppConfigSettingException implements Exception {
@@ -230,6 +231,12 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
     ),
     _bool('show_video_debug_info'),
     _bool('enable_debug_logging'),
+    _bool(ServerErrorLogs.enabledKey),
+    _Setting(
+      ServerErrorLogs.linesKey,
+      _SettingType.integer,
+      ServerErrorLogs.lineOptions.contains,
+    ),
     _bool('update_channel_nightly'),
     _bool('force_update_dialog_at_startup'),
     _bool('app_lock_enabled'),

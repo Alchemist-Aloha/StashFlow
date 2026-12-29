@@ -2527,6 +2527,46 @@ class AppLocalizationsFr extends AppLocalizations {
       'Enregistrer les journaux de l\'application pour le dépannage';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Enregistrer le journal lors des erreurs du serveur';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Enregistrer le journal précédant chaque erreur dans le stockage sécurisé, en conservant les 20 plus récents. Nécessite le journal de débogage.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Effacer les journaux d\'erreurs du serveur enregistrés';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Supprimer tous les journaux enregistrés du stockage sécurisé.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Journaux enregistrés effacés.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Impossible d\'effacer les journaux enregistrés.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Lignes à enregistrer avant l\'erreur';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Journaux d\'erreurs du serveur enregistrés';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Aucun journal d\'erreur du serveur enregistré.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Impossible de lire les journaux enregistrés.';
+
+  @override
   String get settings_develop_diagnostics => 'Outils de diagnostic';
 
   @override

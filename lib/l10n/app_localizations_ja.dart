@@ -2406,6 +2406,38 @@ class AppLocalizationsJa extends AppLocalizations {
       'トラブルシューティング用にアプリのログを記録します';
 
   @override
+  String get settings_develop_save_error_logs => 'サーバーエラー時にログを自動保存';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '各エラー直前のログを安全なストレージに保存し、最新の20件を保持します。デバッグログの有効化が必要です。';
+
+  @override
+  String get settings_develop_clear_error_logs => '保存済みのサーバーエラーログを消去';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      '安全なストレージから保存済みのログをすべて削除します。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '保存済みのログを消去しました。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '保存済みのログを消去できませんでした。';
+
+  @override
+  String get settings_develop_error_log_lines => 'エラー前に保存する行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '保存済みのサーバーエラーログ';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '保存済みのサーバーエラーログはありません。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '保存済みのログを読み込めませんでした。';
+
+  @override
   String get settings_develop_diagnostics => '診断ツール';
 
   @override

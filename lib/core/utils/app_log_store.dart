@@ -27,6 +27,9 @@ class AppLogEntry {
     final ms = timestamp.millisecond.toString().padLeft(3, '0');
     return '$h:$m:$s.$ms';
   }
+
+  @override
+  String toString() => '[$formattedTimestamp] [$source] $message';
 }
 
 /// A central store for in-app diagnostic logs.

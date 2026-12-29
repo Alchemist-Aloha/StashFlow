@@ -2526,6 +2526,46 @@ class AppLocalizationsIt extends AppLocalizations {
       'Registra i log dell\'applicazione per la risoluzione dei problemi';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Salva automaticamente il log in caso di errori del server';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Salva il log che precede ogni errore nell\'archivio sicuro, conservando i 20 più recenti. Richiede la registrazione di debug.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Cancella i log degli errori del server salvati';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Elimina tutti i log salvati dall\'archivio sicuro.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Log salvati cancellati.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Impossibile cancellare i log salvati.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Righe da salvare prima dell\'errore';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Log degli errori del server salvati';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Nessun log di errori del server salvato.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Impossibile leggere i log salvati.';
+
+  @override
   String get settings_develop_diagnostics => 'Strumenti Diagnostici';
 
   @override

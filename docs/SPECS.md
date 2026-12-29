@@ -2236,7 +2236,13 @@ Caught failures are recorded through `AppLogStore` when debug logging is enabled
 including recovery and cleanup paths. `addError` records the operation, exception
 type, and stack trace, not raw exception payloads that can contain credentials,
 authenticated URLs, or backup data. Cache workers forward their bounded log
-entries to the main isolate so failures appear in the in-app log viewer. Native
+entries to the main isolate so failures appear in the in-app log viewer.
+Developer Settings can also auto-save the log on server errors (off by default,
+requires debug logging). When a GraphQL request gets an error response,
+`ServerErrorLogs` stores that error and the chosen number of lines before it in
+secure storage; timeouts and connection failures without a response do not
+count. Saves roll over across sessions, keeping the newest 20 logs, shown from
+the log viewer. Developer Settings has a button that deletes them all. Native
 Android recovery failures use the platform logger with their stack traces.
 Access JSON through typed maps/lists rather than dynamic member calls.
 

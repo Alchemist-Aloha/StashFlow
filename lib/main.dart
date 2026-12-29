@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import 'core/data/cache/app_cache_service.dart';
+import 'core/data/services/server_error_logs.dart';
 import 'features/navigation/presentation/router.dart';
 import 'core/data/preferences/secure_storage_provider.dart';
 import 'core/data/preferences/shared_preferences_provider.dart';
@@ -143,6 +144,8 @@ Future<void> main() async {
     final secureStorage = AppSecureStorage(
       sharedPreferences: sharedPreferences,
     );
+    ServerErrorLogs.instance = ServerErrorLogs(secureStorage)
+      ..configure(sharedPreferences);
     final graphqlStore = DeferredGraphqlStore();
 
     // Migrate API key from SharedPreferencesWithCache to Secure Storage if needed.

@@ -2537,6 +2537,46 @@ class AppLocalizationsEs extends AppLocalizations {
       'Registrar registros de la aplicación para solucionar problemas';
 
   @override
+  String get settings_develop_save_error_logs =>
+      'Guardar el registro automáticamente ante errores del servidor';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Guarda el registro previo a cada error en el almacenamiento seguro y conserva los 20 más recientes. Requiere el registro de depuración.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Borrar registros de errores del servidor guardados';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Elimina todos los registros guardados del almacenamiento seguro.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Registros guardados borrados.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'No se pudieron borrar los registros guardados.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Líneas que guardar antes del error';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Registros de errores del servidor guardados';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'No hay registros de errores del servidor guardados.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'No se pudieron leer los registros guardados.';
+
+  @override
   String get settings_develop_diagnostics => 'Herramientas de diagnóstico';
 
   @override

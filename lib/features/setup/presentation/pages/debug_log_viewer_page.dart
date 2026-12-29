@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/presentation/theme/app_theme.dart';
@@ -27,9 +28,7 @@ class _DebugLogViewerPageState extends State<DebugLogViewerPage> {
   Future<void> _copyAllLogs() async {
     final buffer = StringBuffer();
     for (final entry in AppLogStore.instance.entries) {
-      buffer.writeln(
-        '[${entry.formattedTimestamp}] [${entry.source}] ${entry.message}',
-      );
+      buffer.writeln(entry);
     }
     await Clipboard.setData(ClipboardData(text: buffer.toString()));
     if (!mounted) return;
@@ -56,6 +55,11 @@ class _DebugLogViewerPageState extends State<DebugLogViewerPage> {
       appBar: AppBar(
         title: Text(context.l10n.settings_develop_log_viewer),
         actions: [
+          IconButton(
+            tooltip: context.l10n.settings_develop_saved_error_logs,
+            icon: const Icon(Icons.history),
+            onPressed: () => context.push('/settings/logs/server-errors'),
+          ),
           IconButton(
             tooltip: _autoScroll
                 ? context.l10n.common_disable_autoscroll
@@ -102,7 +106,7 @@ class _DebugLogViewerPageState extends State<DebugLogViewerPage> {
                   vertical: 4,
                 ),
                 child: SelectableText(
-                  '[${entry.formattedTimestamp}] [${entry.source}] ${entry.message}',
+                  '$entry',
                   style: TextStyle(
                     fontFamily: 'monospace',
                     fontSize: context.fontSizes.regular,

@@ -49,6 +49,7 @@ import '../../setup/presentation/pages/settings/keybind_settings_page.dart';
 import '../../setup/presentation/pages/settings/storage_settings_page.dart';
 import '../../setup/presentation/pages/settings/security_settings_page.dart';
 import '../../setup/presentation/pages/debug_log_viewer_page.dart';
+import '../../setup/presentation/pages/server_error_logs_page.dart';
 import '../../tools/presentation/pages/tools_page.dart';
 import '../../tools/presentation/pages/library_task_page.dart';
 import '../../tools/domain/library_task.dart';
@@ -596,6 +597,12 @@ GoRouter router(Ref ref) {
           GoRoute(
             path: 'logs',
             builder: (context, state) => const DebugLogViewerPage(),
+            routes: [
+              GoRoute(
+                path: 'server-errors',
+                builder: (context, state) => const ServerErrorLogsPage(),
+              ),
+            ],
           ),
         ],
       ),

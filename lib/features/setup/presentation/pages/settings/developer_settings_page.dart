@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:stash_app_flutter/core/data/preferences/one_time_tips.dart';
 import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
+import 'package:stash_app_flutter/core/data/services/server_error_logs.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
@@ -27,6 +28,8 @@ class _DeveloperSettingsPageState extends ConsumerState<DeveloperSettingsPage> {
 
   bool _showVideoDebugInfo = false;
   bool _enableDebugLogging = false;
+  bool _saveServerErrorLogs = false;
+  int _serverErrorLogLines = ServerErrorLogs.defaultLines;
   bool _forceUpdateDialog = false;
 
   @override
@@ -40,6 +43,10 @@ class _DeveloperSettingsPageState extends ConsumerState<DeveloperSettingsPage> {
     setState(() {
       _showVideoDebugInfo = prefs.getBool(_showVideoDebugInfoKey) ?? false;
       _enableDebugLogging = prefs.getBool(_enableDebugLoggingKey) ?? false;
+      _saveServerErrorLogs = prefs.getBool(ServerErrorLogs.enabledKey) ?? false;
+      _serverErrorLogLines =
+          prefs.getInt(ServerErrorLogs.linesKey) ??
+          ServerErrorLogs.defaultLines;
       _forceUpdateDialog = prefs.getBool(StartupUpdateCheck.forceKey) ?? false;
     });
   }
@@ -47,6 +54,33 @@ class _DeveloperSettingsPageState extends ConsumerState<DeveloperSettingsPage> {
   Future<void> _saveSetting(String key, bool value) async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(key, value);
+  }
+
+  Future<void> _applyServerErrorLogSettings() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(ServerErrorLogs.enabledKey, _saveServerErrorLogs);
+    await prefs.setInt(ServerErrorLogs.linesKey, _serverErrorLogLines);
+    ServerErrorLogs.instance?.configure(prefs);
+  }
+
+  Future<void> _clearServerErrorLogs() async {
+    final l10n = AppLocalizations.of(context)!;
+    var message = l10n.settings_develop_clear_error_logs_done;
+    try {
+      await ServerErrorLogs.instance?.clear();
+    } on Object catch (error, stackTrace) {
+      // Storage plugins can also throw binding errors.
+      AppLogStore.instance.addError(
+        'Clear server error logs',
+        error,
+        stackTrace,
+        source: 'developer_settings_page',
+      );
+      message = l10n.settings_develop_clear_error_logs_failed;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -91,6 +125,42 @@ class _DeveloperSettingsPageState extends ConsumerState<DeveloperSettingsPage> {
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
+                    title: Text(l10n.settings_develop_save_error_logs),
+                    subtitle: Text(
+                      l10n.settings_develop_save_error_logs_subtitle,
+                    ),
+                    value: _saveServerErrorLogs,
+                    onChanged: _enableDebugLogging
+                        ? (value) {
+                            setState(() => _saveServerErrorLogs = value);
+                            unawaited(_applyServerErrorLogSettings());
+                          }
+                        : null,
+                  ),
+                  if (_enableDebugLogging && _saveServerErrorLogs)
+                    Padding(
+                      padding: EdgeInsets.all(context.dimensions.spacingMedium),
+                      child: DropdownButtonFormField<int>(
+                        initialValue: _serverErrorLogLines,
+                        decoration: InputDecoration(
+                          labelText: l10n.settings_develop_error_log_lines,
+                        ),
+                        items: [
+                          for (final lines in ServerErrorLogs.lineOptions)
+                            DropdownMenuItem(
+                              value: lines,
+                              child: Text('$lines'),
+                            ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _serverErrorLogLines = value);
+                          unawaited(_applyServerErrorLogSettings());
+                        },
+                      ),
+                    ),
+                  const Divider(height: 1),
+                  SwitchListTile(
                     title: Text(l10n.settings_develop_force_update_dialog),
                     subtitle: Text(
                       l10n.settings_develop_force_update_dialog_subtitle,
@@ -109,6 +179,13 @@ class _DeveloperSettingsPageState extends ConsumerState<DeveloperSettingsPage> {
                     title: l10n.settings_develop_log_viewer,
                     subtitle: l10n.settings_develop_log_viewer_subtitle,
                     onTap: () => context.push('/settings/logs'),
+                  ),
+                  const Divider(height: 1),
+                  SettingsActionCard(
+                    icon: Icons.delete_outline,
+                    title: l10n.settings_develop_clear_error_logs,
+                    subtitle: l10n.settings_develop_clear_error_logs_subtitle,
+                    onTap: _clearServerErrorLogs,
                   ),
                   const Divider(height: 1),
                   SettingsActionCard(

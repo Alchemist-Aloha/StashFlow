@@ -4377,6 +4377,66 @@ abstract class AppLocalizations {
   /// **'Record app logs for troubleshooting'**
   String get settings_develop_enable_logging_subtitle;
 
+  /// No description provided for @settings_develop_save_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Save Log on Server Errors'**
+  String get settings_develop_save_error_logs;
+
+  /// No description provided for @settings_develop_save_error_logs_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the log leading up to each error in secure storage, keeping the newest 20. Requires debug logging.'**
+  String get settings_develop_save_error_logs_subtitle;
+
+  /// No description provided for @settings_develop_clear_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Saved Server Error Logs'**
+  String get settings_develop_clear_error_logs;
+
+  /// No description provided for @settings_develop_clear_error_logs_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete every saved log from secure storage.'**
+  String get settings_develop_clear_error_logs_subtitle;
+
+  /// No description provided for @settings_develop_clear_error_logs_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved logs cleared.'**
+  String get settings_develop_clear_error_logs_done;
+
+  /// No description provided for @settings_develop_clear_error_logs_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the saved logs.'**
+  String get settings_develop_clear_error_logs_failed;
+
+  /// No description provided for @settings_develop_error_log_lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines to save before the error'**
+  String get settings_develop_error_log_lines;
+
+  /// No description provided for @settings_develop_saved_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved server error logs'**
+  String get settings_develop_saved_error_logs;
+
+  /// No description provided for @settings_develop_no_saved_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved server error logs.'**
+  String get settings_develop_no_saved_error_logs;
+
+  /// No description provided for @settings_develop_saved_error_logs_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the saved logs.'**
+  String get settings_develop_saved_error_logs_failed;
+
   /// No description provided for @settings_develop_diagnostics.
   ///
   /// In en, this message translates to:
