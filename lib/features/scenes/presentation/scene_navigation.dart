@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../core/utils/app_log_store.dart';
 import '../../../core/utils/l10n_extensions.dart';
 import '../domain/entities/scene.dart';
@@ -84,34 +85,19 @@ class SceneRandomNavigation {
     if (_busy) return null;
     _busy = true;
     try {
-      final scene = await _ref
-          .read(sceneListProvider.notifier)
-          .getRandomScene(excludeSceneId: excludeSceneId);
-      if (!context.mounted) return null;
-      if (scene == null) {
-        _showMessage(context, context.l10n.scenes_no_random);
-        return null;
-      }
+      final scene = await pickRandomWithFeedback(
+        context,
+        () => _ref
+            .read(sceneListProvider.notifier)
+            .getRandomScene(excludeSceneId: excludeSceneId),
+        emptyMessage: context.l10n.scenes_no_random,
+      );
+      if (!context.mounted || scene == null) return null;
       lastOpened = scene;
       unawaited(SceneNavigation.open(context, scene.id));
       return scene;
-    } on Object catch (error, stackTrace) {
-      AppLogStore.instance.addError(
-        'openRandomScene',
-        error,
-        stackTrace,
-        source: 'scene_navigation',
-      );
-      if (context.mounted) {
-        _showMessage(context, context.requestErrorMessage(error));
-      }
-      return null;
     } finally {
       _busy = false;
     }
   }
-
-  void _showMessage(BuildContext context, String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
 }

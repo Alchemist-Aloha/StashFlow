@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/async_value_extensions.dart';
 import '../../../related_entities/presentation/providers/related_entities_provider.dart';
 import '../../../../core/presentation/widgets/entity_links_section.dart';
@@ -64,17 +65,14 @@ class StudioDetailsPage extends ConsumerWidget {
   }
 
   Future<void> _openRandomStudio(BuildContext context, WidgetRef ref) async {
-    final randomStudio = await ref
-        .read(studioListProvider.notifier)
-        .getRandomStudio(excludeStudioId: studioId);
-    if (!context.mounted) return;
-
-    if (randomStudio == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.studios_no_random)));
-      return;
-    }
+    final randomStudio = await pickRandomWithFeedback(
+      context,
+      () => ref
+          .read(studioListProvider.notifier)
+          .getRandomStudio(excludeStudioId: studioId),
+      emptyMessage: context.l10n.studios_no_random,
+    );
+    if (!context.mounted || randomStudio == null) return;
 
     unawaited(
       context.push('/studios/studio/${randomStudio.id}', extra: randomStudio),
