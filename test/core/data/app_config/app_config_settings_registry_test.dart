@@ -207,6 +207,20 @@ void main() {
     },
   );
 
+  test('strip orders round-trip and reject other types', () async {
+    seedPreferences({});
+    final prefs = await openPreferences();
+    const key = 'detail_strip_order_scene';
+    await registry.replace(prefs, {
+      key: ['moreFromFolder', 'galleries'],
+    });
+    expect((await registry.read(prefs))[key], ['moreFromFolder', 'galleries']);
+    expect(
+      () => registry.validate({key: 'galleries'}),
+      throwsA(isA<AppConfigSettingException>()),
+    );
+  });
+
   test('catalog is explicit and stable', () {
     expect(
       registry.managedKeys,
@@ -258,7 +272,15 @@ void main() {
         'scene_marker_sort_descending',
         'scene_marker_filter_state',
         'entity_image_filter_method',
-        for (final kind in ['performer', 'studio', 'tag', 'group']) ...{
+        for (final page in ['scene', 'performer', 'studio', 'tag', 'gallery'])
+          'detail_strip_order_$page',
+        for (final kind in [
+          'performer',
+          'studio',
+          'tag',
+          'group',
+          'folder',
+        ]) ...{
           'entity_media_${kind}_sort_field',
           'entity_media_${kind}_sort_descending',
           'entity_media_${kind}_filter_state',

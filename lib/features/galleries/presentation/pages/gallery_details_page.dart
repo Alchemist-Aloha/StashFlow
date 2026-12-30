@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/presentation/widgets/error_state_view.dart';
 import '../../../../core/presentation/widgets/rating_control.dart';
@@ -343,6 +344,9 @@ class _CompactGalleryDetails extends ConsumerWidget {
     final dims = context.dimensions;
     final colors = Theme.of(context).colorScheme;
     final scenes = ref.watch(galleryScenesProvider(gallery.id)).value ?? [];
+    final stripOrder = ref.watch(
+      detailStripOrderProvider(DetailStripPage.gallery),
+    );
     return SizedBox(
       width: double.infinity,
       child: Padding(
@@ -468,83 +472,95 @@ class _CompactGalleryDetails extends ConsumerWidget {
                     ),
                   ),
                 ],
-                if (gallery.chapters.isNotEmpty) ...[
-                  SizedBox(height: dims.spacingMedium),
-                  SectionHeader(
-                    title: context.l10n.gallery_chapters_title,
-                    padding: EdgeInsets.zero,
-                  ),
-                  SizedBox(height: dims.spacingSmall),
-                  SingleChildScrollView(
-                    key: const Key('gallery_chapters'),
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final chapter in gallery.chapters) ...[
-                          if (chapter != gallery.chapters.first)
-                            SizedBox(width: dims.spacingSmall),
-                          ActionChip(
-                            avatar: const Icon(Icons.bookmark_outline_rounded),
-                            label: Text(chapter.title),
-                            tooltip: context.l10n.gallery_chapter_image(
-                              chapter.imageIndex,
-                            ),
-                            onPressed: () => onChapterSelected(chapter),
+                for (final strip in stripOrder)
+                  ...switch (strip) {
+                    DetailStrip.chapters => [
+                      if (gallery.chapters.isNotEmpty) ...[
+                        SizedBox(height: dims.spacingMedium),
+                        SectionHeader(
+                          title: context.l10n.gallery_chapters_title,
+                          padding: EdgeInsets.zero,
+                        ),
+                        SizedBox(height: dims.spacingSmall),
+                        SingleChildScrollView(
+                          key: const Key('gallery_chapters'),
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (final chapter in gallery.chapters) ...[
+                                if (chapter != gallery.chapters.first)
+                                  SizedBox(width: dims.spacingSmall),
+                                ActionChip(
+                                  avatar: const Icon(
+                                    Icons.bookmark_outline_rounded,
+                                  ),
+                                  label: Text(chapter.title),
+                                  tooltip: context.l10n.gallery_chapter_image(
+                                    chapter.imageIndex,
+                                  ),
+                                  onPressed: () => onChapterSelected(chapter),
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
+                        ),
                       ],
-                    ),
-                  ),
-                ],
-                if (gallery.performerNames.isNotEmpty) ...[
-                  SizedBox(height: dims.spacingMedium),
-                  Divider(height: 1, color: colors.outlineVariant),
-                ],
-                if (gallery.performerNames.isNotEmpty) ...[
-                  SizedBox(height: dims.spacingMedium),
-                  SectionHeader(
-                    title: context.l10n.performers_title,
-                    padding: EdgeInsets.zero,
-                  ),
-                  SizedBox(height: dims.spacingSmall),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (
-                          var index = 0;
-                          index < gallery.performerNames.length;
-                          index++
-                        ) ...[
-                          if (index > 0) SizedBox(width: dims.spacingSmall),
-                          ActionChip(
-                            avatar: _performerAvatar(context, index),
-                            label: Text(gallery.performerNames[index]),
-                            onPressed: index < gallery.performerIds.length
-                                ? () => context.push(
-                                    '/performers/performer/${gallery.performerIds[index]}',
-                                  )
-                                : null,
+                    ],
+                    DetailStrip.performers => [
+                      if (gallery.performerNames.isNotEmpty) ...[
+                        SizedBox(height: dims.spacingMedium),
+                        Divider(height: 1, color: colors.outlineVariant),
+                        SizedBox(height: dims.spacingMedium),
+                        SectionHeader(
+                          title: context.l10n.performers_title,
+                          padding: EdgeInsets.zero,
+                        ),
+                        SizedBox(height: dims.spacingSmall),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: [
+                              for (
+                                var index = 0;
+                                index < gallery.performerNames.length;
+                                index++
+                              ) ...[
+                                if (index > 0)
+                                  SizedBox(width: dims.spacingSmall),
+                                ActionChip(
+                                  avatar: _performerAvatar(context, index),
+                                  label: Text(gallery.performerNames[index]),
+                                  onPressed: index < gallery.performerIds.length
+                                      ? () => context.push(
+                                          '/performers/performer/${gallery.performerIds[index]}',
+                                        )
+                                      : null,
+                                ),
+                              ],
+                            ],
                           ),
-                        ],
+                        ),
                       ],
-                    ),
-                  ),
-                ],
-                if (scenes.isNotEmpty) ...[
-                  SizedBox(height: dims.spacingMedium),
-                  SectionHeader(
-                    title: context.l10n.scenes_title,
-                    padding: EdgeInsets.zero,
-                  ),
-                  SizedBox(height: dims.spacingMedium),
-                  SceneStrip(
-                    key: const Key('gallery_linked_scenes'),
-                    scenes: scenes,
-                    queueId: PlaybackQueueIds.galleryScenes(gallery.id),
-                    onTap: (scene) => SceneNavigation.open(context, scene.id),
-                  ),
-                ],
+                    ],
+                    DetailStrip.scenes => [
+                      if (scenes.isNotEmpty) ...[
+                        SizedBox(height: dims.spacingMedium),
+                        SectionHeader(
+                          title: context.l10n.scenes_title,
+                          padding: EdgeInsets.zero,
+                        ),
+                        SizedBox(height: dims.spacingMedium),
+                        SceneStrip(
+                          key: const Key('gallery_linked_scenes'),
+                          scenes: scenes,
+                          queueId: PlaybackQueueIds.galleryScenes(gallery.id),
+                          onTap: (scene) =>
+                              SceneNavigation.open(context, scene.id),
+                        ),
+                      ],
+                    ],
+                    _ => const <Widget>[],
+                  },
               ],
             ),
           ),

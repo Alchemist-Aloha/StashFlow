@@ -367,6 +367,8 @@
   "common_more": "More",
   "details_show_less": "Show less",
   "details_more_from_studio": "More From Studio",
+  "details_more_from_folder": "More From This Folder",
+  "details_more_from_performers": "More From Performers",
   "details_more_from_performer": "More From {performer}",
   "@details_more_from_performer": {
     "placeholders": {
@@ -661,6 +663,8 @@
   "settings_interface_entity_image_filtering_galleries": "Related galleries",
   "settings_interface_customize_tabs": "Customize Tabs",
   "settings_interface_customize_tabs_subtitle": "Reorder or hide navigation menu items",
+  "settings_interface_detail_strips": "Arrange Details Pages",
+  "settings_interface_detail_strips_subtitle": "Reorder the horizontal rows on each details page",
   "settings_interface_scenes_layout": "Scenes Layout",
   "settings_interface_scenes_layout_subtitle": "Default browsing mode for scenes",
   "settings_interface_galleries_layout": "Galleries Layout",

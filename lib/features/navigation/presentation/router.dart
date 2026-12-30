@@ -42,6 +42,7 @@ import '../../setup/presentation/pages/settings/playback_settings_page.dart';
 import '../../setup/presentation/pages/settings/appearance_settings_page.dart';
 import '../../setup/presentation/pages/settings/interface_settings_page.dart';
 import '../../setup/presentation/pages/settings/navigation_customization_page.dart';
+import '../../setup/presentation/pages/settings/detail_strips_customization_page.dart';
 import '../../setup/presentation/pages/settings/player_controls_customization_page.dart';
 import '../../setup/presentation/pages/settings/support_settings_page.dart';
 import '../../setup/presentation/pages/settings/developer_settings_page.dart';
@@ -127,6 +128,15 @@ GoRoute _performerEditRoute() => GoRoute(
   },
 );
 
+/// Folder paths contain slashes, so the folder is a query parameter.
+GoRoute _folderMediaRoute(String path) => GoRoute(
+  path: path,
+  builder: (context, state) => EntityMediaGridPage(
+    entityId: state.uri.queryParameters['path'] ?? '',
+    filterKind: EntityMediaFilterKind.folder,
+  ),
+);
+
 GoRoute _studioEditRoute() => GoRoute(
   path: 'edit',
   builder: (context, state) {
@@ -152,7 +162,7 @@ class AppRouter extends GoRouter {
       );
 
   static final _tabPage = RegExp(
-    '^/(?:scenes/(?=scene/)|performers/(?=performer/)|studios/(?=studio/)'
+    '^/(?:scenes/(?=scene/|folder/)|performers/(?=performer/)|studios/(?=studio/)'
     '|tags/(?=tag/)|groups/(?=group/)|galleries/(?=gallery/))',
   );
   static final _borrowedGallery = RegExp('^/galleries/from/[^/]+/');
@@ -229,6 +239,7 @@ GoRouter router(Ref ref) {
                     ),
                     routes: [_sceneEditRoute()],
                   ),
+                  _folderMediaRoute('folder/media'),
                 ],
               ),
             ],
@@ -441,6 +452,7 @@ GoRouter router(Ref ref) {
         ),
         routes: [_sceneEditRoute()],
       ),
+      _folderMediaRoute('/folder/media'),
       GoRoute(
         path: '/performer/:id',
         builder: (context, state) => PerformerDetailsPage(
@@ -571,6 +583,11 @@ GoRouter router(Ref ref) {
                 path: 'navigation',
                 builder: (context, state) =>
                     const NavigationCustomizationPage(),
+              ),
+              GoRoute(
+                path: 'details-pages',
+                builder: (context, state) =>
+                    const DetailStripsCustomizationPage(),
               ),
             ],
           ),

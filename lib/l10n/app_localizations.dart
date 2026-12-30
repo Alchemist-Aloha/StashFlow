@@ -1659,6 +1659,18 @@ abstract class AppLocalizations {
   /// **'More From Studio'**
   String get details_more_from_studio;
 
+  /// No description provided for @details_more_from_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'More From This Folder'**
+  String get details_more_from_folder;
+
+  /// No description provided for @details_more_from_performers.
+  ///
+  /// In en, this message translates to:
+  /// **'More From Performers'**
+  String get details_more_from_performers;
+
   /// No description provided for @details_more_from_performer.
   ///
   /// In en, this message translates to:
@@ -3296,6 +3308,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reorder or hide navigation menu items'**
   String get settings_interface_customize_tabs_subtitle;
+
+  /// No description provided for @settings_interface_detail_strips.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange Details Pages'**
+  String get settings_interface_detail_strips;
+
+  /// No description provided for @settings_interface_detail_strips_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder the horizontal rows on each details page'**
+  String get settings_interface_detail_strips_subtitle;
 
   /// No description provided for @settings_interface_scenes_layout.
   ///

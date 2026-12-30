@@ -999,6 +999,12 @@ class AppLocalizationsIt extends AppLocalizations {
   String get details_more_from_studio => 'Altro dallo studio';
 
   @override
+  String get details_more_from_folder => 'Altro da questa cartella';
+
+  @override
+  String get details_more_from_performers => 'Altro dagli attori';
+
+  @override
   String details_more_from_performer(String performer) {
     return 'Altro da $performer';
   }
@@ -1882,6 +1888,13 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settings_interface_customize_tabs_subtitle =>
       'Riordina o nascondi le voci del menu di navigazione';
+
+  @override
+  String get settings_interface_detail_strips => 'Disponi pagine dei dettagli';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Riordina le righe orizzontali di ogni pagina dei dettagli';
 
   @override
   String get settings_interface_scenes_layout => 'Layout Scene';

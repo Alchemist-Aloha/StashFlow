@@ -974,10 +974,16 @@ strips' vertical padding. Pull-to-refresh reloads it; an empty preview
 omits the section like the media and gallery sections.
 
 Scene–gallery links are many-to-many. Scene Details shows a Galleries strip
-(`GalleryStrip`, after Performers) and Gallery Details' expanded header shows a
+(`GalleryStrip`, by default after More From Performers) and Gallery Details' expanded header shows a
 Scenes strip (`SceneStrip`, own playback queue) for the first 24 linked items,
 each hidden when there are none; tapping opens the linked details page. Each
 page's pull-to-refresh also reloads its strip.
+Scene Details' More From This Folder, last by default, is a `SceneStrip` of the
+first 24 scenes directly inside the parent folder of the scene's primary file,
+excluding the scene itself and subfolders. It loads when its place nears the
+viewport and renders nothing while loading, on failure, or when empty. View all
+opens the shared entity media grid at `/scenes/folder/media?path=<folder>`,
+titled with the folder name; folders sort by path ascending by default.
 Scene and gallery strips size their row from the grid cards' shared text styles
 (`MediaCardText`: 16:9 thumbnail, two-line title, subtitle, and for scenes the
 resume bar) under the active UI and text scale, give every card the same
@@ -985,6 +991,12 @@ slot width, and omit performer avatars so cards neither clip nor leave a gap.
 The row adds equal small-spacing padding above and below the cards; the
 horizontal scrollbar sits in the bottom padding.
 On details pages, a strip sits medium spacing below its section header.
+Settings › Interface › Arrange Details Pages orders the horizontal rows of Scene,
+Performer, Studio, Tag, and Gallery Details (`detailStripOrderProvider`, one
+backed-up `detail_strip_order_<page>` list each). Rows move only among
+themselves; other sections keep their place. Unknown saved names are ignored,
+rows missing from an older save go last, and Reset restores every default.
+Group Details has one row, so it is not listed.
 When a media or gallery preview successfully loads an empty list, omit its
 entire section: heading, View all action, container, and section-only spacing.
 Do not show a "No media found" placeholder there or rely on entity counts to

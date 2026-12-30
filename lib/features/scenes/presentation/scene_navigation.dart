@@ -18,6 +18,10 @@ abstract final class SceneNavigation {
   static String detailsPath(String id, {double? start}) =>
       '/scenes/scene/$id${start == null ? '' : '?$_startParameter=$start'}';
 
+  /// The page listing every scene directly inside [folder].
+  static String folderPath(String folder) =>
+      '/scenes/folder/media?path=${Uri.encodeQueryComponent(folder)}';
+
   /// Opens a scene the user picked, which starts its playback.
   static Future<void> open(BuildContext context, String id, {double? start}) =>
       GoRouter.of(context)

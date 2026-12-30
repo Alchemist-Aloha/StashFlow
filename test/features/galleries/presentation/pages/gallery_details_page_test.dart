@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:stash_app_flutter/core/presentation/providers/detail_strip_order.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/rating_control.dart';
 import 'package:stash_app_flutter/features/galleries/data/repositories/graphql_gallery_repository.dart';
@@ -509,8 +510,14 @@ void main() {
     await pumpTestWidget(
       tester,
       overrides: [
-        galleryDetailsProvider('gallery-1')
-            .overrideWith((ref) => const Gallery(id: 'gallery-1', title: 'G')),
+        galleryDetailsProvider('gallery-1').overrideWith(
+          (ref) => const Gallery(
+            id: 'gallery-1',
+            title: 'G',
+            performerIds: ['p'],
+            performerNames: ['Performer P'],
+          ),
+        ),
         galleryScenesProvider('gallery-1').overrideWith(
           (ref) => [
             Scene(
@@ -556,5 +563,17 @@ void main() {
 
     expect(find.byKey(const Key('gallery_linked_scenes')), findsOneWidget);
     expect(find.text('Linked Scene'), findsOneWidget);
+
+    bool scenesFirst() =>
+        tester.getTopLeft(find.byKey(const Key('gallery_linked_scenes'))).dy <
+        tester.getTopLeft(find.text('Performer P')).dy;
+    expect(scenesFirst(), isFalse);
+    await ProviderScope.containerOf(
+          tester.element(find.byType(GalleryDetailsPage)),
+        )
+        .read(detailStripOrderProvider(DetailStripPage.gallery).notifier)
+        .reorder(2, 0);
+    await tester.pumpAndSettle();
+    expect(scenesFirst(), isTrue);
   });
 }

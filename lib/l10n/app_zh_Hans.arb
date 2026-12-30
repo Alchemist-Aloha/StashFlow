@@ -440,6 +440,8 @@
   "settings_interface_use_actual_scene_video_miniplayer_subtitle": "播放时显示实时场景视频画面，而不是场景截图。",
   "settings_interface_customize_tabs": "自定义标签页",
   "settings_interface_customize_tabs_subtitle": "重新排序或隐藏导航菜单项",
+  "settings_interface_detail_strips": "排列详情页",
+  "settings_interface_detail_strips_subtitle": "调整各详情页中横向栏目的顺序",
   "settings_interface_scenes_layout": "场景布局",
   "common_edit": "编辑",
   "common_resolution": "分辨率",
@@ -705,6 +707,8 @@
     }
   },
   "details_more_from_studio": "更多来自该制片商",
+  "details_more_from_folder": "更多来自该文件夹",
+  "details_more_from_performers": "更多来自演员",
   "details_more_from_performer": "更多来自{performer}",
   "details_o_count_incremented": "O 计数已增加",
   "details_show_less": "显示较少",

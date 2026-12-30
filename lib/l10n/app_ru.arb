@@ -433,6 +433,8 @@
   "settings_interface_use_actual_scene_video_miniplayer_subtitle": "Показывать живую видеоповерхность вместо скриншота сцены, когда воспроизведение активно.",
   "settings_interface_customize_tabs": "Настройка вкладок",
   "settings_interface_customize_tabs_subtitle": "Изменить порядок или скрыть элементы меню навигации",
+  "settings_interface_detail_strips": "Порядок на страницах сведений",
+  "settings_interface_detail_strips_subtitle": "Изменить порядок горизонтальных рядов на каждой странице сведений",
   "settings_interface_scenes_layout": "Макет сцен",
   "common_edit": "Редактировать",
   "common_resolution": "Разрешение",
@@ -696,6 +698,8 @@
     }
   },
   "details_more_from_studio": "Еще от студии",
+  "details_more_from_folder": "Еще из этой папки",
+  "details_more_from_performers": "Больше от исполнителей",
   "details_more_from_performer": "Больше от {performer}",
   "details_o_count_incremented": "Счет O увеличен",
   "details_show_less": "Показать меньше",

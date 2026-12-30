@@ -377,6 +377,8 @@
   "settings_interface_use_actual_scene_video_miniplayer_subtitle": "再生中はシーンのスクリーンショットの代わりにライブ動画サーフェスを表示します。",
   "settings_interface_customize_tabs": "タブをカスタマイズ",
   "settings_interface_customize_tabs_subtitle": "ナビゲーションメニュー項目の並べ替えや非表示を行います",
+  "settings_interface_detail_strips": "詳細ページの並び替え",
+  "settings_interface_detail_strips_subtitle": "各詳細ページの横スクロール行を並べ替えます",
   "settings_interface_scenes_layout": "シーンのレイアウト",
   "common_edit": "編集",
   "common_resolution": "解像度",
@@ -640,6 +642,8 @@
     }
   },
   "details_more_from_studio": "スタジオのその他",
+  "details_more_from_folder": "このフォルダのその他",
+  "details_more_from_performers": "パフォーマーのその他",
   "details_more_from_performer": "{performer}のその他",
   "details_o_count_incremented": "Oカウントが増えました",
   "details_show_less": "簡易表示",

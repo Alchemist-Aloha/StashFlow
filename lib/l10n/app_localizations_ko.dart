@@ -966,6 +966,12 @@ class AppLocalizationsKo extends AppLocalizations {
   String get details_more_from_studio => '스튜디오의 기타';
 
   @override
+  String get details_more_from_folder => '이 폴더의 기타';
+
+  @override
+  String get details_more_from_performers => '출연자의 기타 콘텐츠';
+
+  @override
   String details_more_from_performer(String performer) {
     return '$performer의 기타 콘텐츠';
   }
@@ -1818,6 +1824,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get settings_interface_customize_tabs_subtitle =>
       '탐색 메뉴 항목 순서 변경 또는 숨기기';
+
+  @override
+  String get settings_interface_detail_strips => '상세 페이지 배치';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      '각 상세 페이지의 가로 행 순서를 변경합니다';
 
   @override
   String get settings_interface_scenes_layout => '장면 레이아웃';

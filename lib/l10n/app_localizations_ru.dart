@@ -995,6 +995,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get details_more_from_studio => 'Еще от студии';
 
   @override
+  String get details_more_from_folder => 'Еще из этой папки';
+
+  @override
+  String get details_more_from_performers => 'Больше от исполнителей';
+
+  @override
   String details_more_from_performer(String performer) {
     return 'Больше от $performer';
   }
@@ -1871,6 +1877,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settings_interface_customize_tabs_subtitle =>
       'Изменить порядок или скрыть элементы меню навигации';
+
+  @override
+  String get settings_interface_detail_strips =>
+      'Порядок на страницах сведений';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Изменить порядок горизонтальных рядов на каждой странице сведений';
 
   @override
   String get settings_interface_scenes_layout => 'Макет сцен';

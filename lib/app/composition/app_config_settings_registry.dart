@@ -10,6 +10,7 @@ import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
 import '../../core/data/services/server_error_logs.dart';
+import '../../core/presentation/providers/detail_strip_order.dart';
 import '../../core/utils/app_log_store.dart';
 
 final class AppConfigSettingException implements Exception {
@@ -131,7 +132,13 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       'entity_image_filter_method',
       allowed: {'directEntity', 'relatedGalleries'},
     ),
-    for (final kind in const ['performer', 'studio', 'tag', 'group']) ...[
+    for (final kind in const [
+      'performer',
+      'studio',
+      'tag',
+      'group',
+      'folder',
+    ]) ...[
       _string('entity_media_${kind}_sort_field'),
       _bool('entity_media_${kind}_sort_descending'),
       _jsonString('entity_media_${kind}_filter_state'),
@@ -150,6 +157,8 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       ),
     ],
     _jsonString('navigation_tabs_config', expectList: true),
+    for (final page in DetailStripPage.values)
+      _Setting(page.storageKey, _SettingType.stringList),
     _jsonString('desktop_keybinds'),
     _string('video_play_end_behavior', allowed: {'stop', 'next', 'loop'}),
     // Retired setting; kept so older backups still validate and import.

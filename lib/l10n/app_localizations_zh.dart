@@ -960,6 +960,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get details_more_from_studio => '更多来自该制片商';
 
   @override
+  String get details_more_from_folder => '更多来自该文件夹';
+
+  @override
+  String get details_more_from_performers => '更多来自演员';
+
+  @override
   String details_more_from_performer(String performer) {
     return '更多来自$performer';
   }
@@ -1805,6 +1811,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_interface_customize_tabs_subtitle => '重新排序或隐藏导航菜单项';
+
+  @override
+  String get settings_interface_detail_strips => '排列详情页';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '调整各详情页中横向栏目的顺序';
 
   @override
   String get settings_interface_scenes_layout => '场景布局';
@@ -5273,6 +5285,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get details_more_from_studio => '更多来自该制片商';
 
   @override
+  String get details_more_from_folder => '更多来自该文件夹';
+
+  @override
+  String get details_more_from_performers => '更多来自演员';
+
+  @override
   String details_more_from_performer(String performer) {
     return '更多来自$performer';
   }
@@ -6118,6 +6136,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_interface_customize_tabs_subtitle => '重新排序或隐藏导航菜单项';
+
+  @override
+  String get settings_interface_detail_strips => '排列详情页';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '调整各详情页中横向栏目的顺序';
 
   @override
   String get settings_interface_scenes_layout => '场景布局';
@@ -9588,6 +9612,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get details_more_from_studio => '來自該製片商的更多內容';
 
   @override
+  String get details_more_from_folder => '來自該資料夾的更多內容';
+
+  @override
+  String get details_more_from_performers => '更多來自演員';
+
+  @override
   String details_more_from_performer(String performer) {
     return '更多來自$performer';
   }
@@ -10433,6 +10463,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_interface_customize_tabs_subtitle => '重新排序或隱藏導航選單項目';
+
+  @override
+  String get settings_interface_detail_strips => '排列詳情頁';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '調整各詳情頁中橫向欄目的順序';
 
   @override
   String get settings_interface_scenes_layout => '場景佈局';

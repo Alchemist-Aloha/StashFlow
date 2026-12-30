@@ -433,6 +433,8 @@
   "settings_interface_use_actual_scene_video_miniplayer_subtitle": "播放時顯示即時場景影片畫面，而不是場景截圖。",
   "settings_interface_customize_tabs": "自訂分頁",
   "settings_interface_customize_tabs_subtitle": "重新排序或隱藏導航選單項目",
+  "settings_interface_detail_strips": "排列詳情頁",
+  "settings_interface_detail_strips_subtitle": "調整各詳情頁中橫向欄目的順序",
   "settings_interface_scenes_layout": "場景佈局",
   "common_edit": "編輯",
   "common_resolution": "解析度",
@@ -696,6 +698,8 @@
     }
   },
   "details_more_from_studio": "來自該製片商的更多內容",
+  "details_more_from_folder": "來自該資料夾的更多內容",
+  "details_more_from_performers": "更多來自演員",
   "details_more_from_performer": "更多來自{performer}",
   "details_o_count_incremented": "O 計數已增加",
   "details_show_less": "顯示較少",

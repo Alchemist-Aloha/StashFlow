@@ -135,9 +135,15 @@ void main() {
   for (final kind in EntityMediaFilterKind.values.where(
     (kind) => kind != EntityMediaFilterKind.group,
   )) {
-    test('$kind preview and grid share the default random order', () async {
+    test('$kind preview and grid share the random order', () async {
       final repository = MockGraphQLSceneRepository();
       final container = await _containerWith(repository);
+      if (kind == EntityMediaFilterKind.folder) {
+        // Folders open in file order, so random has to be picked.
+        container
+            .read(entityMediaSortProvider(kind).notifier)
+            .setSort(sort: 'random');
+      }
       final preview = entityMediaPreviewProvider(kind, 'page-entity');
       final grid = entityMediaGridProvider(kind, 'page-entity');
       container.listen(preview, (_, _) {});
@@ -197,9 +203,7 @@ void main() {
       await container.read(preview.future);
       expect(
         repository.lastFindScenesSort,
-        kind == EntityMediaFilterKind.group
-            ? 'group_scene_number'
-            : startsWith('random_'),
+        kind == EntityMediaFilterKind.folder ? 'path' : startsWith('random_'),
       );
     });
 
@@ -251,6 +255,7 @@ void main() {
       );
       expect(repository.lastFindScenesSceneFilter?.tags, scopedFilter.tags);
       expect(repository.lastFindScenesSceneFilter?.groups, scopedFilter.groups);
+      expect(repository.lastFindScenesSceneFilter?.path, scopedFilter.path);
 
       container
           .read(entityMediaSearchQueryProvider(kind).notifier)

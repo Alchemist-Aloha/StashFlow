@@ -86,7 +86,7 @@ void main() {
           branches: [
             StatefulShellBranch(
               routes: [
-                page('/scenes', [page('scene/:id')]),
+                page('/scenes', [page('scene/:id'), page('folder/media')]),
               ],
             ),
             StatefulShellBranch(
@@ -98,6 +98,7 @@ void main() {
         ),
         page('/tools'),
         page('/scene/:id', [page('edit')]),
+        page('/folder/media'),
         page('/performer/:id'),
       ],
     );
@@ -121,6 +122,7 @@ void main() {
     for (final (path, shown) in [
       ('/performers/performer/3', '/performer/3'),
       ('/scenes/scene/2/edit', '/scene/2/edit'),
+      ('/scenes/folder/media?path=%2Fa', '/folder/media'),
     ]) {
       unawaited(router.push(path));
       await tester.pumpAndSettle();
@@ -139,6 +141,7 @@ void main() {
     final router = container.listen(routerProvider, (_, _) {}).read();
     for (final path in [
       '/scene/1/edit',
+      '/folder/media?path=%2Fa',
       '/performer/1/edit',
       '/performer/1/media',
       '/performer/1/galleries',

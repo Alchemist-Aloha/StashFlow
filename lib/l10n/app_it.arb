@@ -351,6 +351,8 @@
   "settings_interface_use_actual_scene_video_miniplayer_subtitle": "Mostra la superficie video live invece dello screenshot della scena quando la riproduzione è attiva.",
   "settings_interface_customize_tabs": "Personalizza Schede",
   "settings_interface_customize_tabs_subtitle": "Riordina o nascondi le voci del menu di navigazione",
+  "settings_interface_detail_strips": "Disponi pagine dei dettagli",
+  "settings_interface_detail_strips_subtitle": "Riordina le righe orizzontali di ogni pagina dei dettagli",
   "settings_interface_scenes_layout": "Layout Scene",
   "common_edit": "Modifica",
   "common_resolution": "Risoluzione",
@@ -607,6 +609,8 @@
     }
   },
   "details_more_from_studio": "Altro dallo studio",
+  "details_more_from_folder": "Altro da questa cartella",
+  "details_more_from_performers": "Altro dagli attori",
   "details_more_from_performer": "Altro da {performer}",
   "details_o_count_incremented": "Conteggio O incrementato",
   "details_show_less": "Mostra meno",

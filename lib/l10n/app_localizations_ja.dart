@@ -966,6 +966,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get details_more_from_studio => 'スタジオのその他';
 
   @override
+  String get details_more_from_folder => 'このフォルダのその他';
+
+  @override
+  String get details_more_from_performers => 'パフォーマーのその他';
+
+  @override
   String details_more_from_performer(String performer) {
     return '$performerのその他';
   }
@@ -1818,6 +1824,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_interface_customize_tabs_subtitle =>
       'ナビゲーションメニュー項目の並べ替えや非表示を行います';
+
+  @override
+  String get settings_interface_detail_strips => '詳細ページの並び替え';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      '各詳細ページの横スクロール行を並べ替えます';
 
   @override
   String get settings_interface_scenes_layout => 'シーンのレイアウト';

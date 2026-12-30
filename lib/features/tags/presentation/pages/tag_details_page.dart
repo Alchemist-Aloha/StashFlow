@@ -29,6 +29,7 @@ import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 import '../providers/tag_list_provider.dart';
@@ -70,6 +71,11 @@ class TagDetailsPage extends ConsumerWidget {
     final mediaAsync = ref.watch(
       entityMediaPreviewProvider(EntityMediaFilterKind.tag, tagId),
     );
+    final showMedia = mediaAsync.maybeWhen(
+      data: (scenes) => scenes.isNotEmpty,
+      orElse: () => true,
+    );
+    final stripOrder = ref.watch(detailStripOrderProvider(DetailStripPage.tag));
     final galleriesAsync = ref.watch(
       entityGalleryPreviewProvider(EntityGalleryFilterKind.tag, tagId),
     );
@@ -278,25 +284,28 @@ class TagDetailsPage extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (mediaAsync.maybeWhen(
-                      data: (scenes) => scenes.isNotEmpty,
-                      orElse: () => true,
-                    )) ...[
+                    if (showMedia)
                       const SizedBox(height: AppTheme.spacingMedium),
-                      EntityScenesSection(
-                        scenes: mediaAsync,
-                        queueId: PlaybackQueueIds.tagStrip(tag.id),
-                        location: '/tags/tag/${tag.id}/media',
-                      ),
-                    ],
-                    EntityGalleriesSection(
-                      galleries: galleriesAsync,
-                      location: '/tags/tag/${tag.id}/galleries',
-                    ),
-                    EntityImagesSection(
-                      kind: EntityGalleryFilterKind.tag,
-                      entityId: tag.id,
-                    ),
+                    for (final strip in stripOrder)
+                      ?switch (strip) {
+                        DetailStrip.scenes =>
+                          showMedia
+                              ? EntityScenesSection(
+                                  scenes: mediaAsync,
+                                  queueId: PlaybackQueueIds.tagStrip(tag.id),
+                                  location: '/tags/tag/${tag.id}/media',
+                                )
+                              : null,
+                        DetailStrip.galleries => EntityGalleriesSection(
+                          galleries: galleriesAsync,
+                          location: '/tags/tag/${tag.id}/galleries',
+                        ),
+                        DetailStrip.images => EntityImagesSection(
+                          kind: EntityGalleryFilterKind.tag,
+                          entityId: tag.id,
+                        ),
+                        _ => null,
+                      },
                     for (final (kind, title, icon) in [
                       (
                         RelatedEntityKind.performers,

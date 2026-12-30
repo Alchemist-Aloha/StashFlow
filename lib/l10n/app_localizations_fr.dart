@@ -998,6 +998,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get details_more_from_studio => 'Plus du studio';
 
   @override
+  String get details_more_from_folder => 'Plus de ce dossier';
+
+  @override
+  String get details_more_from_performers => 'Plus des acteurs';
+
+  @override
   String details_more_from_performer(String performer) {
     return 'Plus de $performer';
   }
@@ -1882,6 +1888,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settings_interface_customize_tabs_subtitle =>
       'Réorganiser ou masquer les éléments du menu de navigation';
+
+  @override
+  String get settings_interface_detail_strips =>
+      'Organiser les pages de détails';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Réorganiser les rangées horizontales de chaque page de détails';
 
   @override
   String get settings_interface_scenes_layout => 'Disposition des scènes';

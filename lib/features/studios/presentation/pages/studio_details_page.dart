@@ -28,6 +28,7 @@ import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 import '../providers/studio_list_provider.dart';
@@ -117,6 +118,13 @@ class StudioDetailsPage extends ConsumerWidget {
     final studioAsync = ref.watch(studioDetailsProvider(studioId));
     final mediaAsync = ref.watch(
       entityMediaPreviewProvider(EntityMediaFilterKind.studio, studioId),
+    );
+    final showMedia = mediaAsync.maybeWhen(
+      data: (scenes) => scenes.isNotEmpty,
+      orElse: () => true,
+    );
+    final stripOrder = ref.watch(
+      detailStripOrderProvider(DetailStripPage.studio),
     );
     final galleriesAsync = ref.watch(
       entityGalleryPreviewProvider(EntityGalleryFilterKind.studio, studioId),
@@ -357,25 +365,31 @@ class StudioDetailsPage extends ConsumerWidget {
                       SizedBox(height: context.dimensions.spacingMedium),
                       _buildHierarchySection(context, studio),
                     ],
-                    if (mediaAsync.maybeWhen(
-                      data: (scenes) => scenes.isNotEmpty,
-                      orElse: () => true,
-                    )) ...[
+                    if (showMedia)
                       SizedBox(height: context.dimensions.spacingMedium),
-                      EntityScenesSection(
-                        scenes: mediaAsync,
-                        queueId: PlaybackQueueIds.studioStrip(studio.id),
-                        location: '/studios/studio/${studio.id}/media',
-                      ),
-                    ],
-                    EntityGalleriesSection(
-                      galleries: galleriesAsync,
-                      location: '/studios/studio/${studio.id}/galleries',
-                    ),
-                    EntityImagesSection(
-                      kind: EntityGalleryFilterKind.studio,
-                      entityId: studio.id,
-                    ),
+                    for (final strip in stripOrder)
+                      ?switch (strip) {
+                        DetailStrip.scenes =>
+                          showMedia
+                              ? EntityScenesSection(
+                                  scenes: mediaAsync,
+                                  queueId: PlaybackQueueIds.studioStrip(
+                                    studio.id,
+                                  ),
+                                  location:
+                                      '/studios/studio/${studio.id}/media',
+                                )
+                              : null,
+                        DetailStrip.galleries => EntityGalleriesSection(
+                          galleries: galleriesAsync,
+                          location: '/studios/studio/${studio.id}/galleries',
+                        ),
+                        DetailStrip.images => EntityImagesSection(
+                          kind: EntityGalleryFilterKind.studio,
+                          entityId: studio.id,
+                        ),
+                        _ => null,
+                      },
                     for (final (kind, title, icon) in [
                       (
                         RelatedEntityKind.performers,
