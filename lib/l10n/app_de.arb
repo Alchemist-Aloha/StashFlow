@@ -215,6 +215,7 @@
   "request_access_denied": "Zugriff verweigert. Prüfe deine Zugangsdaten und Berechtigungen.",
   "request_invalid_response": "Der Server hat eine unerwartete Antwort gesendet.",
   "request_server_failed": "Der Server konnte die Anfrage nicht abschließen.",
+  "request_error_check_log": "Serverfehler. Bitte prüfe das Debug-Log.",
   "request_failed": "Die Anfrage konnte nicht abgeschlossen werden.",
   "common_retry": "Wiederholen",
   "common_no_items": "Keine Einträge gefunden",

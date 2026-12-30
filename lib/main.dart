@@ -36,6 +36,7 @@ import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
 import 'app/presentation/widgets/app_lock_gate.dart';
+import 'app/presentation/widgets/server_error_notice.dart';
 import 'features/navigation/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
@@ -384,7 +385,9 @@ class MyApp extends ConsumerWidget {
               // dependencies migrate to material_ui.
               // ignore: deprecated_member_use
               child: MaterialUiCompatibilityBridge(
-                child: SideSystemBarInset(child: child),
+                child: ServerErrorNotice(
+                  child: SideSystemBarInset(child: child),
+                ),
               ),
             ),
           ),

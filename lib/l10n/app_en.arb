@@ -339,6 +339,7 @@
   "request_access_denied": "Access denied. Check your server credentials and permissions.",
   "request_invalid_response": "The server sent an unexpected response.",
   "request_server_failed": "The server could not complete the request.",
+  "request_error_check_log": "Server error. Please check the debug log.",
   "request_failed": "Could not complete the request.",
   "common_retry": "Retry",
   "common_no_items": "No items found",

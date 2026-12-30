@@ -911,6 +911,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur n’a pas pu traiter la requête.';
 
   @override
+  String get request_error_check_log =>
+      'Erreur du serveur. Consultez le journal de débogage.';
+
+  @override
   String get request_failed => 'Impossible de traiter la requête.';
 
   @override

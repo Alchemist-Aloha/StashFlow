@@ -215,6 +215,7 @@
   "request_access_denied": "存取遭拒，請檢查伺服器憑證和權限。",
   "request_invalid_response": "伺服器傳回了非預期的回應。",
   "request_server_failed": "伺服器無法完成請求。",
+  "request_error_check_log": "伺服器錯誤。請查看偵錯記錄。",
   "request_failed": "無法完成請求。",
   "common_retry": "重試",
   "common_no_items": "未找到項目",

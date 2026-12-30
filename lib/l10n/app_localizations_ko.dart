@@ -880,6 +880,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get request_server_failed => '서버가 요청을 완료하지 못했습니다.';
 
   @override
+  String get request_error_check_log => '서버 오류가 발생했습니다. 디버그 로그를 확인하세요.';
+
+  @override
   String get request_failed => '요청을 완료하지 못했습니다.';
 
   @override

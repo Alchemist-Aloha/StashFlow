@@ -874,6 +874,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get request_server_failed => '服务器无法完成请求。';
 
   @override
+  String get request_error_check_log => '服务器错误。请查看调试日志。';
+
+  @override
   String get request_failed => '无法完成请求。';
 
   @override
@@ -5182,6 +5185,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get request_server_failed => '服务器无法完成请求。';
+
+  @override
+  String get request_error_check_log => '服务器错误。请查看调试日志。';
 
   @override
   String get request_failed => '无法完成请求。';
@@ -9494,6 +9500,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get request_server_failed => '伺服器無法完成請求。';
+
+  @override
+  String get request_error_check_log => '伺服器錯誤。請查看偵錯記錄。';
 
   @override
   String get request_failed => '無法完成請求。';

@@ -912,6 +912,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Server konnte die Anfrage nicht abschließen.';
 
   @override
+  String get request_error_check_log =>
+      'Serverfehler. Bitte prüfe das Debug-Log.';
+
+  @override
   String get request_failed => 'Die Anfrage konnte nicht abgeschlossen werden.';
 
   @override

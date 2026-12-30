@@ -1491,6 +1491,12 @@ abstract class AppLocalizations {
   /// **'The server could not complete the request.'**
   String get request_server_failed;
 
+  /// No description provided for @request_error_check_log.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error. Please check the debug log.'**
+  String get request_error_check_log;
+
   /// No description provided for @request_failed.
   ///
   /// In en, this message translates to:

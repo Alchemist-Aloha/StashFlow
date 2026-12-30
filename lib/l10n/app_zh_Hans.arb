@@ -188,6 +188,7 @@
   "request_access_denied": "访问被拒绝，请检查服务器凭据和权限。",
   "request_invalid_response": "服务器返回了意外的响应。",
   "request_server_failed": "服务器无法完成请求。",
+  "request_error_check_log": "服务器错误。请查看调试日志。",
   "request_failed": "无法完成请求。",
   "common_retry": "重试",
   "common_no_items": "未找到项目",

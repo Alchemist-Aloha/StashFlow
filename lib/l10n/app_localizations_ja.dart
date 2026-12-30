@@ -880,6 +880,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get request_server_failed => 'サーバーがリクエストを完了できませんでした。';
 
   @override
+  String get request_error_check_log => 'サーバーエラーが発生しました。デバッグログを確認してください。';
+
+  @override
   String get request_failed => 'リクエストを完了できませんでした。';
 
   @override

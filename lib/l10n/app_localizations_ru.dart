@@ -908,6 +908,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get request_server_failed => 'Сервер не смог выполнить запрос.';
 
   @override
+  String get request_error_check_log =>
+      'Ошибка сервера. Проверьте журнал отладки.';
+
+  @override
   String get request_failed => 'Не удалось выполнить запрос.';
 
   @override

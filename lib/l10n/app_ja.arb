@@ -215,6 +215,7 @@
   "request_access_denied": "アクセスが拒否されました。サーバーの認証情報と権限を確認してください。",
   "request_invalid_response": "サーバーから予期しない応答がありました。",
   "request_server_failed": "サーバーがリクエストを完了できませんでした。",
+  "request_error_check_log": "サーバーエラーが発生しました。デバッグログを確認してください。",
   "request_failed": "リクエストを完了できませんでした。",
   "common_retry": "再試行",
   "common_no_items": "項目が見つかりませんでした",

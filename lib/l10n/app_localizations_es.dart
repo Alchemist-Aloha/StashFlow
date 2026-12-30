@@ -914,6 +914,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'El servidor no pudo completar la solicitud.';
 
   @override
+  String get request_error_check_log =>
+      'Error del servidor. Consulta el registro de depuración.';
+
+  @override
   String get request_failed => 'No se pudo completar la solicitud.';
 
   @override

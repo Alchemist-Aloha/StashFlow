@@ -215,6 +215,7 @@
   "request_access_denied": "Accesso negato. Controlla le credenziali e le autorizzazioni sul server.",
   "request_invalid_response": "Il server ha inviato una risposta inattesa.",
   "request_server_failed": "Il server non ha potuto completare la richiesta.",
+  "request_error_check_log": "Errore del server. Controlla il log di debug.",
   "request_failed": "Impossibile completare la richiesta.",
   "common_retry": "Riprova",
   "common_no_items": "Nessun elemento trovato",

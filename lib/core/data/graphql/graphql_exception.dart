@@ -61,6 +61,11 @@ GraphQLFailureKind graphqlLoginFailureKind(DioException error) =>
       _ => GraphQLFailureKind.network,
     };
 
+final _serverFailures = StreamController<void>.broadcast();
+
+/// Fires after a failed server request has been written to the debug log.
+Stream<void> get serverFailures => _serverFailures.stream;
+
 void validateGraphQLResult(QueryResult result) {
   if (result.exception case final exception?) {
     final failure = normalizeGraphQLException(exception);
@@ -80,6 +85,7 @@ void validateGraphQLResult(QueryResult result) {
     if (failure.kind != GraphQLFailureKind.cache &&
         failure.kind != GraphQLFailureKind.configuration) {
       ServerErrorLogs.instance?.save();
+      _serverFailures.add(null);
     }
     throw failure;
   }
