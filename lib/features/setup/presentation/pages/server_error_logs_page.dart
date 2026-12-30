@@ -16,9 +16,17 @@ class ServerErrorLogsPage extends StatefulWidget {
 class _ServerErrorLogsPageState extends State<ServerErrorLogsPage> {
   late final Future<List<String>> _logs = _load();
 
-  Future<List<String>> _load() async =>
-      (await ServerErrorLogs.instance?.read() ?? const <String>[]).reversed
-          .toList();
+  /// One item per line, so only visible lines are laid out; null is a divider.
+  List<String?> _lines = const [];
+
+  Future<List<String>> _load() async {
+    final saved = await ServerErrorLogs.instance?.read() ?? const <String>[];
+    final logs = saved.reversed.toList();
+    _lines = [
+      for (final log in logs) ...[...log.split('\n'), null],
+    ];
+    return logs;
+  }
 
   Future<void> _copyAll(List<String> logs) async {
     await Clipboard.setData(ClipboardData(text: logs.join('\n\n')));
@@ -54,17 +62,21 @@ class _ServerErrorLogsPageState extends State<ServerErrorLogsPage> {
                       : context.l10n.settings_develop_no_saved_error_logs,
                 ),
               )
-            : ListView.separated(
-                padding: EdgeInsets.all(context.dimensions.spacingMedium),
-                itemCount: logs.length,
-                separatorBuilder: (_, _) => const Divider(),
-                itemBuilder: (context, index) => SelectableText(
-                  logs[index],
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: context.fontSizes.regular,
-                    height: 1.3,
-                  ),
+            : SelectionArea(
+                child: ListView.builder(
+                  padding: EdgeInsets.all(context.dimensions.spacingMedium),
+                  itemCount: _lines.length,
+                  itemBuilder: (context, index) => switch (_lines[index]) {
+                    null => const Divider(),
+                    final line => Text(
+                      line,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: context.fontSizes.regular,
+                        height: 1.3,
+                      ),
+                    ),
+                  },
                 ),
               ),
       );

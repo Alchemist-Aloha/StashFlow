@@ -2238,11 +2238,14 @@ type, and stack trace, not raw exception payloads that can contain credentials,
 authenticated URLs, or backup data. Cache workers forward their bounded log
 entries to the main isolate so failures appear in the in-app log viewer.
 Developer Settings can also auto-save the log on server errors (off by default,
-requires debug logging). When a GraphQL request gets an error response,
-`ServerErrorLogs` stores that error and the chosen number of lines before it in
-secure storage; timeouts and connection failures without a response do not
-count. Saves roll over across sessions, keeping the newest 20 logs, shown from
-the log viewer. Developer Settings has a button that deletes them all. Native
+requires debug logging). When a GraphQL request fails, including timeouts and
+unreachable servers, `ServerErrorLogs` stores that error and the chosen number of
+lines before it in secure storage. The error entry names the failure kind, HTTP
+status and the server's message when it is short and passes the display filter.
+Media request failures do not trigger a save. Saves roll over across sessions, keeping the newest 20 logs and at most
+about 256K characters, with lines clipped to 500, because Android loads the whole
+value into its heap and kills the app when that fails. They are shown from the log
+viewer. Log listeners are notified after the current build, never during it. Developer Settings has a button that deletes them all. Native
 Android recovery failures use the platform logger with their stack traces.
 Access JSON through typed maps/lists rather than dynamic member calls.
 

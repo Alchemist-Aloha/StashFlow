@@ -64,18 +64,21 @@ GraphQLFailureKind graphqlLoginFailureKind(DioException error) =>
 void validateGraphQLResult(QueryResult result) {
   if (result.exception case final exception?) {
     final failure = normalizeGraphQLException(exception);
+    // serverDetail is already screened for secrets, unlike the raw message.
+    final details = [
+      failure.kind.name,
+      if (failure.statusCode case final status?) 'HTTP $status',
+      ?failure.serverDetail,
+    ].join(', ');
     AppLogStore.instance.addError(
-      'GraphQL request (${failure.kind.name})',
+      'GraphQL request ($details)',
       exception,
       StackTrace.current,
       source: 'graphql',
     );
-    if (failure.statusCode != null ||
-        const {
-          GraphQLFailureKind.server,
-          GraphQLFailureKind.unauthorized,
-          GraphQLFailureKind.schema,
-        }.contains(failure.kind)) {
+    // These two never reached for the server.
+    if (failure.kind != GraphQLFailureKind.cache &&
+        failure.kind != GraphQLFailureKind.configuration) {
       ServerErrorLogs.instance?.save();
     }
     throw failure;

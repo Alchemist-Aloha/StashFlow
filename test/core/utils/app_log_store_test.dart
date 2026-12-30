@@ -18,7 +18,8 @@ void main() {
 
     test(
       'records operation, type, source, and original stack without secrets',
-      () {
+      () async {
+        await pumpEventQueue();
         final revision = logger.revision.value;
         final error = StateError('password=super-secret-value');
         final stack = StackTrace.fromString('original failure location');
@@ -38,17 +39,20 @@ void main() {
         );
         expect(entry.message, contains('original failure location'));
         expect(entry.message, isNot(contains('super-secret-value')));
+        await pumpEventQueue();
         expect(logger.revision.value, revision + 1);
       },
     );
 
-    test('does not record errors when logging is disabled', () {
+    test('does not record errors when logging is disabled', () async {
       logger.isEnabled = false;
+      await pumpEventQueue();
       final revision = logger.revision.value;
 
       logger.addError('Login', Exception('secret'), StackTrace.current);
 
       expect(logger.entries, isEmpty);
+      await pumpEventQueue();
       expect(logger.revision.value, revision);
     });
   });
