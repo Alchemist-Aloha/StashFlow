@@ -28,5 +28,6 @@ jobs:
         with:
           identifier: AlchemistAloha.StashFlow
           release-tag: ${{ github.ref_name }}
+          release-notes-url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}
           installers-regex: '-windows-(x64|arm64)\.exe$'
           token: ${{ secrets.WINGET_TOKEN }}
