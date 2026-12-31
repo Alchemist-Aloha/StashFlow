@@ -111,6 +111,22 @@ class LinuxPackagingTest(unittest.TestCase):
                 self.assertEqual(result.splitlines(),
                                  [native_arch, "--no-appstream", "App Dir", "output.AppImage"])
 
+    def test_appimage_wrapper_drops_host_graphics_libraries(self):
+        tool = self.tools / "appimagetool-real"
+        write_script(tool, 'ls "$2/usr/lib"\n')
+        libraries = self.root / "App Dir/usr/lib"
+        libraries.mkdir(parents=True)
+        for name in ("libEGL.so.1", "libGLdispatch.so.0", "libdrm.so.2",
+                     "libstdc++.so.6", "libva-drm.so.2", "libsecret-1.so.0"):
+            (libraries / name).touch()
+        result = subprocess.check_output(
+            ["bash", str(SCRIPTS / "appimagetool.sh"), "--no-appstream",
+             str(self.root / "App Dir"), "output.AppImage"],
+            env={**self.environment("x86_64"), "STASHFLOW_APPIMAGETOOL": str(tool)},
+            text=True,
+        )
+        self.assertEqual(result.split(), ["libsecret-1.so.0", "libva-drm.so.2"])
+
     def test_appimage_wrapper_rejects_unsupported_architecture(self):
         result = subprocess.run(
             ["bash", str(SCRIPTS / "appimagetool.sh")],
