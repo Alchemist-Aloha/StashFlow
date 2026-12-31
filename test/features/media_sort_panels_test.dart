@@ -101,10 +101,12 @@ void main() {
       );
       expect(sheet.options, SceneSortField.values);
       expect(sheet.commonOptions, SceneSortField.commonOptions);
-      // Groups default to their own scene order; everything else to random.
-      final defaultOption = kind == EntityMediaFilterKind.group
-          ? SceneSortField.groupSceneNumber
-          : SceneSortField.random;
+      // Groups default to their own scene order and folders to file order.
+      final defaultOption = switch (kind) {
+        EntityMediaFilterKind.group => SceneSortField.groupSceneNumber,
+        EntityMediaFilterKind.folder => SceneSortField.path,
+        _ => SceneSortField.random,
+      };
       expect(sheet.initialOption, defaultOption);
       expect(sheet.resetOption, defaultOption);
       // A selected advanced field joins the common chips to stay visible.

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stash_app_flutter/features/related_entities/presentation/widgets/related_entities.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 import 'package:stash_app_flutter/features/related_entities/presentation/providers/related_entities_provider.dart';
+import 'package:stash_app_flutter/core/presentation/providers/detail_strip_order.dart';
 import 'package:stash_app_flutter/core/presentation/widgets/section_header.dart';
 import 'package:stash_app_flutter/features/galleries/domain/entities/gallery.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
@@ -174,6 +175,19 @@ void main() {
               hasGalleries ? findsOneWidget : findsNothing,
             );
             expect(find.text('No media found'), findsNothing);
+
+            if (hasMedia && hasGalleries) {
+              bool mediaFirst() =>
+                  tester.getTopLeft(find.byType(SceneStrip)).dy <
+                  tester.getTopLeft(find.byType(GalleryStrip)).dy;
+              expect(mediaFirst(), isTrue);
+              final page = DetailStripPage.values.byName(testCase.kind.name);
+              await ProviderScope.containerOf(
+                tester.element(find.byType(SceneStrip)),
+              ).read(detailStripOrderProvider(page).notifier).reorder(0, 1);
+              await tester.pumpAndSettle();
+              expect(mediaFirst(), isFalse);
+            }
             expect(tester.takeException(), isNull);
           },
         );

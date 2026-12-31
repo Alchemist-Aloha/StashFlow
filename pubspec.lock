@@ -29,10 +29,10 @@ packages:
     dependency: transitive
     description:
       name: archive
-      sha256: "2fda90592c0afd219c5e285618a98da835cd10df38372666093d25dfe457a2d0"
+      sha256: "391f231752160a87b9952569cbc03a4001a7bd8782fa9429ea6c4bde077af9b9"
       url: "https://pub.dev"
     source: hosted
-    version: "4.7.1"
+    version: "4.8.3"
   args:
     dependency: transitive
     description:
@@ -214,10 +214,10 @@ packages:
     dependency: transitive
     description:
       name: cnativeapi
-      sha256: "7b613385dc74dac10025854848317b8eff61b933e407d2f2dd9cad9e0a43e879"
+      sha256: "90bacc85253ff161313648910bb3f5ee06176fc60fe9809fe5eb0b43d7106bbe"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
+    version: "0.6.4"
   code_assets:
     dependency: transitive
     description:
@@ -334,18 +334,18 @@ packages:
     dependency: "direct main"
     description:
       name: dio
-      sha256: "852ec3b48cc431ac04fff978413c541502b67ffc3e26921e74e3d994694192c1"
+      sha256: "3db13cc43fac8a1c83bab6e6a66772115f9c764395e83bf034df5f84913deecd"
       url: "https://pub.dev"
     source: hosted
-    version: "5.11.1"
+    version: "5.12.0"
   dio_web_adapter:
     dependency: transitive
     description:
       name: dio_web_adapter
-      sha256: "3a1b2cd7be71086f38504956e3ebcd2837288d231ff454bafa78021244102bfc"
+      sha256: "979202d0c1d83c52cbe46fbde2b170152836fc25a7cfc52f74535e7a2c1f71dc"
       url: "https://pub.dev"
     source: hosted
-    version: "2.2.2"
+    version: "2.2.3"
   fake_async:
     dependency: "direct dev"
     description:
@@ -557,10 +557,10 @@ packages:
     dependency: "direct main"
     description:
       name: flutter_staggered_grid_view
-      sha256: "9219198957fe1d9634771b43b32d66f716b6d40d7a9cac303a49199cdfb0a4ba"
+      sha256: da4d1c9dab0324a10d08f1f27d37b0cee5930fa456aa98a2e033d890e6e2e80c
       url: "https://pub.dev"
     source: hosted
-    version: "0.8.0"
+    version: "0.9.0"
   flutter_svg:
     dependency: "direct main"
     description:
@@ -740,10 +740,10 @@ packages:
     dependency: transitive
     description:
       name: hive_ce
-      sha256: "8dd61eae4ed27e86b642dcdb28cc3cb036a95bf8a49a24a20296d8674e93e7c6"
+      sha256: "2fbaf2aa90db1e02e1a4e302682586afe6b4125a8f0c6cbe12a318d686210ff2"
       url: "https://pub.dev"
     source: hosted
-    version: "2.26.1"
+    version: "2.28.0"
   hooks:
     dependency: transitive
     description:
@@ -780,10 +780,10 @@ packages:
     dependency: transitive
     description:
       name: image
-      sha256: bc13f61f0f5cb77936e78ae5dae3800f442718dac5d2bc4654f03c239230ed0c
+      sha256: c2ea4b4c72d9d54359278cc843848c9b622fb82d0e596043b7ab6018490d56e5
       url: "https://pub.dev"
     source: hosted
-    version: "4.13.1"
+    version: "4.15.1"
   integration_test:
     dependency: "direct dev"
     description: flutter
@@ -809,10 +809,10 @@ packages:
     dependency: transitive
     description:
       name: isolate_channel
-      sha256: c79d7ac344e6f7cd2e42b006b920be990136a59aa763f15c3c490350907710a4
+      sha256: cf46d0932f1f6a3a04f25f7e740441f4200996a40137d939c8fc6051a49558fe
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
+    version: "0.6.5"
   jni:
     dependency: transitive
     description:
@@ -993,8 +993,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit
-      ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
-      resolved-ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
+      ref: "3d997ba0fad79ab615ef158d0c7966c650482234"
+      resolved-ref: "3d997ba0fad79ab615ef158d0c7966c650482234"
       url: "https://github.com/Alchemist-Aloha/media-kit.git"
     source: git
     version: "1.1.11"
@@ -1002,8 +1002,8 @@ packages:
     dependency: "direct main"
     description:
       path: media_kit_video
-      ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
-      resolved-ref: e8fa398651d4eed7d694c7452b7cee948061c2d1
+      ref: "3d997ba0fad79ab615ef158d0c7966c650482234"
+      resolved-ref: "3d997ba0fad79ab615ef158d0c7966c650482234"
       url: "https://github.com/Alchemist-Aloha/media-kit.git"
     source: git
     version: "1.2.5"
@@ -1067,18 +1067,18 @@ packages:
     dependency: transitive
     description:
       name: nativeapi
-      sha256: "0b27c3f31b3e41ba4e2d5484df5e7c5fc53f5e4836698d2643a3e41edd851b04"
+      sha256: "8703d6038e2195dfe32c68a0479f68572c8dc387c8a3890ca7b569c0770ec2ed"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
+    version: "0.6.4"
   nativeapi_flutter:
     dependency: transitive
     description:
       name: nativeapi_flutter
-      sha256: "6d2ffc61d0ccd02dd8f569954e1558ecd3287296baa39eb599fdb287e898fa34"
+      sha256: "7144f7e50ca3f887d90a0a7645e83cbe6581af7b5ab40b0e3e79663063f14ea8"
       url: "https://pub.dev"
     source: hosted
-    version: "0.6.3"
+    version: "0.6.4"
   normalize:
     dependency: transitive
     description:
@@ -1203,10 +1203,10 @@ packages:
     dependency: transitive
     description:
       name: petitparser
-      sha256: e26319313eacfffd9bd6050936e8f737348774320a1413df686c5568abfa14f8
+      sha256: c57b021ad4ce3cb6a3bb9b8d7dbd204b4d4326456c06557255dc11d454ed2db5
       url: "https://pub.dev"
     source: hosted
-    version: "7.3.0"
+    version: "7.4.0"
   platform:
     dependency: transitive
     description:
@@ -1331,10 +1331,10 @@ packages:
     dependency: transitive
     description:
       name: safe_local_storage
-      sha256: "3cd690ddd02402b650d42c51151947ce7a7c876adf345b27d47349adcbd021bf"
+      sha256: "89dbd3ac1b98459b07dbfa101b918dff1a9ded737cb3e3724aaa41e8ff32fa90"
       url: "https://pub.dev"
     source: hosted
-    version: "2.0.8"
+    version: "2.0.9"
   screen_brightness:
     dependency: "direct main"
     description:

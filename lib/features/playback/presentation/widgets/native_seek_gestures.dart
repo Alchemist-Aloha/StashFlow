@@ -115,6 +115,9 @@ extension _SeekGestures on _NativeVideoControlsState {
         : widget.controller.player.state.position;
     _dragSeekTarget = null;
     _dragSeekAccumulatedDx = 0;
+    _dragSeekMultiplier = PlayerSettingsStore(
+      ref.read(sharedPreferencesProvider),
+    ).swipeSeekSensitivity;
     _dragSeekShouldResumePlayback = castState.isCasting
         ? castState.remoteIsPlaying
         : widget.controller.player.state.playing;
@@ -155,7 +158,8 @@ extension _SeekGestures on _NativeVideoControlsState {
     final deltaMs =
         curvedDragRatio *
         duration.inMilliseconds *
-        _NativeVideoControlsState._dragSeekSensitivity;
+        _NativeVideoControlsState._dragSeekSensitivity *
+        _dragSeekMultiplier;
     final unclampedTargetMs = startPosition.inMilliseconds + deltaMs;
     final targetMs = unclampedTargetMs.clamp(
       0,

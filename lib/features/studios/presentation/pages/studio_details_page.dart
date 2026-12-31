@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/async_value_extensions.dart';
 import '../../../related_entities/presentation/providers/related_entities_provider.dart';
 import '../../../../core/presentation/widgets/entity_links_section.dart';
@@ -27,6 +28,7 @@ import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/utils/l10n_extensions.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 import '../providers/studio_list_provider.dart';
@@ -64,17 +66,14 @@ class StudioDetailsPage extends ConsumerWidget {
   }
 
   Future<void> _openRandomStudio(BuildContext context, WidgetRef ref) async {
-    final randomStudio = await ref
-        .read(studioListProvider.notifier)
-        .getRandomStudio(excludeStudioId: studioId);
-    if (!context.mounted) return;
-
-    if (randomStudio == null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.l10n.studios_no_random)));
-      return;
-    }
+    final randomStudio = await pickRandomWithFeedback(
+      context,
+      () => ref
+          .read(studioListProvider.notifier)
+          .getRandomStudio(excludeStudioId: studioId),
+      emptyMessage: context.l10n.studios_no_random,
+    );
+    if (!context.mounted || randomStudio == null) return;
 
     unawaited(
       context.push('/studios/studio/${randomStudio.id}', extra: randomStudio),
@@ -119,6 +118,13 @@ class StudioDetailsPage extends ConsumerWidget {
     final studioAsync = ref.watch(studioDetailsProvider(studioId));
     final mediaAsync = ref.watch(
       entityMediaPreviewProvider(EntityMediaFilterKind.studio, studioId),
+    );
+    final showMedia = mediaAsync.maybeWhen(
+      data: (scenes) => scenes.isNotEmpty,
+      orElse: () => true,
+    );
+    final stripOrder = ref.watch(
+      detailStripOrderProvider(DetailStripPage.studio),
     );
     final galleriesAsync = ref.watch(
       entityGalleryPreviewProvider(EntityGalleryFilterKind.studio, studioId),
@@ -359,25 +365,31 @@ class StudioDetailsPage extends ConsumerWidget {
                       SizedBox(height: context.dimensions.spacingMedium),
                       _buildHierarchySection(context, studio),
                     ],
-                    if (mediaAsync.maybeWhen(
-                      data: (scenes) => scenes.isNotEmpty,
-                      orElse: () => true,
-                    )) ...[
+                    if (showMedia)
                       SizedBox(height: context.dimensions.spacingMedium),
-                      EntityScenesSection(
-                        scenes: mediaAsync,
-                        queueId: PlaybackQueueIds.studioStrip(studio.id),
-                        location: '/studios/studio/${studio.id}/media',
-                      ),
-                    ],
-                    EntityGalleriesSection(
-                      galleries: galleriesAsync,
-                      location: '/studios/studio/${studio.id}/galleries',
-                    ),
-                    EntityImagesSection(
-                      kind: EntityGalleryFilterKind.studio,
-                      entityId: studio.id,
-                    ),
+                    for (final strip in stripOrder)
+                      ?switch (strip) {
+                        DetailStrip.scenes =>
+                          showMedia
+                              ? EntityScenesSection(
+                                  scenes: mediaAsync,
+                                  queueId: PlaybackQueueIds.studioStrip(
+                                    studio.id,
+                                  ),
+                                  location:
+                                      '/studios/studio/${studio.id}/media',
+                                )
+                              : null,
+                        DetailStrip.galleries => EntityGalleriesSection(
+                          galleries: galleriesAsync,
+                          location: '/studios/studio/${studio.id}/galleries',
+                        ),
+                        DetailStrip.images => EntityImagesSection(
+                          kind: EntityGalleryFilterKind.studio,
+                          entityId: studio.id,
+                        ),
+                        _ => null,
+                      },
                     for (final (kind, title, icon) in [
                       (
                         RelatedEntityKind.performers,

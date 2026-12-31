@@ -28,6 +28,12 @@ final applySceneChangeProvider =
       },
     );
 
+/// The folder part of a server file [path], which may use either separator.
+String? sceneParentFolder(String? path) {
+  final end = path?.lastIndexOf(RegExp(r'[\\/]')) ?? -1;
+  return end < 0 ? null : path!.substring(0, end);
+}
+
 @riverpod
 class SceneDetails extends _$SceneDetails {
   @override

@@ -101,6 +101,7 @@ void main() {
       {'video_mpv_hwdec': 'invalid'},
       {'video_mpv_hwdec': false},
       {'video_controls_auto_hide_seconds': 11},
+      {'video_swipe_seek_sensitivity': 6},
       {'subtitle_position_bottom_ratio': 2.0},
       {'scene_filter_state': 'not-json'},
       {'image_organized_only_v2': 'sometimes'},
@@ -206,6 +207,20 @@ void main() {
     },
   );
 
+  test('strip orders round-trip and reject other types', () async {
+    seedPreferences({});
+    final prefs = await openPreferences();
+    const key = 'detail_strip_order_scene';
+    await registry.replace(prefs, {
+      key: ['moreFromFolder', 'galleries'],
+    });
+    expect((await registry.read(prefs))[key], ['moreFromFolder', 'galleries']);
+    expect(
+      () => registry.validate({key: 'galleries'}),
+      throwsA(isA<AppConfigSettingException>()),
+    );
+  });
+
   test('catalog is explicit and stable', () {
     expect(
       registry.managedKeys,
@@ -257,7 +272,15 @@ void main() {
         'scene_marker_sort_descending',
         'scene_marker_filter_state',
         'entity_image_filter_method',
-        for (final kind in ['performer', 'studio', 'tag', 'group']) ...{
+        for (final page in ['scene', 'performer', 'studio', 'tag', 'gallery'])
+          'detail_strip_order_$page',
+        for (final kind in [
+          'performer',
+          'studio',
+          'tag',
+          'group',
+          'folder',
+        ]) ...{
           'entity_media_${kind}_sort_field',
           'entity_media_${kind}_sort_descending',
           'entity_media_${kind}_filter_state',

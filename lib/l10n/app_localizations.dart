@@ -1491,6 +1491,12 @@ abstract class AppLocalizations {
   /// **'The server could not complete the request.'**
   String get request_server_failed;
 
+  /// No description provided for @request_error_check_log.
+  ///
+  /// In en, this message translates to:
+  /// **'Server error. Please check the debug log.'**
+  String get request_error_check_log;
+
   /// No description provided for @request_failed.
   ///
   /// In en, this message translates to:
@@ -1652,6 +1658,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More From Studio'**
   String get details_more_from_studio;
+
+  /// No description provided for @details_more_from_folder.
+  ///
+  /// In en, this message translates to:
+  /// **'More From This Folder'**
+  String get details_more_from_folder;
+
+  /// No description provided for @details_more_from_performers.
+  ///
+  /// In en, this message translates to:
+  /// **'More From Performers'**
+  String get details_more_from_performers;
 
   /// No description provided for @details_more_from_performer.
   ///
@@ -3291,6 +3309,18 @@ abstract class AppLocalizations {
   /// **'Reorder or hide navigation menu items'**
   String get settings_interface_customize_tabs_subtitle;
 
+  /// No description provided for @settings_interface_detail_strips.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange Details Pages'**
+  String get settings_interface_detail_strips;
+
+  /// No description provided for @settings_interface_detail_strips_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reorder the horizontal rows on each details page'**
+  String get settings_interface_detail_strips_subtitle;
+
   /// No description provided for @settings_interface_scenes_layout.
   ///
   /// In en, this message translates to:
@@ -3855,6 +3885,18 @@ abstract class AppLocalizations {
   /// **'How long controls stay visible while a video plays.'**
   String get settings_playback_controls_auto_hide_subtitle;
 
+  /// No description provided for @settings_playback_swipe_seek.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe seek sensitivity'**
+  String get settings_playback_swipe_seek;
+
+  /// No description provided for @settings_playback_swipe_seek_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How far a swipe or drag across the video seeks. Higher values jump further.'**
+  String get settings_playback_swipe_seek_subtitle;
+
   /// No description provided for @settings_playback_end_behavior.
   ///
   /// In en, this message translates to:
@@ -4364,6 +4406,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Record app logs for troubleshooting'**
   String get settings_develop_enable_logging_subtitle;
+
+  /// No description provided for @settings_develop_save_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-Save Log on Server Errors'**
+  String get settings_develop_save_error_logs;
+
+  /// No description provided for @settings_develop_save_error_logs_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the log leading up to each error in secure storage, keeping the newest 20. Requires debug logging.'**
+  String get settings_develop_save_error_logs_subtitle;
+
+  /// No description provided for @settings_develop_clear_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear Saved Server Error Logs'**
+  String get settings_develop_clear_error_logs;
+
+  /// No description provided for @settings_develop_clear_error_logs_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete every saved log from secure storage.'**
+  String get settings_develop_clear_error_logs_subtitle;
+
+  /// No description provided for @settings_develop_clear_error_logs_done.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved logs cleared.'**
+  String get settings_develop_clear_error_logs_done;
+
+  /// No description provided for @settings_develop_clear_error_logs_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not clear the saved logs.'**
+  String get settings_develop_clear_error_logs_failed;
+
+  /// No description provided for @settings_develop_error_log_lines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines to save before the error'**
+  String get settings_develop_error_log_lines;
+
+  /// No description provided for @settings_develop_saved_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved server error logs'**
+  String get settings_develop_saved_error_logs;
+
+  /// No description provided for @settings_develop_no_saved_error_logs.
+  ///
+  /// In en, this message translates to:
+  /// **'No saved server error logs.'**
+  String get settings_develop_no_saved_error_logs;
+
+  /// No description provided for @settings_develop_saved_error_logs_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the saved logs.'**
+  String get settings_develop_saved_error_logs_failed;
 
   /// No description provided for @settings_develop_diagnostics.
   ///

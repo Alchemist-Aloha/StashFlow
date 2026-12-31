@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/foundation.dart';
@@ -27,6 +28,9 @@ class AppLogEntry {
     final ms = timestamp.millisecond.toString().padLeft(3, '0');
     return '$h:$m:$s.$ms';
   }
+
+  @override
+  String toString() => '[$formattedTimestamp] [$source] $message';
 }
 
 /// A central store for in-app diagnostic logs.
@@ -48,12 +52,14 @@ class AppLogStore {
 
   final List<AppLogEntry> _entries = <AppLogEntry>[];
 
-  /// Notifies listeners whenever a log is added or the store is cleared.
+  /// Notifies listeners shortly after logs are added or the store is cleared.
   final ValueNotifier<int> revision = ValueNotifier<int>(0);
 
   /// Returns an unmodifiable view of all recorded log entries.
   UnmodifiableListView<AppLogEntry> get entries =>
       UnmodifiableListView<AppLogEntry>(_entries);
+
+  bool _notifyQueued = false;
 
   /// Whether logging is currently enabled.
   bool isEnabled = false;
@@ -71,7 +77,7 @@ class AppLogStore {
     if (_entries.length > _maxEntries) {
       _entries.removeRange(0, _entries.length - _maxEntries);
     }
-    revision.value++;
+    _notify();
   }
 
   /// Records a failed operation without exposing exception payloads.
@@ -94,6 +100,17 @@ class AppLogStore {
   /// Clears all logs from the store.
   void clear() {
     _entries.clear();
-    revision.value++;
+    _notify();
+  }
+
+  /// Logging during a build must not rebuild a listening log viewer at once:
+  /// the resulting framework error is logged too, which would never end.
+  void _notify() {
+    if (_notifyQueued) return;
+    _notifyQueued = true;
+    scheduleMicrotask(() {
+      _notifyQueued = false;
+      revision.value++;
+    });
   }
 }

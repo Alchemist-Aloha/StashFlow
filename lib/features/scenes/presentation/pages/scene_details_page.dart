@@ -51,6 +51,7 @@ import '../../../playback/presentation/providers/playback_queue_provider.dart';
 import '../providers/scene_list_provider.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
 import 'scene_info_page.dart';
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 import '../../../../core/presentation/providers/layout_settings_provider.dart';
 import '../../domain/entities/scene.dart';
@@ -294,6 +295,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final sceneAsync = ref.watch(sceneDetailsProvider(widget.sceneId));
     final listCopy = sceneAsync.isLoading ? _findListCopy() : null;
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
+    final stripOrder = ref.watch(
+      detailStripOrderProvider(DetailStripPage.scene),
+    );
     if (sceneAsync.hasValue) _maybeShowDetailsTip();
     final isVideoFullScreen = ref.watch(
       playerStateProvider.select((state) => state.isFullScreen),
@@ -337,9 +341,21 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                 _buildMarkersSection(context, scene),
                 _buildPerformersSection(context, scene),
                 _buildGroupsSection(context, scene),
-                _buildLinkedGalleriesSection(context, scene),
-                _buildMoreFromStudioSection(context, scene),
-                ..._buildMoreFromPerformersSections(context, scene),
+                for (final strip in stripOrder)
+                  ...switch (strip) {
+                    DetailStrip.galleries => [
+                      _buildLinkedGalleriesSection(context, scene),
+                    ],
+                    DetailStrip.moreFromStudio => [
+                      _buildMoreFromStudioSection(context, scene),
+                    ],
+                    DetailStrip.moreFromPerformers =>
+                      _buildMoreFromPerformersSections(context, scene),
+                    DetailStrip.moreFromFolder => [
+                      _buildMoreFromFolderSection(context, scene),
+                    ],
+                    _ => const <Widget>[],
+                  },
               ];
               final panelSections = [
                 _buildMainInfo(context, scene),
@@ -586,6 +602,11 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     if (!mounted) return;
     ref.read(applySceneChangeProvider)(widget.sceneId, (_) => scene);
     ref.invalidate(sceneGalleriesProvider(widget.sceneId));
+    if (sceneParentFolder(scene.path) case final folder?) {
+      ref.invalidate(
+        entityMediaPreviewProvider(EntityMediaFilterKind.folder, folder),
+      );
+    }
   }
 
   Widget _buildSectionContainer(
@@ -1508,5 +1529,46 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     }
 
     return sections;
+  }
+
+  Widget _buildMoreFromFolderSection(BuildContext context, Scene scene) {
+    final folder = sceneParentFolder(scene.path);
+    if (folder == null) return const SizedBox.shrink();
+
+    return Consumer(
+      key: const ValueKey('scene_more_from_folder'),
+      builder: (context, ref, _) {
+        final scenes = ref
+            .watch(
+              entityMediaPreviewProvider(EntityMediaFilterKind.folder, folder),
+            )
+            .value
+            ?.where((item) => item.id != scene.id)
+            .toList();
+        if (scenes == null || scenes.isEmpty) return const SizedBox.shrink();
+
+        return _buildSectionContainer(
+          context,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeader(
+                title: context.l10n.details_more_from_folder,
+                onViewAll: () =>
+                    context.push(SceneNavigation.folderPath(folder)),
+                padding: EdgeInsets.zero,
+              ),
+              SizedBox(height: context.dimensions.spacingMedium),
+              SceneStrip(
+                scenes: scenes,
+                queueId: PlaybackQueueIds.sceneMoreFromFolder(scene.id),
+                onTap: (selectedScene) =>
+                    SceneNavigation.open(context, selectedScene.id),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }

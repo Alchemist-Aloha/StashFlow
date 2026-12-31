@@ -58,6 +58,11 @@ class PlayerSettingsStore {
   static bool isValidControlsAutoHideSeconds(int value) =>
       value >= minControlsAutoHideSeconds &&
       value <= maxControlsAutoHideSeconds;
+
+  /// Multiplies how far a swipe or mouse drag across the video seeks.
+  static const swipeSeekSensitivityKey = 'video_swipe_seek_sensitivity';
+  static const minSwipeSeekSensitivity = 1;
+  static const maxSwipeSeekSensitivity = 5;
   static const enableBackgroundPlaybackKey = 'video_background_playback';
 
   /// Desktop always keeps playing when minimized, so only mobile and web
@@ -222,6 +227,15 @@ class PlayerSettingsStore {
 
   String loadMpvOption(String option) =>
       _loadMpvChoice(mpvOptionKey(option), mpvChoices[option]!);
+
+  int get swipeSeekSensitivity {
+    final value = prefs.get(swipeSeekSensitivityKey);
+    return value is int &&
+            value >= minSwipeSeekSensitivity &&
+            value <= maxSwipeSeekSensitivity
+        ? value
+        : 1;
+  }
 
   String get mpvConf {
     final value = prefs.get(mpvConfKey);

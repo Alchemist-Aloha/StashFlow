@@ -11,6 +11,7 @@ enum PlaylistPagingKind {
   studioMedia,
   tagMedia,
   groupMedia,
+  folderMedia,
 }
 
 class PlaylistPagingTarget {
@@ -51,6 +52,10 @@ PlaylistPagingTarget playlistPagingTargetForQueueId(String queueId) {
       PlaylistPagingKind.groupMedia,
       entityId: parts[1],
     ),
+    'folder' => PlaylistPagingTarget(
+      PlaylistPagingKind.folderMedia,
+      entityId: Uri.decodeComponent(parts[1]),
+    ),
     _ => const PlaylistPagingTarget.none(),
   };
 }
@@ -83,6 +88,11 @@ final playlistPageLoaderProvider =
           PlaylistPagingKind.groupMedia => _loadEntityNextPage(
             ref,
             EntityMediaFilterKind.group,
+            entityId,
+          ),
+          PlaylistPagingKind.folderMedia => _loadEntityNextPage(
+            ref,
+            EntityMediaFilterKind.folder,
             entityId,
           ),
         };

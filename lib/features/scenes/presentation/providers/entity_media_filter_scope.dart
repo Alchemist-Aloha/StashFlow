@@ -16,7 +16,8 @@ import 'scene_list_provider.dart';
 
 part 'entity_media_filter_scope.g.dart';
 
-enum EntityMediaFilterKind { performer, studio, tag, group }
+/// What a scoped scene list belongs to. A [folder]'s entity ID is its server path.
+enum EntityMediaFilterKind { performer, studio, tag, group, folder }
 
 SceneFilter sceneFilterForEntityMedia({
   required SceneFilter filter,
@@ -36,6 +37,13 @@ SceneFilter sceneFilterForEntityMedia({
     EntityMediaFilterKind.group => filter.copyWith(
       groups: HierarchicalMultiCriterion(value: [entityId]),
     ),
+    EntityMediaFilterKind.folder => filter.copyWith(
+      // A regex because the server's other path matches include subfolders.
+      path: StringCriterion(
+        value: '^${RegExp.escape(entityId)}[\\\\/][^\\\\/]+\$',
+        modifier: CriterionModifier.matchesRegex,
+      ),
+    ),
   };
 }
 
@@ -48,6 +56,7 @@ String entityMediaQueueId(EntityMediaFilterKind kind, String entityId) =>
       EntityMediaFilterKind.studio => PlaybackQueueIds.studioMedia(entityId),
       EntityMediaFilterKind.tag => PlaybackQueueIds.tagMedia(entityId),
       EntityMediaFilterKind.group => PlaybackQueueIds.groupMedia(entityId),
+      EntityMediaFilterKind.folder => PlaybackQueueIds.folderMedia(entityId),
     };
 
 /// Names the saved defaults of [kind]'s grids.
@@ -72,13 +81,17 @@ class EntityMediaSort extends _$EntityMediaSort with SavedListSort {
   );
 
   /// Sort used when none is saved. Groups are ordered collections, so they
-  /// open in their own scene order.
-  static String defaultSortFor(EntityMediaFilterKind kind) =>
-      kind == EntityMediaFilterKind.group ? 'group_scene_number' : 'random';
+  /// open in their own scene order, and folders in file order.
+  static String defaultSortFor(EntityMediaFilterKind kind) => switch (kind) {
+    EntityMediaFilterKind.group => 'group_scene_number',
+    EntityMediaFilterKind.folder => 'path',
+    _ => 'random',
+  };
 
   /// Direction paired with [defaultSortFor].
   static bool defaultDescendingFor(EntityMediaFilterKind kind) =>
-      kind != EntityMediaFilterKind.group;
+      kind != EntityMediaFilterKind.group &&
+      kind != EntityMediaFilterKind.folder;
 }
 
 @Riverpod(keepAlive: true)

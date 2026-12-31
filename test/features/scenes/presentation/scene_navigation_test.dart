@@ -148,37 +148,42 @@ void main() {
     expect(router.state.uri.path, '/scenes');
   });
 
-  test('paging an entity grid extends the queue opened from it', () async {
-    seedPreferences({});
-    final prefs = await openPreferences();
-    final scenes = [
-      for (var i = 0; i < 40; i++) createTestScene(id: '$i', title: '$i'),
-    ];
-    final repository = MockGraphQLSceneRepository()
-      ..findScenesResponses.addAll([
-        scenes.take(30).toList(),
-        scenes.skip(30).toList(),
-      ]);
-    final container = ProviderContainer(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        sceneRepositoryProvider.overrideWithValue(repository),
-      ],
-    );
-    addTearDown(container.dispose);
-    final grid = entityMediaGridProvider(EntityMediaFilterKind.tag, 't');
-    final firstPage = await container.read(grid.future);
-    final queueId = PlaybackQueueIds.tagMedia('t');
-    container
-        .read(playbackQueueProvider.notifier)
-        .setSequenceForScene(queueId, firstPage, '29');
+  for (final (kind, entityId) in [
+    (EntityMediaFilterKind.tag, 't'),
+    (EntityMediaFilterKind.folder, r'C:\media\100% new'),
+  ]) {
+    test('paging a $kind grid extends the queue opened from it', () async {
+      seedPreferences({});
+      final prefs = await openPreferences();
+      final scenes = [
+        for (var i = 0; i < 40; i++) createTestScene(id: '$i', title: '$i'),
+      ];
+      final repository = MockGraphQLSceneRepository()
+        ..findScenesResponses.addAll([
+          scenes.take(30).toList(),
+          scenes.skip(30).toList(),
+        ]);
+      final container = ProviderContainer(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          sceneRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      final grid = entityMediaGridProvider(kind, entityId);
+      final firstPage = await container.read(grid.future);
+      final queueId = entityMediaQueueId(kind, entityId);
+      container
+          .read(playbackQueueProvider.notifier)
+          .setSequenceForScene(queueId, firstPage, '29');
 
-    final loadPage = container.read(playlistPageLoaderProvider);
-    expect(await loadPage(queueId), isTrue);
+      final loadPage = container.read(playlistPageLoaderProvider);
+      expect(await loadPage(queueId), isTrue);
 
-    final queue = container.read(playbackQueueProvider).activeQueue;
-    expect(queue.sequence, hasLength(40));
-    expect(queue.adjacent('29', 1)?.id, '30');
-    expect(await loadPage(queueId), isFalse);
-  });
+      final queue = container.read(playbackQueueProvider).activeQueue;
+      expect(queue.sequence, hasLength(40));
+      expect(queue.adjacent('29', 1)?.id, '30');
+      expect(await loadPage(queueId), isFalse);
+    });
+  }
 }

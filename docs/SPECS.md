@@ -974,10 +974,16 @@ strips' vertical padding. Pull-to-refresh reloads it; an empty preview
 omits the section like the media and gallery sections.
 
 Scene–gallery links are many-to-many. Scene Details shows a Galleries strip
-(`GalleryStrip`, after Performers) and Gallery Details' expanded header shows a
+(`GalleryStrip`, by default after More From Performers) and Gallery Details' expanded header shows a
 Scenes strip (`SceneStrip`, own playback queue) for the first 24 linked items,
 each hidden when there are none; tapping opens the linked details page. Each
 page's pull-to-refresh also reloads its strip.
+Scene Details' More From This Folder, last by default, is a `SceneStrip` of the
+first 24 scenes directly inside the parent folder of the scene's primary file,
+excluding the scene itself and subfolders. It loads when its place nears the
+viewport and renders nothing while loading, on failure, or when empty. View all
+opens the shared entity media grid at `/scenes/folder/media?path=<folder>`,
+titled with the folder name; folders sort by path ascending by default.
 Scene and gallery strips size their row from the grid cards' shared text styles
 (`MediaCardText`: 16:9 thumbnail, two-line title, subtitle, and for scenes the
 resume bar) under the active UI and text scale, give every card the same
@@ -985,6 +991,12 @@ slot width, and omit performer avatars so cards neither clip nor leave a gap.
 The row adds equal small-spacing padding above and below the cards; the
 horizontal scrollbar sits in the bottom padding.
 On details pages, a strip sits medium spacing below its section header.
+Settings › Interface › Arrange Details Pages orders the horizontal rows of Scene,
+Performer, Studio, Tag, and Gallery Details (`detailStripOrderProvider`, one
+backed-up `detail_strip_order_<page>` list each). Rows move only among
+themselves; other sections keep their place. Unknown saved names are ignored,
+rows missing from an older save go last, and Reset restores every default.
+Group Details has one row, so it is not listed.
 When a media or gallery preview successfully loads an empty list, omit its
 entire section: heading, View all action, container, and section-only spacing.
 Do not show a "No media found" placeholder there or rely on entity counts to
@@ -1097,6 +1109,12 @@ steps for the player controls' auto-hide delay. Two seconds is the default when
 no valid preference is saved; existing saved delays are preserved. The selected
 delay applies to inline and fullscreen controls while video is playing; paused controls remain visible. Opening scene details starts the inline player with its controls hidden until the viewer taps the video, playback pauses, or a player error leaves it paused (such as a browser blocking autoplay); fullscreen controls start visible. The preference is
 included in configuration backups.
+
+Swipe seek sensitivity (a 1×–5× slider in whole steps; default 1×) multiplies how far a
+horizontal touch drag or mouse drag on the player surface seeks. At 1× a
+full-width drag covers 30% of the video, and shorter drags cover progressively
+less. It is read when a drag starts, is included in configuration backups, and
+is not offered on Android TV.
 
 Playback Settings links to a Player controls page that customizes inline and
 fullscreen utility buttons separately: stream source, subtitles, speed, volume
@@ -2230,7 +2248,18 @@ Caught failures are recorded through `AppLogStore` when debug logging is enabled
 including recovery and cleanup paths. `addError` records the operation, exception
 type, and stack trace, not raw exception payloads that can contain credentials,
 authenticated URLs, or backup data. Cache workers forward their bounded log
-entries to the main isolate so failures appear in the in-app log viewer. Native
+entries to the main isolate so failures appear in the in-app log viewer.
+Developer Settings can also auto-save the log on server errors (off by default,
+requires debug logging). When a GraphQL request fails, including timeouts and
+unreachable servers, `ServerErrorLogs` stores that error and the chosen number of
+lines before it in secure storage. The error entry names the failure kind, HTTP
+status and the server's message when it is short and passes the display filter.
+Media request failures do not trigger a save. While debug logging is on, the same
+failures also show a generic snackbar pointing to the debug log, without error
+details and at most one at a time. Saves roll over across sessions, keeping the newest 20 logs and at most
+about 256K characters, with lines clipped to 500, because Android loads the whole
+value into its heap and kills the app when that fails. They are shown from the log
+viewer. Log listeners are notified after the current build, never during it. Developer Settings has a button that deletes them all. Native
 Android recovery failures use the platform logger with their stack traces.
 Access JSON through typed maps/lists rather than dynamic member calls.
 

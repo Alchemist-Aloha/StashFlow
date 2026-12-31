@@ -911,6 +911,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le serveur n’a pas pu traiter la requête.';
 
   @override
+  String get request_error_check_log =>
+      'Erreur du serveur. Consultez le journal de débogage.';
+
+  @override
   String get request_failed => 'Impossible de traiter la requête.';
 
   @override
@@ -992,6 +996,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get details_more_from_studio => 'Plus du studio';
+
+  @override
+  String get details_more_from_folder => 'Plus de ce dossier';
+
+  @override
+  String get details_more_from_performers => 'Plus des acteurs';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1880,6 +1890,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Réorganiser ou masquer les éléments du menu de navigation';
 
   @override
+  String get settings_interface_detail_strips =>
+      'Organiser les pages de détails';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Réorganiser les rangées horizontales de chaque page de détails';
+
+  @override
   String get settings_interface_scenes_layout => 'Disposition des scènes';
 
   @override
@@ -2218,6 +2236,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Durée pendant laquelle les commandes restent visibles lors de la lecture.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Sensibilité de la recherche par balayage';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Distance parcourue en balayant ou en faisant glisser sur la vidéo. Des valeurs plus élevées sautent plus loin.';
+
+  @override
   String get settings_playback_end_behavior => 'Comportement en fin de lecture';
 
   @override
@@ -2517,6 +2543,46 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       'Enregistrer les journaux de l\'application pour le dépannage';
+
+  @override
+  String get settings_develop_save_error_logs =>
+      'Enregistrer le journal lors des erreurs du serveur';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Enregistrer le journal précédant chaque erreur dans le stockage sécurisé, en conservant les 20 plus récents. Nécessite le journal de débogage.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Effacer les journaux d\'erreurs du serveur enregistrés';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Supprimer tous les journaux enregistrés du stockage sécurisé.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Journaux enregistrés effacés.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Impossible d\'effacer les journaux enregistrés.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Lignes à enregistrer avant l\'erreur';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Journaux d\'erreurs du serveur enregistrés';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Aucun journal d\'erreur du serveur enregistré.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Impossible de lire les journaux enregistrés.';
 
   @override
   String get settings_develop_diagnostics => 'Outils de diagnostic';

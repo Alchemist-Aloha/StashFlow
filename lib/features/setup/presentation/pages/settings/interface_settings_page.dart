@@ -463,6 +463,28 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
                             );
                           },
                         ),
+                        Divider(height: context.dimensions.spacingLarge),
+                        ListTile(
+                          key: const Key('detail_strips_tile'),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            context.l10n.settings_interface_detail_strips,
+                          ),
+                          subtitle: Text(
+                            context
+                                .l10n
+                                .settings_interface_detail_strips_subtitle,
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right,
+                            size: 24 * context.dimensions.fontSizeFactor,
+                          ),
+                          onTap: () {
+                            unawaited(
+                              context.push('/settings/interface/details-pages'),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),

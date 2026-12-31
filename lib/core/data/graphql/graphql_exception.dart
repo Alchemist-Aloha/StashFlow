@@ -5,6 +5,7 @@ import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
 
 import '../../utils/app_log_store.dart';
+import '../services/server_error_logs.dart';
 
 enum GraphQLFailureKind {
   timeout,
@@ -30,6 +31,7 @@ class AppGraphQLException extends GraphQLConnectionFailure {
     required this.message,
     required this.operationException,
     this.serverDetail,
+    this.statusCode,
   }) : super(kind);
 
   final String message;
@@ -37,6 +39,9 @@ class AppGraphQLException extends GraphQLConnectionFailure {
 
   /// A short validation message suitable for display, not a transport dump.
   final String? serverDetail;
+
+  /// The HTTP status of the failed response, or null if none was received.
+  final int? statusCode;
 
   @override
   String toString() => 'AppGraphQLException($kind): $message';
@@ -56,15 +61,32 @@ GraphQLFailureKind graphqlLoginFailureKind(DioException error) =>
       _ => GraphQLFailureKind.network,
     };
 
+final _serverFailures = StreamController<void>.broadcast();
+
+/// Fires after a failed server request has been written to the debug log.
+Stream<void> get serverFailures => _serverFailures.stream;
+
 void validateGraphQLResult(QueryResult result) {
   if (result.exception case final exception?) {
     final failure = normalizeGraphQLException(exception);
+    // serverDetail is already screened for secrets, unlike the raw message.
+    final details = [
+      failure.kind.name,
+      if (failure.statusCode case final status?) 'HTTP $status',
+      ?failure.serverDetail,
+    ].join(', ');
     AppLogStore.instance.addError(
-      'GraphQL request (${failure.kind.name})',
+      'GraphQL request ($details)',
       exception,
       StackTrace.current,
       source: 'graphql',
     );
+    // These two never reached for the server.
+    if (failure.kind != GraphQLFailureKind.cache &&
+        failure.kind != GraphQLFailureKind.configuration) {
+      ServerErrorLogs.instance?.save();
+      _serverFailures.add(null);
+    }
     throw failure;
   }
 }
@@ -122,6 +144,7 @@ AppGraphQLException normalizeGraphQLException(OperationException exception) {
     kind: kind,
     message: message,
     operationException: exception,
+    statusCode: status,
     serverDetail: kind == GraphQLFailureKind.server && (status ?? 200) < 500
         ? _displayableServerDetail(errors)
         : null,

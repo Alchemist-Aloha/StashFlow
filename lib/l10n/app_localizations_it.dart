@@ -912,6 +912,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il server non ha potuto completare la richiesta.';
 
   @override
+  String get request_error_check_log =>
+      'Errore del server. Controlla il log di debug.';
+
+  @override
   String get request_failed => 'Impossibile completare la richiesta.';
 
   @override
@@ -993,6 +997,12 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get details_more_from_studio => 'Altro dallo studio';
+
+  @override
+  String get details_more_from_folder => 'Altro da questa cartella';
+
+  @override
+  String get details_more_from_performers => 'Altro dagli attori';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1880,6 +1890,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'Riordina o nascondi le voci del menu di navigazione';
 
   @override
+  String get settings_interface_detail_strips => 'Disponi pagine dei dettagli';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Riordina le righe orizzontali di ogni pagina dei dettagli';
+
+  @override
   String get settings_interface_scenes_layout => 'Layout Scene';
 
   @override
@@ -2217,6 +2234,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'Per quanto tempo i controlli rimangono visibili durante la riproduzione.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Sensibilità della ricerca con scorrimento';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Di quanto si sposta il video scorrendo o trascinando su di esso. Valori più alti saltano più lontano.';
+
+  @override
   String get settings_playback_end_behavior =>
       'Comportamento al termine della riproduzione';
 
@@ -2516,6 +2541,46 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       'Registra i log dell\'applicazione per la risoluzione dei problemi';
+
+  @override
+  String get settings_develop_save_error_logs =>
+      'Salva automaticamente il log in caso di errori del server';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Salva il log che precede ogni errore nell\'archivio sicuro, conservando i 20 più recenti. Richiede la registrazione di debug.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Cancella i log degli errori del server salvati';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Elimina tutti i log salvati dall\'archivio sicuro.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Log salvati cancellati.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Impossibile cancellare i log salvati.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Righe da salvare prima dell\'errore';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Log degli errori del server salvati';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Nessun log di errori del server salvato.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Impossibile leggere i log salvati.';
 
   @override
   String get settings_develop_diagnostics => 'Strumenti Diagnostici';

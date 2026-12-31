@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../../../core/presentation/widgets/random_pick_feedback.dart';
 import '../../../../core/utils/async_value_extensions.dart';
 import '../widgets/performer_placeholder.dart';
 
@@ -32,6 +33,7 @@ import '../../../../core/presentation/widgets/section_header.dart';
 import '../../../../core/presentation/widgets/section_panel.dart';
 import '../../../../core/presentation/theme/app_theme.dart';
 import '../../../../core/tv/android_tv_provider.dart';
+import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
 
 import '../providers/performer_list_provider.dart';
@@ -77,17 +79,14 @@ class PerformerDetailsPage extends ConsumerWidget {
   }
 
   Future<void> _openRandomPerformer(BuildContext context, WidgetRef ref) async {
-    final randomPerformer = await ref
-        .read(performerListProvider.notifier)
-        .getRandomPerformer(excludePerformerId: performerId);
-    if (!context.mounted) return;
-
-    if (randomPerformer == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.l10n.performers_no_random)),
-      );
-      return;
-    }
+    final randomPerformer = await pickRandomWithFeedback(
+      context,
+      () => ref
+          .read(performerListProvider.notifier)
+          .getRandomPerformer(excludePerformerId: performerId),
+      emptyMessage: context.l10n.performers_no_random,
+    );
+    if (!context.mounted || randomPerformer == null) return;
 
     unawaited(
       context.push(
@@ -124,6 +123,13 @@ class PerformerDetailsPage extends ConsumerWidget {
     final performerAsync = ref.watch(performerDetailsProvider(performerId));
     final mediaAsync = ref.watch(
       entityMediaPreviewProvider(EntityMediaFilterKind.performer, performerId),
+    );
+    final showMedia = mediaAsync.maybeWhen(
+      data: (scenes) => scenes.isNotEmpty,
+      orElse: () => true,
+    );
+    final stripOrder = ref.watch(
+      detailStripOrderProvider(DetailStripPage.performer),
     );
     final galleriesAsync = ref.watch(
       entityGalleryPreviewProvider(
@@ -432,24 +438,30 @@ class PerformerDetailsPage extends ConsumerWidget {
                         ),
                       ),
                     ],
-                    if (mediaAsync.maybeWhen(
-                      data: (scenes) => scenes.isNotEmpty,
-                      orElse: () => true,
-                    ))
-                      EntityScenesSection(
-                        scenes: mediaAsync,
-                        queueId: PlaybackQueueIds.performerStrip(performer.id),
-                        location: '/performers/performer/${performer.id}/media',
-                      ),
-                    EntityGalleriesSection(
-                      galleries: galleriesAsync,
-                      location:
-                          '/performers/performer/${performer.id}/galleries',
-                    ),
-                    EntityImagesSection(
-                      kind: EntityGalleryFilterKind.performer,
-                      entityId: performer.id,
-                    ),
+                    for (final strip in stripOrder)
+                      ?switch (strip) {
+                        DetailStrip.scenes =>
+                          showMedia
+                              ? EntityScenesSection(
+                                  scenes: mediaAsync,
+                                  queueId: PlaybackQueueIds.performerStrip(
+                                    performer.id,
+                                  ),
+                                  location:
+                                      '/performers/performer/${performer.id}/media',
+                                )
+                              : null,
+                        DetailStrip.galleries => EntityGalleriesSection(
+                          galleries: galleriesAsync,
+                          location:
+                              '/performers/performer/${performer.id}/galleries',
+                        ),
+                        DetailStrip.images => EntityImagesSection(
+                          kind: EntityGalleryFilterKind.performer,
+                          entityId: performer.id,
+                        ),
+                        _ => null,
+                      },
                     for (final (kind, title, icon) in [
                       (
                         RelatedEntityKind.groups,

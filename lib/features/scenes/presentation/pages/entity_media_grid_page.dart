@@ -54,6 +54,7 @@ class EntityMediaGridPage extends ConsumerWidget {
         ref.watch(tagDetailsProvider(entityId)).value?.name,
       EntityMediaFilterKind.group =>
         ref.watch(groupDetailsProvider(entityId)).value?.name,
+      EntityMediaFilterKind.folder => entityId.split(RegExp(r'[\\/]')).last,
     };
     return name?.trim().isNotEmpty == true ? name! : context.l10n.details_media;
   }

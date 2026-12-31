@@ -14,6 +14,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
 
 import 'core/data/cache/app_cache_service.dart';
+import 'core/data/services/server_error_logs.dart';
 import 'features/navigation/presentation/router.dart';
 import 'core/data/preferences/secure_storage_provider.dart';
 import 'core/data/preferences/shared_preferences_provider.dart';
@@ -35,6 +36,7 @@ import 'core/presentation/theme/true_black_provider.dart';
 import 'core/presentation/theme/font_family_provider.dart';
 import 'core/presentation/providers/layout_settings_provider.dart';
 import 'app/presentation/widgets/app_lock_gate.dart';
+import 'app/presentation/widgets/server_error_notice.dart';
 import 'features/navigation/presentation/widgets/side_system_bar_inset.dart';
 import 'core/data/graphql/deferred_graphql_store.dart';
 import 'core/data/graphql/graphql_client.dart';
@@ -143,6 +145,8 @@ Future<void> main() async {
     final secureStorage = AppSecureStorage(
       sharedPreferences: sharedPreferences,
     );
+    ServerErrorLogs.instance = ServerErrorLogs(secureStorage)
+      ..configure(sharedPreferences);
     final graphqlStore = DeferredGraphqlStore();
 
     // Migrate API key from SharedPreferencesWithCache to Secure Storage if needed.
@@ -381,7 +385,9 @@ class MyApp extends ConsumerWidget {
               // dependencies migrate to material_ui.
               // ignore: deprecated_member_use
               child: MaterialUiCompatibilityBridge(
-                child: SideSystemBarInset(child: child),
+                child: ServerErrorNotice(
+                  child: SideSystemBarInset(child: child),
+                ),
               ),
             ),
           ),

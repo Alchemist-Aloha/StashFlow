@@ -25,6 +25,9 @@ class PlaybackQueueIds {
     return 'scene:$sceneId:more-from-performer:$performerId';
   }
 
+  static String sceneMoreFromFolder(String sceneId) =>
+      'scene:$sceneId:more-from-folder';
+
   static String galleryScenes(String galleryId) => 'gallery:$galleryId:scenes';
 
   static String studioStrip(String studioId) => 'studio:$studioId:strip';
@@ -44,6 +47,10 @@ class PlaybackQueueIds {
   static String tagMedia(String tagId) => 'tag:$tagId:media';
 
   static String groupMedia(String groupId) => 'group:$groupId:media';
+
+  /// The path is encoded because it may contain the ID's `:` separator.
+  static String folderMedia(String folder) =>
+      'folder:${Uri.encodeComponent(folder)}:media';
 }
 
 /// Represents the current state of the playback queue.

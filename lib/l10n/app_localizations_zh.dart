@@ -874,6 +874,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get request_server_failed => '服务器无法完成请求。';
 
   @override
+  String get request_error_check_log => '服务器错误。请查看调试日志。';
+
+  @override
   String get request_failed => '无法完成请求。';
 
   @override
@@ -955,6 +958,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get details_more_from_studio => '更多来自该制片商';
+
+  @override
+  String get details_more_from_folder => '更多来自该文件夹';
+
+  @override
+  String get details_more_from_performers => '更多来自演员';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1804,6 +1813,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_interface_customize_tabs_subtitle => '重新排序或隐藏导航菜单项';
 
   @override
+  String get settings_interface_detail_strips => '排列详情页';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '调整各详情页中横向栏目的顺序';
+
+  @override
   String get settings_interface_scenes_layout => '场景布局';
 
   @override
@@ -2099,6 +2114,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
 
   @override
+  String get settings_playback_swipe_seek => '滑动跳转灵敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在视频上滑动或拖动时跳转的距离。数值越大，跳转越远。';
+
+  @override
   String get settings_playback_end_behavior => '播放结束时的行为';
 
   @override
@@ -2364,6 +2386,37 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_develop_enable_logging_subtitle => '记录应用日志以供排查问题';
+
+  @override
+  String get settings_develop_save_error_logs => '服务器出错时自动保存日志';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '将错误发生前的日志保存到安全存储，仅保留最新的 20 份。需要启用调试日志。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '从安全存储中删除所有已保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '无法清除已保存的日志。';
+
+  @override
+  String get settings_develop_error_log_lines => '保存错误前的行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '没有已保存的服务器错误日志。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '无法读取已保存的日志。';
 
   @override
   String get settings_develop_diagnostics => '诊断工具';
@@ -5146,6 +5199,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get request_server_failed => '服务器无法完成请求。';
 
   @override
+  String get request_error_check_log => '服务器错误。请查看调试日志。';
+
+  @override
   String get request_failed => '无法完成请求。';
 
   @override
@@ -5227,6 +5283,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get details_more_from_studio => '更多来自该制片商';
+
+  @override
+  String get details_more_from_folder => '更多来自该文件夹';
+
+  @override
+  String get details_more_from_performers => '更多来自演员';
 
   @override
   String details_more_from_performer(String performer) {
@@ -6076,6 +6138,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settings_interface_customize_tabs_subtitle => '重新排序或隐藏导航菜单项';
 
   @override
+  String get settings_interface_detail_strips => '排列详情页';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '调整各详情页中横向栏目的顺序';
+
+  @override
   String get settings_interface_scenes_layout => '场景布局';
 
   @override
@@ -6371,6 +6439,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
 
   @override
+  String get settings_playback_swipe_seek => '滑动跳转灵敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在视频上滑动或拖动时跳转的距离。数值越大，跳转越远。';
+
+  @override
   String get settings_playback_end_behavior => '播放结束时的行为';
 
   @override
@@ -6636,6 +6711,37 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_develop_enable_logging_subtitle => '记录应用日志以供排查问题';
+
+  @override
+  String get settings_develop_save_error_logs => '服务器出错时自动保存日志';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '将错误发生前的日志保存到安全存储，仅保留最新的 20 份。需要启用调试日志。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '从安全存储中删除所有已保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除保存的日志。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '无法清除已保存的日志。';
+
+  @override
+  String get settings_develop_error_log_lines => '保存错误前的行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '已保存的服务器错误日志';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '没有已保存的服务器错误日志。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '无法读取已保存的日志。';
 
   @override
   String get settings_develop_diagnostics => '诊断工具';
@@ -9420,6 +9526,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get request_server_failed => '伺服器無法完成請求。';
 
   @override
+  String get request_error_check_log => '伺服器錯誤。請查看偵錯記錄。';
+
+  @override
   String get request_failed => '無法完成請求。';
 
   @override
@@ -9501,6 +9610,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get details_more_from_studio => '來自該製片商的更多內容';
+
+  @override
+  String get details_more_from_folder => '來自該資料夾的更多內容';
+
+  @override
+  String get details_more_from_performers => '更多來自演員';
 
   @override
   String details_more_from_performer(String performer) {
@@ -10350,6 +10465,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_interface_customize_tabs_subtitle => '重新排序或隱藏導航選單項目';
 
   @override
+  String get settings_interface_detail_strips => '排列詳情頁';
+
+  @override
+  String get settings_interface_detail_strips_subtitle => '調整各詳情頁中橫向欄目的順序';
+
+  @override
   String get settings_interface_scenes_layout => '場景佈局';
 
   @override
@@ -10647,6 +10768,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '影片播放時控制項保持顯示的時間。';
 
   @override
+  String get settings_playback_swipe_seek => '滑動跳轉靈敏度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '在影片上滑動或拖曳時跳轉的距離。數值越大，跳轉越遠。';
+
+  @override
   String get settings_playback_end_behavior => '播放結束時的行為';
 
   @override
@@ -10913,6 +11041,37 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_develop_enable_logging_subtitle => '記錄應用程式日誌以供排查問題';
+
+  @override
+  String get settings_develop_save_error_logs => '伺服器發生錯誤時自動儲存日誌';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '將錯誤發生前的日誌儲存到安全儲存空間，僅保留最新的 20 份。需要啟用調試日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs => '清除已儲存的伺服器錯誤日誌';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle => '從安全儲存空間刪除所有已儲存的日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '已清除儲存的日誌。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '無法清除已儲存的日誌。';
+
+  @override
+  String get settings_develop_error_log_lines => '儲存錯誤前的行數';
+
+  @override
+  String get settings_develop_saved_error_logs => '已儲存的伺服器錯誤日誌';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '沒有已儲存的伺服器錯誤日誌。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '無法讀取已儲存的日誌。';
 
   @override
   String get settings_develop_diagnostics => '診斷工具';

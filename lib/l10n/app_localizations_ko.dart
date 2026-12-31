@@ -880,6 +880,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get request_server_failed => '서버가 요청을 완료하지 못했습니다.';
 
   @override
+  String get request_error_check_log => '서버 오류가 발생했습니다. 디버그 로그를 확인하세요.';
+
+  @override
   String get request_failed => '요청을 완료하지 못했습니다.';
 
   @override
@@ -961,6 +964,12 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get details_more_from_studio => '스튜디오의 기타';
+
+  @override
+  String get details_more_from_folder => '이 폴더의 기타';
+
+  @override
+  String get details_more_from_performers => '출연자의 기타 콘텐츠';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1817,6 +1826,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '탐색 메뉴 항목 순서 변경 또는 숨기기';
 
   @override
+  String get settings_interface_detail_strips => '상세 페이지 배치';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      '각 상세 페이지의 가로 행 순서를 변경합니다';
+
+  @override
   String get settings_interface_scenes_layout => '장면 레이아웃';
 
   @override
@@ -2124,6 +2140,13 @@ class AppLocalizationsKo extends AppLocalizations {
       '동영상 재생 중 컨트롤이 표시되는 시간입니다.';
 
   @override
+  String get settings_playback_swipe_seek => '스와이프 탐색 감도';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '동영상을 스와이프하거나 드래그할 때 이동하는 거리입니다. 값이 클수록 더 멀리 이동합니다.';
+
+  @override
   String get settings_playback_end_behavior => '재생 종료 시 동작';
 
   @override
@@ -2396,6 +2419,38 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       '문제 해결을 위해 앱 로그를 기록합니다';
+
+  @override
+  String get settings_develop_save_error_logs => '서버 오류 시 로그 자동 저장';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '각 오류 직전의 로그를 보안 저장소에 저장하고 최신 20개를 보관합니다. 디버그 로깅이 필요합니다.';
+
+  @override
+  String get settings_develop_clear_error_logs => '저장된 서버 오류 로그 삭제';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      '보안 저장소에서 저장된 로그를 모두 삭제합니다.';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '저장된 로그를 삭제했습니다.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '저장된 로그를 삭제할 수 없습니다.';
+
+  @override
+  String get settings_develop_error_log_lines => '오류 전 저장할 줄 수';
+
+  @override
+  String get settings_develop_saved_error_logs => '저장된 서버 오류 로그';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '저장된 서버 오류 로그가 없습니다.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '저장된 로그를 읽을 수 없습니다.';
 
   @override
   String get settings_develop_diagnostics => '진단 도구';

@@ -9,6 +9,8 @@ import '../../features/playback/data/local_captions/openai_caption_client.dart';
 import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
+import '../../core/data/services/server_error_logs.dart';
+import '../../core/presentation/providers/detail_strip_order.dart';
 import '../../core/utils/app_log_store.dart';
 
 final class AppConfigSettingException implements Exception {
@@ -130,7 +132,13 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       'entity_image_filter_method',
       allowed: {'directEntity', 'relatedGalleries'},
     ),
-    for (final kind in const ['performer', 'studio', 'tag', 'group']) ...[
+    for (final kind in const [
+      'performer',
+      'studio',
+      'tag',
+      'group',
+      'folder',
+    ]) ...[
       _string('entity_media_${kind}_sort_field'),
       _bool('entity_media_${kind}_sort_descending'),
       _jsonString('entity_media_${kind}_filter_state'),
@@ -149,6 +157,8 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       ),
     ],
     _jsonString('navigation_tabs_config', expectList: true),
+    for (final page in DetailStripPage.values)
+      _Setting(page.storageKey, _SettingType.stringList),
     _jsonString('desktop_keybinds'),
     _string('video_play_end_behavior', allowed: {'stop', 'next', 'loop'}),
     // Retired setting; kept so older backups still validate and import.
@@ -164,6 +174,11 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       PlayerSettingsStore.controlsAutoHideSecondsKey,
       min: PlayerSettingsStore.minControlsAutoHideSeconds,
       max: PlayerSettingsStore.maxControlsAutoHideSeconds,
+    ),
+    _int(
+      PlayerSettingsStore.swipeSeekSensitivityKey,
+      min: PlayerSettingsStore.minSwipeSeekSensitivity,
+      max: PlayerSettingsStore.maxSwipeSeekSensitivity,
     ),
     _bool('video_background_playback'),
     _bool('video_respect_audio_focus'),
@@ -225,6 +240,12 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
     ),
     _bool('show_video_debug_info'),
     _bool('enable_debug_logging'),
+    _bool(ServerErrorLogs.enabledKey),
+    _Setting(
+      ServerErrorLogs.linesKey,
+      _SettingType.integer,
+      ServerErrorLogs.lineOptions.contains,
+    ),
     _bool('update_channel_nightly'),
     _bool('force_update_dialog_at_startup'),
     _bool('app_lock_enabled'),

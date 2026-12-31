@@ -908,6 +908,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get request_server_failed => 'Сервер не смог выполнить запрос.';
 
   @override
+  String get request_error_check_log =>
+      'Ошибка сервера. Проверьте журнал отладки.';
+
+  @override
   String get request_failed => 'Не удалось выполнить запрос.';
 
   @override
@@ -989,6 +993,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get details_more_from_studio => 'Еще от студии';
+
+  @override
+  String get details_more_from_folder => 'Еще из этой папки';
+
+  @override
+  String get details_more_from_performers => 'Больше от исполнителей';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1869,6 +1879,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Изменить порядок или скрыть элементы меню навигации';
 
   @override
+  String get settings_interface_detail_strips =>
+      'Порядок на страницах сведений';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Изменить порядок горизонтальных рядов на каждой странице сведений';
+
+  @override
   String get settings_interface_scenes_layout => 'Макет сцен';
 
   @override
@@ -2204,6 +2222,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Как долго элементы управления видны во время воспроизведения видео.';
 
   @override
+  String get settings_playback_swipe_seek =>
+      'Чувствительность перемотки свайпом';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'Насколько перематывается видео при свайпе или перетаскивании. Чем больше значение, тем дальше переход.';
+
+  @override
   String get settings_playback_end_behavior =>
       'Поведение при завершении воспроизведения';
 
@@ -2502,6 +2528,46 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       'Записывать логи приложения для устранения неполадок';
+
+  @override
+  String get settings_develop_save_error_logs =>
+      'Автосохранение лога при ошибках сервера';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Сохранять лог, предшествующий каждой ошибке, в защищённом хранилище, оставляя 20 последних. Требуется отладочное логирование.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Очистить сохранённые логи ошибок сервера';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Удалить все сохранённые логи из защищённого хранилища.';
+
+  @override
+  String get settings_develop_clear_error_logs_done =>
+      'Сохранённые логи удалены.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Не удалось удалить сохранённые логи.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Сколько строк сохранять до ошибки';
+
+  @override
+  String get settings_develop_saved_error_logs =>
+      'Сохранённые логи ошибок сервера';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'Нет сохранённых логов ошибок сервера.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Не удалось прочитать сохранённые логи.';
 
   @override
   String get settings_develop_diagnostics => 'Инструменты диагностики';

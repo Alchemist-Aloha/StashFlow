@@ -903,6 +903,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The server could not complete the request.';
 
   @override
+  String get request_error_check_log =>
+      'Server error. Please check the debug log.';
+
+  @override
   String get request_failed => 'Could not complete the request.';
 
   @override
@@ -984,6 +988,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get details_more_from_studio => 'More From Studio';
+
+  @override
+  String get details_more_from_folder => 'More From This Folder';
+
+  @override
+  String get details_more_from_performers => 'More From Performers';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1860,6 +1870,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Reorder or hide navigation menu items';
 
   @override
+  String get settings_interface_detail_strips => 'Arrange Details Pages';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      'Reorder the horizontal rows on each details page';
+
+  @override
   String get settings_interface_scenes_layout => 'Scenes Layout';
 
   @override
@@ -2191,6 +2208,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'How long controls stay visible while a video plays.';
 
   @override
+  String get settings_playback_swipe_seek => 'Swipe seek sensitivity';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      'How far a swipe or drag across the video seeks. Higher values jump further.';
+
+  @override
   String get settings_playback_end_behavior => 'End-of-playback behavior';
 
   @override
@@ -2475,6 +2499,44 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       'Record app logs for troubleshooting';
+
+  @override
+  String get settings_develop_save_error_logs =>
+      'Auto-Save Log on Server Errors';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      'Save the log leading up to each error in secure storage, keeping the newest 20. Requires debug logging.';
+
+  @override
+  String get settings_develop_clear_error_logs =>
+      'Clear Saved Server Error Logs';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      'Delete every saved log from secure storage.';
+
+  @override
+  String get settings_develop_clear_error_logs_done => 'Saved logs cleared.';
+
+  @override
+  String get settings_develop_clear_error_logs_failed =>
+      'Could not clear the saved logs.';
+
+  @override
+  String get settings_develop_error_log_lines =>
+      'Lines to save before the error';
+
+  @override
+  String get settings_develop_saved_error_logs => 'Saved server error logs';
+
+  @override
+  String get settings_develop_no_saved_error_logs =>
+      'No saved server error logs.';
+
+  @override
+  String get settings_develop_saved_error_logs_failed =>
+      'Could not read the saved logs.';
 
   @override
   String get settings_develop_diagnostics => 'Diagnostic Tools';

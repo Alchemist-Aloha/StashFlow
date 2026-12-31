@@ -880,6 +880,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get request_server_failed => 'サーバーがリクエストを完了できませんでした。';
 
   @override
+  String get request_error_check_log => 'サーバーエラーが発生しました。デバッグログを確認してください。';
+
+  @override
   String get request_failed => 'リクエストを完了できませんでした。';
 
   @override
@@ -961,6 +964,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get details_more_from_studio => 'スタジオのその他';
+
+  @override
+  String get details_more_from_folder => 'このフォルダのその他';
+
+  @override
+  String get details_more_from_performers => 'パフォーマーのその他';
 
   @override
   String details_more_from_performer(String performer) {
@@ -1817,6 +1826,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'ナビゲーションメニュー項目の並べ替えや非表示を行います';
 
   @override
+  String get settings_interface_detail_strips => '詳細ページの並び替え';
+
+  @override
+  String get settings_interface_detail_strips_subtitle =>
+      '各詳細ページの横スクロール行を並べ替えます';
+
+  @override
   String get settings_interface_scenes_layout => 'シーンのレイアウト';
 
   @override
@@ -2124,6 +2140,13 @@ class AppLocalizationsJa extends AppLocalizations {
       '動画の再生中に操作ボタンを表示しておく時間です。';
 
   @override
+  String get settings_playback_swipe_seek => 'スワイプシークの感度';
+
+  @override
+  String get settings_playback_swipe_seek_subtitle =>
+      '動画上をスワイプまたはドラッグしたときに移動する長さです。値が大きいほど大きく移動します。';
+
+  @override
   String get settings_playback_end_behavior => '再生終了時の動作';
 
   @override
@@ -2397,6 +2420,38 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_develop_enable_logging_subtitle =>
       'トラブルシューティング用にアプリのログを記録します';
+
+  @override
+  String get settings_develop_save_error_logs => 'サーバーエラー時にログを自動保存';
+
+  @override
+  String get settings_develop_save_error_logs_subtitle =>
+      '各エラー直前のログを安全なストレージに保存し、最新の20件を保持します。デバッグログの有効化が必要です。';
+
+  @override
+  String get settings_develop_clear_error_logs => '保存済みのサーバーエラーログを消去';
+
+  @override
+  String get settings_develop_clear_error_logs_subtitle =>
+      '安全なストレージから保存済みのログをすべて削除します。';
+
+  @override
+  String get settings_develop_clear_error_logs_done => '保存済みのログを消去しました。';
+
+  @override
+  String get settings_develop_clear_error_logs_failed => '保存済みのログを消去できませんでした。';
+
+  @override
+  String get settings_develop_error_log_lines => 'エラー前に保存する行数';
+
+  @override
+  String get settings_develop_saved_error_logs => '保存済みのサーバーエラーログ';
+
+  @override
+  String get settings_develop_no_saved_error_logs => '保存済みのサーバーエラーログはありません。';
+
+  @override
+  String get settings_develop_saved_error_logs_failed => '保存済みのログを読み込めませんでした。';
 
   @override
   String get settings_develop_diagnostics => '診断ツール';

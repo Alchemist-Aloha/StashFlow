@@ -667,6 +667,24 @@ void main() {
     expect(container.read(playerStateProvider).resumePlayPosition, isFalse);
   });
 
+  testWidgets('swipe seek sensitivity is saved', (tester) async {
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      child: const PlaybackSettingsPage(),
+    );
+    await tester.pumpAndSettle();
+    final slider = find.byKey(const Key('swipe-seek-sensitivity-slider'));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    expect(find.text('1×'), findsOneWidget);
+    await tester.drag(slider, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getInt(PlayerSettingsStore.swipeSeekSensitivityKey), 5);
+    expect(find.text('5×'), findsOneWidget);
+  });
+
   testWidgets('controls auto-hide slider persists and updates live state', (
     tester,
   ) async {
