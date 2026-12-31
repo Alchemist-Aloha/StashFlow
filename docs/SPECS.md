@@ -2111,7 +2111,8 @@ native Dart. Both architectures ship ZIP, deb, AppImage, and pacman packages,
 with distinct artifact names and `linux-x64` or `linux-arm64` filenames. Debian
 metadata uses `amd64`/`arm64`; pacman and AppImage use `x86_64`/`aarch64`.
 The AppImage tool matches the native runner architecture; its wrapper overrides
-Fastforge's fixed x64 environment. Validate ELF architectures for the runner,
+Fastforge's fixed x64 environment and removes bundled graphics-driver, C++
+runtime, and glibc libraries, which must come from the user's system. Validate ELF architectures for the runner,
 Flutter, mpv, and bundled libraries, and verify package architecture metadata
 and the AppImage runtime before publishing.
 

@@ -329,6 +329,7 @@ jobs:
             test -x squashfs-root/StashFlow || { echo 'AppImage is missing the StashFlow executable' >&2; exit 1; }
             test -x squashfs-root/stash_app_flutter || { echo 'AppImage is missing the Fastforge launcher executable' >&2; exit 1; }
             cmp squashfs-root/StashFlow squashfs-root/stash_app_flutter
+            test ! -e squashfs-root/usr/lib/libGLdispatch.so.0 || { echo 'AppImage bundles host OpenGL libraries' >&2; exit 1; }
             python3 "$GITHUB_WORKSPACE/scripts/validate_linux_bundle.py" squashfs-root "$TARGET_ARCH"
             readelf -d squashfs-root/stash_app_flutter | grep -F '[$ORIGIN/lib]'
           )
