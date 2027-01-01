@@ -1924,6 +1924,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Feed';
 
   @override
+  String get settings_interface_scene_details_layout => 'Scene Details Layout';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Layout of scene pages when there is room for two columns. The theater mode button in the player also changes this.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Two columns';
+
+  @override
   String get scene_view_mode_prompt_title => 'Choose a scene view';
 
   @override

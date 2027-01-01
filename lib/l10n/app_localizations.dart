@@ -3399,6 +3399,24 @@ abstract class AppLocalizations {
   /// **'Feed'**
   String get settings_interface_layout_tiktok;
 
+  /// No description provided for @settings_interface_scene_details_layout.
+  ///
+  /// In en, this message translates to:
+  /// **'Scene Details Layout'**
+  String get settings_interface_scene_details_layout;
+
+  /// No description provided for @settings_interface_scene_details_layout_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout of scene pages when there is room for two columns. The theater mode button in the player also changes this.'**
+  String get settings_interface_scene_details_layout_subtitle;
+
+  /// No description provided for @settings_interface_scene_details_two_columns.
+  ///
+  /// In en, this message translates to:
+  /// **'Two columns'**
+  String get settings_interface_scene_details_two_columns;
+
   /// No description provided for @scene_view_mode_prompt_title.
   ///
   /// In en, this message translates to:

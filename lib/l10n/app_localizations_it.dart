@@ -1944,6 +1944,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Scorrimento Infinito';
 
   @override
+  String get settings_interface_scene_details_layout => 'Layout dettagli scena';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Layout delle pagine delle scene quando c\'è spazio per due colonne. Anche il pulsante Modalità cinema del lettore lo modifica.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Due colonne';
+
+  @override
   String get scene_view_mode_prompt_title => 'Scegli la vista delle scene';
 
   @override

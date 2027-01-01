@@ -1934,6 +1934,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Бесконечная прокрутка';
 
   @override
+  String get settings_interface_scene_details_layout => 'Макет страницы сцены';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Макет страниц сцен, когда хватает места для двух колонок. Кнопка режима кинотеатра в плеере тоже меняет эту настройку.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Две колонки';
+
+  @override
   String get scene_view_mode_prompt_title => 'Выберите вид сцен';
 
   @override

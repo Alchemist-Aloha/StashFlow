@@ -721,7 +721,10 @@ Layout contract:
   mouse drags behave as in the other layouts. The player's theater
   button toggles the mode (`video_theater_mode`, off by default, remembered and
   included in configuration backups); it is hidden on narrower pages, which
-  ignore the mode.
+  ignore the mode. The Scene Details Layout choice in Interface Settings (two
+  columns or theater mode) edits the same value. It is shown on desktop
+  platforms and on screens at least 600 logical pixels on their shortest side,
+  never on phones or Android TV.
 - Details replaces the scene panel's content with the scene information panel in
   place, keeping the panel position. Its close button or system Back restores the
   panel content before Back can leave the page. Card long-press still opens scene

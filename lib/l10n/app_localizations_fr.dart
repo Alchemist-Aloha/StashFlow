@@ -1945,6 +1945,17 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Défilement infini';
 
   @override
+  String get settings_interface_scene_details_layout =>
+      'Disposition des détails de scène';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Disposition des pages de scène lorsqu\'il y a la place pour deux colonnes. Le bouton Mode cinéma du lecteur la modifie aussi.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Deux colonnes';
+
+  @override
   String get scene_view_mode_prompt_title =>
       'Choisissez l\'affichage des scènes';
 

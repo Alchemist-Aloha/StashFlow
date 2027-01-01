@@ -1860,6 +1860,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_interface_layout_tiktok => '无限滚动';
 
   @override
+  String get settings_interface_scene_details_layout => '场景详情布局';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      '宽度足够显示两栏时场景页面的布局。播放器中的影院模式按钮也会更改此设置。';
+
+  @override
+  String get settings_interface_scene_details_two_columns => '双栏';
+
+  @override
   String get scene_view_mode_prompt_title => '选择场景浏览方式';
 
   @override
@@ -6206,6 +6216,16 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_interface_layout_tiktok => '无限滚动';
+
+  @override
+  String get settings_interface_scene_details_layout => '场景详情布局';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      '宽度足够显示两栏时场景页面的布局。播放器中的影院模式按钮也会更改此设置。';
+
+  @override
+  String get settings_interface_scene_details_two_columns => '双栏';
 
   @override
   String get scene_view_mode_prompt_title => '选择场景浏览方式';
@@ -10556,6 +10576,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settings_interface_layout_tiktok => '無限捲動';
+
+  @override
+  String get settings_interface_scene_details_layout => '場景詳細資訊佈局';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      '寬度足以顯示兩欄時場景頁面的佈局。播放器中的劇院模式按鈕也會變更此設定。';
+
+  @override
+  String get settings_interface_scene_details_two_columns => '雙欄';
 
   @override
   String get scene_view_mode_prompt_title => '選擇場景瀏覽方式';

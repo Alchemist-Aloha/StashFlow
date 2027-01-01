@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +15,10 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/playe
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 import 'package:stash_app_flutter/features/galleries/presentation/providers/entity_gallery_filter_scope.dart';
 import 'package:stash_app_flutter/core/presentation/providers/layout_settings_provider.dart';
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_directional_slider.dart';
+import 'package:stash_app_flutter/core/utils/responsive.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 
 import '../../widgets/settings_page_shell.dart';
 
@@ -170,6 +174,16 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // Desktop windows can be widened later, so their current size is ignored.
+    final offersTheaterMode =
+        !ref.watch(androidTvModeProvider) &&
+        (const {
+              TargetPlatform.linux,
+              TargetPlatform.macOS,
+              TargetPlatform.windows,
+            }.contains(defaultTargetPlatform) ||
+            MediaQuery.sizeOf(context).shortestSide >=
+                Responsive.mobileBreakpoint);
     final bottomSpacerEnabled = ref.watch(
       miniPlayerBottomSpacerEnabledProvider,
     );
@@ -535,6 +549,47 @@ class _InterfaceSettingsPageState extends ConsumerState<InterfaceSettingsPage> {
                               setState(() => _sceneGridColumns = value);
                               await _saveSettings();
                             },
+                          ),
+                        ],
+                        if (offersTheaterMode) ...[
+                          Divider(height: context.dimensions.spacingLarge),
+                          _buildSegmentedSetting(
+                            context: context,
+                            segmentedKey: const Key('scene-details-layout'),
+                            label: context
+                                .l10n
+                                .settings_interface_scene_details_layout,
+                            description: context
+                                .l10n
+                                .settings_interface_scene_details_layout_subtitle,
+                            segments: [
+                              ButtonSegment<String>(
+                                value: 'columns',
+                                label: Text(
+                                  context
+                                      .l10n
+                                      .settings_interface_scene_details_two_columns,
+                                ),
+                                icon: const Icon(Icons.view_sidebar_outlined),
+                              ),
+                              ButtonSegment<String>(
+                                value: 'theater',
+                                label: Text(
+                                  context.l10n.player_control_theater,
+                                ),
+                                icon: const Icon(Icons.width_full_rounded),
+                              ),
+                            ],
+                            selected: {
+                              ref.watch(theaterModeProvider)
+                                  ? 'theater'
+                                  : 'columns',
+                            },
+                            onSelectionChanged: (selection) => unawaited(
+                              ref
+                                  .read(theaterModeProvider.notifier)
+                                  .set(selection.first == 'theater'),
+                            ),
                           ),
                         ],
                         Divider(height: context.dimensions.spacingLarge),

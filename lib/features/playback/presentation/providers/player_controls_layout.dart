@@ -155,9 +155,11 @@ class TheaterModeNotifier extends Notifier<bool> {
   bool build() =>
       ref.watch(sharedPreferencesProvider).getBool(storageKey) ?? false;
 
-  Future<void> toggle() async {
-    state = !state;
-    await ref.read(sharedPreferencesProvider).setBool(storageKey, state);
+  Future<void> toggle() => set(!state);
+
+  Future<void> set(bool value) async {
+    state = value;
+    await ref.read(sharedPreferencesProvider).setBool(storageKey, value);
   }
 }
 

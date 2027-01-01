@@ -4,6 +4,7 @@
 
 - A new **Theater mode** button in the player fills the full width of the page with the video and moves tags, performers, and related scenes into the panel below. It appears on desktop, web, and tablets when the page is wide enough, and StashFlow remembers your choice.
 - In theater mode, scroll down with the mouse wheel or trackpad to bring up the details, even over the video, and scroll up to get back to it. The wheel doesn't change the volume in this mode.
+- On desktop and tablets, **Scene Details Layout** in Interface Settings sets which layout scenes open with: two columns or theater mode. It's the same choice as the player button, so changing one changes the other.
 - Hide or move the button on the **Player controls** page in Playback Settings.
 
 ## 👆 Scene Details Gestures

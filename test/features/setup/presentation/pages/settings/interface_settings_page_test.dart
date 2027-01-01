@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../support/preferences_fixture.dart';
 
+import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 import 'package:stash_app_flutter/features/setup/presentation/pages/settings/interface_settings_page.dart';
 import 'package:stash_app_flutter/features/setup/presentation/widgets/settings_page_shell.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/player_settings.dart';
@@ -124,6 +127,69 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (name, size, platform, tv, shown) in [
+    ('a tablet', const Size(800, 1200), TargetPlatform.android, false, true),
+    (
+      'a narrow desktop window',
+      const Size(500, 900),
+      TargetPlatform.linux,
+      false,
+      true,
+    ),
+    (
+      'a landscape phone',
+      const Size(900, 400),
+      TargetPlatform.android,
+      false,
+      false,
+    ),
+    ('Android TV', const Size(960, 640), TargetPlatform.android, true, false),
+  ]) {
+    testWidgets(
+      'scene details layout is ${shown ? 'offered' : 'hidden'} on $name',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await pumpTestWidget(
+          tester,
+          prefs: prefs,
+          overrides: [androidTvModeProvider.overrideWithValue(tv)],
+          child: const InterfaceSettingsPage(),
+        );
+        await tester.pumpAndSettle();
+
+        final layout = find.byKey(
+          const Key('scene-details-layout'),
+          skipOffstage: false,
+        );
+        expect(layout, shown ? findsOneWidget : findsNothing);
+        if (shown) {
+          SegmentedButton<String> button() => tester.widget(layout);
+          expect(button().selected, {'columns'});
+          await tester.ensureVisible(layout);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.descendant(of: layout, matching: find.text('Theater mode')),
+          );
+          await tester.pumpAndSettle();
+          expect(button().selected, {'theater'});
+          expect(prefs.getBool(TheaterModeNotifier.storageKey), isTrue);
+
+          // The player's button edits the same value.
+          await ProviderScope.containerOf(tester.element(layout))
+              .read(theaterModeProvider.notifier)
+              .toggle();
+          await tester.pumpAndSettle();
+          expect(button().selected, {'columns'});
+        }
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+  }
 
   testWidgets('InterfaceSettingsPage offers no list layout choices', (
     tester,

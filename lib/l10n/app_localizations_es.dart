@@ -1953,6 +1953,17 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Desplazamiento infinito';
 
   @override
+  String get settings_interface_scene_details_layout =>
+      'Diseño de los detalles de escena';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Diseño de las páginas de escena cuando hay espacio para dos columnas. El botón de modo cine del reproductor también lo cambia.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Dos columnas';
+
+  @override
   String get scene_view_mode_prompt_title => 'Elige la vista de escenas';
 
   @override

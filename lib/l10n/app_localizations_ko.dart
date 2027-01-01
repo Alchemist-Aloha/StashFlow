@@ -1874,6 +1874,16 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settings_interface_layout_tiktok => '무한 스크롤';
 
   @override
+  String get settings_interface_scene_details_layout => '장면 세부정보 레이아웃';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      '두 열을 표시할 공간이 있을 때의 장면 페이지 레이아웃입니다. 플레이어의 영화관 모드 버튼으로도 변경됩니다.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => '두 열';
+
+  @override
   String get scene_view_mode_prompt_title => '장면 보기 방식 선택';
 
   @override

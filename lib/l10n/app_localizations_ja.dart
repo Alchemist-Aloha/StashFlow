@@ -1874,6 +1874,16 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_interface_layout_tiktok => '無限スクロール';
 
   @override
+  String get settings_interface_scene_details_layout => 'シーン詳細のレイアウト';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      '2 列表示できる幅があるときのシーンページのレイアウトです。プレーヤーのシアターモードボタンでも切り替わります。';
+
+  @override
+  String get settings_interface_scene_details_two_columns => '2 列';
+
+  @override
   String get scene_view_mode_prompt_title => 'シーンの表示方法を選択';
 
   @override

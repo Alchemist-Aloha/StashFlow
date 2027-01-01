@@ -1941,6 +1941,17 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_interface_layout_tiktok => 'Endloses Scrollen';
 
   @override
+  String get settings_interface_scene_details_layout =>
+      'Layout der Szenendetails';
+
+  @override
+  String get settings_interface_scene_details_layout_subtitle =>
+      'Layout der Szenenseiten, wenn Platz für zwei Spalten ist. Die Kinomodus-Schaltfläche im Player ändert dies ebenfalls.';
+
+  @override
+  String get settings_interface_scene_details_two_columns => 'Zwei Spalten';
+
+  @override
   String get scene_view_mode_prompt_title => 'Szenenansicht wählen';
 
   @override
