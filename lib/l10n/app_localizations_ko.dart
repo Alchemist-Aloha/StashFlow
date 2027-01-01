@@ -2092,6 +2092,13 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settings_server_profile_active => '활성';
 
   @override
+  String get settings_server_timeout => '요청 시간 제한';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      '서버의 응답을 기다리는 시간입니다. 느린 서버에서 페이지를 불러오지 못하면 늘리세요.';
+
+  @override
   String get settings_server_profile_empty => '구성된 서버 프로필이 없습니다';
 
   @override
@@ -2138,6 +2145,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       '동영상 재생 중 컨트롤이 표시되는 시간입니다.';
+
+  @override
+  String get settings_playback_timeout => '스트림 시간 제한';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      '서버가 동영상 데이터를 보낼 때까지 기다리는 시간입니다. 느린 서버에서 동영상이 시작되지 않으면 늘리세요. 다음에 여는 동영상부터 적용됩니다.';
 
   @override
   String get settings_playback_swipe_seek => '스와이프 탐색 감도';

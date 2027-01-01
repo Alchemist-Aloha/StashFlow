@@ -9,6 +9,8 @@ import '../../features/playback/data/local_captions/openai_caption_client.dart';
 import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
+import '../../core/data/graphql/graphql_client.dart';
+import '../../core/data/preferences/timeout_setting.dart';
 import '../../core/data/services/server_error_logs.dart';
 import '../../core/presentation/providers/detail_strip_order.dart';
 import '../../core/utils/app_log_store.dart';
@@ -180,6 +182,15 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
       min: PlayerSettingsStore.minSwipeSeekSensitivity,
       max: PlayerSettingsStore.maxSwipeSeekSensitivity,
     ),
+    for (final timeout in const [
+      PlayerSettingsStore.networkTimeout,
+      graphqlTimeoutSetting,
+    ])
+      _int(
+        timeout.key,
+        min: TimeoutSetting.minSeconds,
+        max: TimeoutSetting.maxSeconds,
+      ),
     _bool('video_background_playback'),
     _bool('video_respect_audio_focus'),
     _bool(PlayerSettingsStore.systemMediaControlsKey),

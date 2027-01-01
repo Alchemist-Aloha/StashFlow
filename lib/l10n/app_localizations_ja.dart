@@ -2092,6 +2092,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settings_server_profile_active => '有効';
 
   @override
+  String get settings_server_timeout => 'リクエストのタイムアウト';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      'サーバーの応答を待つ時間です。低速なサーバーでページを読み込めない場合は長くしてください。';
+
+  @override
   String get settings_server_profile_empty => 'サーバープロファイルが設定されていません';
 
   @override
@@ -2138,6 +2145,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       '動画の再生中に操作ボタンを表示しておく時間です。';
+
+  @override
+  String get settings_playback_timeout => 'ストリームのタイムアウト';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      'サーバーから動画データが届くのを待つ時間です。低速なサーバーで動画が始まらない場合は長くしてください。次に開く動画から適用されます。';
 
   @override
   String get settings_playback_swipe_seek => 'スワイプシークの感度';

@@ -177,6 +177,8 @@ class _Segment {
         'audio-channels': 'mono',
         'af': 'format=format=float:srate=$_sampleRate:channels=mono',
         'keep-open': 'no',
+        // As for playback: a slow server may need more than media_kit's 5.
+        'network-timeout': '30',
       }.entries) {
         await native.setProperty(option.key, option.value);
       }

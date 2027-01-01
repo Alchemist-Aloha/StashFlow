@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
@@ -13,6 +14,7 @@ import 'graphql_exception.dart';
 import 'http_client_factory.dart';
 import 'server_endpoint.dart';
 import '../preferences/shared_preferences_provider.dart';
+import '../preferences/timeout_setting.dart';
 import '../../domain/entities/server_profile.dart';
 import '../server_profiles/server_profiles_provider.dart';
 import '../server_profiles/profile_credentials_provider.dart';
@@ -22,7 +24,13 @@ export 'server_endpoint.dart';
 
 part 'graphql_client.g.dart';
 
-const graphqlRequestTimeout = Duration(seconds: 15);
+const graphqlTimeoutSetting = TimeoutSetting(
+  'graphql_request_timeout_seconds',
+  15,
+);
+
+Duration graphqlRequestTimeout(SharedPreferencesWithCache prefs) =>
+    Duration(seconds: graphqlTimeoutSetting.read(prefs));
 
 /// The normalized cache store used by the active GraphQL client.
 final graphqlCacheStoreProvider = Provider<Store>((ref) => InMemoryStore());
@@ -67,6 +75,7 @@ Future<GraphQLClient> profileGraphqlClient(
   Ref ref,
   ServerProfile profile,
 ) async {
+  final prefs = ref.read(sharedPreferencesProvider);
   final url = normalizeGraphqlServerUrl(profile.baseUrl);
   if (url.isEmpty) {
     throw const GraphQLConnectionFailure(GraphQLFailureKind.configuration);
@@ -135,7 +144,10 @@ Future<GraphQLClient> profileGraphqlClient(
   final HttpLink httpLink = HttpLink(
     endpoint.toString(),
     defaultHeaders: headers,
-    httpClient: GraphqlDeadlineClient(httpClient, graphqlRequestTimeout),
+    httpClient: GraphqlDeadlineClient(
+      httpClient,
+      () => graphqlRequestTimeout(prefs),
+    ),
   );
 
   return GraphQLClient(
@@ -159,7 +171,7 @@ class GraphqlClient extends _$GraphqlClient {
             'http://localhost',
             httpClient: GraphqlDeadlineClient(
               http.Client(),
-              graphqlRequestTimeout,
+              () => const Duration(seconds: 15),
             ),
           ),
           cache: GraphQLCache(),
@@ -169,6 +181,7 @@ class GraphqlClient extends _$GraphqlClient {
       throw const GraphQLConnectionFailure(GraphQLFailureKind.configuration);
     }
 
+    final prefs = ref.read(sharedPreferencesProvider);
     final profile = ref.watch(activeProfileProvider);
     // Cookie rotations must not recreate the query manager or reset watchers.
     final authState = ref.watch(
@@ -217,7 +230,10 @@ class GraphqlClient extends _$GraphqlClient {
     final HttpLink httpLink = HttpLink(
       url,
       defaultHeaders: headers,
-      httpClient: GraphqlDeadlineClient(httpClient, graphqlRequestTimeout),
+      httpClient: GraphqlDeadlineClient(
+        httpClient,
+        () => graphqlRequestTimeout(prefs),
+      ),
     );
 
     return GraphQLClient(

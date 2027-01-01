@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/data/preferences/timeout_setting.dart';
 import '../../data/repositories/player_mpv_properties_stub.dart'
     if (dart.library.io) '../../data/repositories/player_mpv_properties_native.dart';
 
@@ -189,6 +190,14 @@ class PlayerSettingsStore {
     'cache-secs',
   };
 
+  /// How long mpv waits for a silent server. media_kit's 5 seconds are too short
+  /// for one that must first wake a disk or find the file. It stays for the
+  /// whole file: mpv reads it only when it opens a stream.
+  static const networkTimeout = TimeoutSetting(
+    'video_network_timeout_seconds',
+    30,
+  );
+
   /// Parses a flat mpv.conf subset. Duplicate options use the last value.
   /// Profiles, includes, scripts and app-owned options are intentionally rejected.
   static Map<String, String> parseMpvConf(String text) {
@@ -285,9 +294,10 @@ class PlayerSettingsStore {
 
   /// Apply once after attaching a new controller and before opening media.
   Future<void> applyMpvProperties(Player player) async {
-    final options = loadMpvProperties();
-    if (options.isEmpty) return;
-    await applyPlayerMpvProperties(player.platform, options);
+    await applyPlayerMpvProperties(player.platform, {
+      'network-timeout': '${networkTimeout.read(prefs)}',
+      ...loadMpvProperties(),
+    });
   }
 
   /// Limits how far a paused [player] downloads ahead of being shown.

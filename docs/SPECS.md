@@ -1157,12 +1157,21 @@ Direct streams start through a relay on the device's loopback address
 (`stream_relay_io.dart`), because mpv opens a file with several requests in a
 row, each on a new connection. The relay requests the start and the last 128 KB
 at once, reuses connections, and keeps up to about 4 MB of the start. It only
-serves requests made in the first 15 seconds. Later seeks, and any answer other
-than a normal partial response, are redirected to the original address, so
-errors and session recovery behave as without it. Its address holds an
-unguessable token, ends with the player's media, and must never appear in player
-state, logs or cast requests. iOS, where suspended apps lose listening sockets,
+serves requests made until 15 seconds after the server's first answer. Later
+seeks, and any answer other than a normal partial response, are redirected to
+the original address, so errors and session recovery behave as without it. Its
+address holds an unguessable token, ends with the player's media, and must never
+appear in player state, logs or cast requests. iOS, where suspended apps lose listening sockets,
 and the web open the original address.
+
+Native players wait 30 seconds for a silent server (mpv `network-timeout`)
+by default instead of media_kit's 5, so one that must wake a disk or find the file can
+still start. mpv reads the option only when it opens a stream, so the value also
+applies to connections that stall during playback. The Stream timeout slider in
+Playback Settings changes it from 5 to 120 seconds in five-second steps
+(`video_network_timeout_seconds`, included in configuration backups) for players
+opened afterwards. It is not offered on the web. Image clips still give up after
+12 seconds, and the caption decoder always uses 30.
 
 The optional video debug overlay groups stream, active decoder/output, and
 performance diagnostics in a bounded, scrollable panel. It follows controls
@@ -1824,9 +1833,11 @@ server request. A rejected replay clears the session rather than leaving a
 cookie available to later requests. Native playback uses the cookie scoped to
 the actual media URL, including its path. Saved-profile connection checks read
 only the credentials used by that profile's auth mode.
-GraphQL HTTP requests have a 15-second deadline covering session recovery and
-response transfer. Applying scraped scene data and deleting scenes allow 60
-seconds for cover uploads, file removal and server processing. The deduplicator
+GraphQL HTTP requests have a deadline covering session recovery and response
+transfer: 15 seconds by default, or 5 to 120 from the Request timeout slider in
+Server Settings (`graphql_request_timeout_seconds`, for all profiles, included
+in configuration backups). It is read for each request. Applying scraped scene
+data and deleting scenes allow at least 60 seconds for cover uploads, file removal and server processing. The deduplicator
 deletes its selection in one all-or-nothing request, then reloads and keeps
 scenes that still exist selected. While saving, Scene Tagger locks that scene's
 selection, Skip and Apply actions. A failed save keeps the match for manual retry.

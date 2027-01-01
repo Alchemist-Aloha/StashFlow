@@ -2172,6 +2172,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settings_server_profile_active => 'Aktiv';
 
   @override
+  String get settings_server_timeout => 'Zeitlimit für Anfragen';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      'Wie lange auf eine Antwort des Servers gewartet wird. Erhöhen, wenn Seiten bei einem langsamen Server nicht laden.';
+
+  @override
   String get settings_server_profile_empty =>
       'Keine Serverprofile konfiguriert';
 
@@ -2227,6 +2234,13 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       'Wie lange die Steuerung während der Videowiedergabe sichtbar bleibt.';
+
+  @override
+  String get settings_playback_timeout => 'Zeitlimit für Streams';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      'Wie lange auf Videodaten vom Server gewartet wird. Erhöhen, wenn Videos bei einem langsamen Server nicht starten. Gilt ab dem nächsten geöffneten Video.';
 
   @override
   String get settings_playback_swipe_seek =>

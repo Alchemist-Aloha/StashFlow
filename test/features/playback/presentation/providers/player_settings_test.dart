@@ -363,11 +363,13 @@ void main() {
         final native = _RecordingNativePlayer();
         final player = _TestPlayer(native);
         await store.applyMpvProperties(player);
-        expect(native.properties, isEmpty);
+        expect(native.properties, {'network-timeout': '30'});
+        await store.prefs.setInt(PlayerSettingsStore.networkTimeout.key, 60);
         await store.saveMpvOption('interpolation', 'yes');
         await store.saveMpvConf('tscale=linear');
         await store.applyMpvProperties(player);
         expect(native.properties, {
+          'network-timeout': '60',
           'interpolation': 'yes',
           'tscale': 'linear',
           'video-sync': 'display-resample',

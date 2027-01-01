@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:graphql/client.dart' show Context, HttpLinkHeaders;
 import 'package:http/http.dart' as http;
@@ -18,15 +19,17 @@ class GraphqlDeadlineClient extends http.BaseClient {
   GraphqlDeadlineClient(this._client, this._deadline);
 
   final http.Client _client;
-  final Duration _deadline;
+
+  /// Read for each request, so a changed setting needs no new client.
+  final Duration Function() _deadline;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final original = request as http.Request;
     final abort = Completer<void>();
     final deadline = original.headers.remove(_slowMutation) == '1'
-        ? const Duration(minutes: 1)
-        : _deadline;
+        ? Duration(seconds: max(60, _deadline().inSeconds))
+        : _deadline();
     final timer = Timer(deadline, abort.complete);
     TimeoutException timedOut() =>
         TimeoutException('GraphQL request timed out', deadline);

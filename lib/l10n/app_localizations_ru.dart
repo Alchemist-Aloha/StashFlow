@@ -2166,6 +2166,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settings_server_profile_active => 'Активен';
 
   @override
+  String get settings_server_timeout => 'Время ожидания запроса';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      'Сколько ждать ответа сервера. Увеличьте, если страницы не загружаются с медленного сервера.';
+
+  @override
   String get settings_server_profile_empty => 'Серверные профили не настроены';
 
   @override
@@ -2220,6 +2227,13 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       'Как долго элементы управления видны во время воспроизведения видео.';
+
+  @override
+  String get settings_playback_timeout => 'Время ожидания потока';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      'Сколько ждать видеоданных от сервера. Увеличьте, если видео не запускается с медленного сервера. Применяется к следующему открытому видео.';
 
   @override
   String get settings_playback_swipe_seek =>

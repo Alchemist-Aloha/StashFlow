@@ -2067,6 +2067,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settings_server_profile_active => '激活';
 
   @override
+  String get settings_server_timeout => '请求超时';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      '等待服务器响应的时间。如果服务器较慢导致页面无法加载，请调高此值。';
+
+  @override
   String get settings_server_profile_empty => '未配置服务器配置文件';
 
   @override
@@ -2112,6 +2119,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
+
+  @override
+  String get settings_playback_timeout => '视频流超时';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      '等待服务器发送视频数据的时间。如果服务器较慢导致视频无法开始播放，请调高此值。从下一个打开的视频起生效。';
 
   @override
   String get settings_playback_swipe_seek => '滑动跳转灵敏度';
@@ -6392,6 +6406,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get settings_server_profile_active => '激活';
 
   @override
+  String get settings_server_timeout => '请求超时';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      '等待服务器响应的时间。如果服务器较慢导致页面无法加载，请调高此值。';
+
+  @override
   String get settings_server_profile_empty => '未配置服务器配置文件';
 
   @override
@@ -6437,6 +6458,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settings_playback_controls_auto_hide_subtitle => '视频播放时控件保持可见的时长。';
+
+  @override
+  String get settings_playback_timeout => '视频流超时';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      '等待服务器发送视频数据的时间。如果服务器较慢导致视频无法开始播放，请调高此值。从下一个打开的视频起生效。';
 
   @override
   String get settings_playback_swipe_seek => '滑动跳转灵敏度';
@@ -10720,6 +10748,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get settings_server_profile_active => '使用中';
 
   @override
+  String get settings_server_timeout => '請求逾時';
+
+  @override
+  String get settings_server_timeout_subtitle =>
+      '等待伺服器回應的時間。如果伺服器較慢導致頁面無法載入，請調高此值。';
+
+  @override
   String get settings_server_profile_empty => '未設定伺服器設定檔';
 
   @override
@@ -10766,6 +10801,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settings_playback_controls_auto_hide_subtitle =>
       '影片播放時控制項保持顯示的時間。';
+
+  @override
+  String get settings_playback_timeout => '影片串流逾時';
+
+  @override
+  String get settings_playback_timeout_subtitle =>
+      '等待伺服器傳送影片資料的時間。如果伺服器較慢導致影片無法開始播放，請調高此值。從下一個開啟的影片起生效。';
 
   @override
   String get settings_playback_swipe_seek => '滑動跳轉靈敏度';

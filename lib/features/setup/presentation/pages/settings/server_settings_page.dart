@@ -32,6 +32,7 @@ import 'package:stash_app_flutter/features/tags/presentation/providers/tag_list_
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../widgets/settings_page_shell.dart';
+import '../../widgets/timeout_slider.dart';
 import '../../../../../core/domain/entities/server_profile.dart';
 
 class ServerSettingsPage extends ConsumerStatefulWidget {
@@ -132,8 +133,20 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
               scrollable: false,
               padding: EdgeInsets.all(context.dimensions.spacingMedium),
               child: ListView.builder(
-                itemCount: profiles.length,
+                // Keeps the slider clear of the floating button.
+                padding: const EdgeInsets.only(bottom: 88),
+                itemCount: profiles.length + 1,
                 itemBuilder: (context, index) {
+                  if (index == profiles.length) {
+                    return SettingsPanelCard(
+                      child: TimeoutSlider(
+                        key: const Key('graphql-timeout-slider'),
+                        setting: graphqlTimeoutSetting,
+                        title: l10n.settings_server_timeout,
+                        subtitle: l10n.settings_server_timeout_subtitle,
+                      ),
+                    );
+                  }
                   final profile = profiles[index];
                   return ServerProfileCard(
                     profile: profile,

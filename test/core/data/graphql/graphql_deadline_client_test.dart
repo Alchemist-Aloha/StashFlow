@@ -4,7 +4,6 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:graphql/client.dart';
 import 'package:http/http.dart' as http;
-import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_deadline_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_exception.dart';
 import 'package:stash_app_flutter/core/domain/entities/scraped/scraped_scene.dart';
@@ -53,7 +52,7 @@ void main() {
                 'http://localhost/graphql',
                 httpClient: GraphqlDeadlineClient(
                   transport,
-                  graphqlRequestTimeout,
+                  () => const Duration(seconds: 15),
                 ),
               ),
               cache: GraphQLCache(),
@@ -130,7 +129,7 @@ void main() {
               'http://localhost/graphql',
               httpClient: GraphqlDeadlineClient(
                 transport,
-                graphqlRequestTimeout,
+                () => const Duration(seconds: 15),
               ),
             ),
             cache: GraphQLCache(),
@@ -157,5 +156,37 @@ void main() {
         });
       },
     );
+  }
+
+  for (final (setting, headers, expected) in [
+    (40, <String, String>{}, 40),
+    (40, {'x-stashflow-slow-mutation': '1'}, 60),
+    (90, {'x-stashflow-slow-mutation': '1'}, 90),
+  ]) {
+    test('a changed limit of $setting aborts after $expected seconds', () {
+      fakeAsync((clock) {
+        var seconds = 15;
+        var aborted = false;
+        final client = GraphqlDeadlineClient(
+          _Transport((request) async {
+            await request.abortTrigger;
+            aborted = true;
+            throw http.RequestAbortedException(request.url);
+          }),
+          () => Duration(seconds: seconds),
+        );
+        seconds = setting;
+        client
+            .send(
+              http.Request('POST', Uri.parse('http://localhost/graphql'))
+                ..headers.addAll(headers),
+            )
+            .ignore();
+        clock.elapse(Duration(seconds: expected - 1));
+        expect(aborted, isFalse);
+        clock.elapse(const Duration(seconds: 1));
+        expect(aborted, isTrue);
+      });
+    });
   }
 }

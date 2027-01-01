@@ -112,6 +112,17 @@ void main() {
     expect(response.headers.value('Location'), origin());
   });
 
+  test('waits for a server that answers after the start-up window', () async {
+    respond = (request, from) async {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await partial(request, from);
+    };
+    final opened = await open(startup: const Duration(milliseconds: 100));
+    final response = await ask(opened.url, 0);
+    expect(response.statusCode, 206);
+    expect(await read(response), file);
+  });
+
   for (final (name, answer) in [
     ('refuses', (HttpResponse r) => r.statusCode = 401),
     ('ignores ranges', (HttpResponse r) => r.statusCode = 200),

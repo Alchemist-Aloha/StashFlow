@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
+import '../preferences/shared_preferences_provider.dart';
 import '../server_profiles/server_profiles_provider.dart';
 import 'http_client_factory.dart';
 import 'graphql_client.dart';
@@ -97,7 +98,7 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
             http.Request('GET', probe),
             previousCookie: previousCookie,
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(graphqlRequestTimeout(ref.read(sharedPreferencesProvider)));
       await response.stream.listen(null).cancel();
       final mediaUri = service.endpointFor(uri);
       final cookie = await service.cookieHeaderFor(requestUri: mediaUri);

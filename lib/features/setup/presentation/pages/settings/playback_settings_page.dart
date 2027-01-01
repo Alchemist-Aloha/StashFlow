@@ -16,6 +16,7 @@ import 'package:stash_app_flutter/features/playback/presentation/providers/playe
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
 
 import '../../widgets/settings_page_shell.dart';
+import '../../widgets/timeout_slider.dart';
 import '../../widgets/local_caption_settings_section.dart';
 
 /// Persistent playback preferences, including native mpv output and decoding.
@@ -515,6 +516,13 @@ class _PlaybackSettingsPageState extends ConsumerState<PlaybackSettingsPage> {
                 (value, labels[value]!),
             ],
             onChanged: (value) => _saveMpvSettings(hwdec: value),
+          ),
+          Divider(height: context.dimensions.spacingLarge),
+          TimeoutSlider(
+            key: const Key('stream-timeout-slider'),
+            setting: PlayerSettingsStore.networkTimeout,
+            title: l10n.settings_playback_timeout,
+            subtitle: l10n.settings_playback_timeout_subtitle,
           ),
         ],
       ),

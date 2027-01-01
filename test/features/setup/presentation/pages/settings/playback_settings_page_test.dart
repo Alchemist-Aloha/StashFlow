@@ -667,6 +667,26 @@ void main() {
     expect(container.read(playerStateProvider).resumePlayPosition, isFalse);
   });
 
+  testWidgets('stream timeout defaults to 30 seconds and is saved', (
+    tester,
+  ) async {
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      child: const PlaybackSettingsPage(),
+    );
+    await tester.pumpAndSettle();
+    final setting = find.byKey(const Key('stream-timeout-slider'));
+    final slider = find.descendant(of: setting, matching: find.byType(Slider));
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(slider).value, 30);
+    await tester.drag(slider, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getInt(PlayerSettingsStore.networkTimeout.key), 120);
+  });
+
   testWidgets('swipe seek sensitivity is saved', (tester) async {
     await pumpTestWidget(
       tester,

@@ -19,9 +19,9 @@ export 'stream_relay_stub.dart' show RelayedStream;
 /// relay connects twice at once, reuses connections and answers a return to the
 /// start from what it already received.
 ///
-/// It only helps a file start. Requests after [startup], such as seeks, and
-/// anything the server answers unexpectedly, are redirected to [url], which
-/// then behaves as without it.
+/// It only helps a file start. Requests later than [startup] after the server's
+/// first answer, such as seeks, and anything the server answers unexpectedly,
+/// are redirected to [url], which then behaves as without it.
 ///
 /// Null when the platform cannot use it. iOS closes listening sockets of
 /// suspended apps, which would strand a paused video.
@@ -199,26 +199,22 @@ class _Source implements RelayedStream {
     this._client,
     this._uri,
     this._headers, {
-    required Duration startup,
+    required this._startup,
     required this.url,
     required this._onClose,
-  }) {
-    _release = Timer(startup, () {
-      _starting = false;
-      if (_headReaders == 0) unawaited(_head.then((head) => head?.cancel()));
-    });
-  }
+  });
 
   final HttpClient _client;
   final Uri _uri;
   final Map<String, String> _headers;
+  final Duration _startup;
   final void Function() _onClose;
   @override
   final String url;
 
   late final Future<_Body?> _head = _fetch('bytes=0-');
   late final Future<({int start, Uint8List bytes})?> _tail = _fetchTail();
-  late final Timer _release;
+  Timer? _release;
   final _clients = <_Client>{};
   bool _starting = true;
 
@@ -228,7 +224,16 @@ class _Source implements RelayedStream {
 
   /// Begins both requests before the player asks.
   void start() {
-    _head.ignore();
+    // Counts from the answer, which a slow server may take long to give.
+    unawaited(
+      _head.then((head) {
+        if (_closed) return;
+        _release = Timer(_startup, () {
+          _starting = false;
+          if (_headReaders == 0) head?.cancel();
+        });
+      }),
+    );
     _tail.ignore();
   }
 
@@ -356,7 +361,7 @@ class _Source implements RelayedStream {
   void close() {
     if (_closed) return;
     _closed = true;
-    _release.cancel();
+    _release?.cancel();
     _onClose();
     for (final client in [..._clients]) {
       client.abort();

@@ -6,7 +6,10 @@ import 'package:graphql/client.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_mode.dart';
 import 'package:stash_app_flutter/core/data/auth/auth_provider.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
+import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/data/server_profiles/server_profiles_provider.dart';
+
+import '../../../support/preferences_fixture.dart';
 
 class MockAuthProvider extends AuthProvider {
   MockAuthProvider(this._state);
@@ -17,10 +20,27 @@ class MockAuthProvider extends AuthProvider {
 }
 
 void main() {
+  late SharedPreferencesWithCache prefs;
+
+  setUp(() async {
+    seedPreferences({});
+    prefs = await openPreferences();
+  });
+
+  test('request timeout defaults to 15 seconds and can be changed', () async {
+    Duration timeout() => graphqlRequestTimeout(prefs);
+    expect(timeout(), const Duration(seconds: 15));
+    await prefs.setInt(graphqlTimeoutSetting.key, 60);
+    expect(timeout(), const Duration(seconds: 60));
+    await prefs.setInt(graphqlTimeoutSetting.key, 0);
+    expect(timeout(), const Duration(seconds: 15));
+  });
+
   group('GraphqlClient', () {
     test('injects Basic Authorization header when mode is basic', () {
       final container = ProviderContainer(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           serverUrlProvider.overrideWithValue('http://localhost/graphql'),
           serverApiKeyProvider.overrideWithValue(''),
           activeProfileProvider.overrideWithValue(null),
@@ -47,6 +67,7 @@ void main() {
     test('injects Bearer Authorization header when mode is bearer', () {
       final container = ProviderContainer(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           serverUrlProvider.overrideWithValue('http://localhost/graphql'),
           serverApiKeyProvider.overrideWithValue('some-token'),
           activeProfileProvider.overrideWithValue(null),

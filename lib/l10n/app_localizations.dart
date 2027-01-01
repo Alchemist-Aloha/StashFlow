@@ -3795,6 +3795,18 @@ abstract class AppLocalizations {
   /// **'Active'**
   String get settings_server_profile_active;
 
+  /// No description provided for @settings_server_timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Request timeout'**
+  String get settings_server_timeout;
+
+  /// No description provided for @settings_server_timeout_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How long to wait for the server to answer. Raise it if pages fail to load on a slow server.'**
+  String get settings_server_timeout_subtitle;
+
   /// No description provided for @settings_server_profile_empty.
   ///
   /// In en, this message translates to:
@@ -3884,6 +3896,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'How long controls stay visible while a video plays.'**
   String get settings_playback_controls_auto_hide_subtitle;
+
+  /// No description provided for @settings_playback_timeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Stream timeout'**
+  String get settings_playback_timeout;
+
+  /// No description provided for @settings_playback_timeout_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How long to wait for the server to send video data. Raise it if videos fail to start on a slow server. Applies to the next video opened.'**
+  String get settings_playback_timeout_subtitle;
 
   /// No description provided for @settings_playback_swipe_seek.
   ///
