@@ -12,6 +12,7 @@ enum PlayerControlButton {
   volume,
   cast,
   pip,
+  theater,
   fullscreen,
   rating,
   oCount,
@@ -70,15 +71,16 @@ class PlayerControlsLayoutNotifier extends Notifier<List<PlayerControlItem>> {
 
   List<PlayerControlItem> defaults() => [
     for (final button in PlayerControlButton.values)
-      PlayerControlItem(
-        button,
-        visible: fullscreen || !_fullscreenOnly.contains(button),
-        placement:
-            button == PlayerControlButton.playlist ||
-                _fullscreenOnly.contains(button)
-            ? PlayerControlPlacement.topRight
-            : PlayerControlPlacement.bottom,
-      ),
+      if (!fullscreen || button != PlayerControlButton.theater)
+        PlayerControlItem(
+          button,
+          visible: fullscreen || !_fullscreenOnly.contains(button),
+          placement:
+              button == PlayerControlButton.playlist ||
+                  _fullscreenOnly.contains(button)
+              ? PlayerControlPlacement.topRight
+              : PlayerControlPlacement.bottom,
+        ),
   ];
 
   @override
@@ -143,6 +145,25 @@ final fullscreenPlayerControlsLayoutProvider =
     NotifierProvider<PlayerControlsLayoutNotifier, List<PlayerControlItem>>(
       () => PlayerControlsLayoutNotifier(fullscreen: true),
     );
+
+/// Whether wide scene pages show the video across the full width, with all
+/// content in the panel below it, instead of beside a related column.
+class TheaterModeNotifier extends Notifier<bool> {
+  static const storageKey = 'video_theater_mode';
+
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider).getBool(storageKey) ?? false;
+
+  Future<void> toggle() async {
+    state = !state;
+    await ref.read(sharedPreferencesProvider).setBool(storageKey, state);
+  }
+}
+
+final theaterModeProvider = NotifierProvider<TheaterModeNotifier, bool>(
+  TheaterModeNotifier.new,
+);
 
 /// The layout provider for the given player mode.
 NotifierProvider<PlayerControlsLayoutNotifier, List<PlayerControlItem>>

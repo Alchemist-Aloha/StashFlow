@@ -2426,6 +2426,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get player_control_playlist => 'Lista de reproducción';
 
   @override
+  String get player_control_theater => 'Modo cine';
+
+  @override
+  String get scene_details_pull_fullscreen => 'Desliza para pantalla completa';
+
+  @override
+  String get scene_details_release_fullscreen =>
+      'Suelta para pantalla completa';
+
+  @override
   String get player_control_volume => 'Volumen';
 
   @override

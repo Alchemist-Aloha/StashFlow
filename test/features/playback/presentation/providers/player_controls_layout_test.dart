@@ -79,7 +79,7 @@ void main() {
       container
           .read(fullscreenPlayerControlsLayoutProvider)
           .map((i) => i.button),
-      PlayerControlButton.values,
+      PlayerControlButton.values.where((b) => b != PlayerControlButton.theater),
     );
   });
 
@@ -89,7 +89,7 @@ void main() {
       inlinePlayerControlsLayoutProvider.notifier,
     );
 
-    await notifier.reorder(6, 0);
+    await notifier.reorder(7, 0);
     await notifier.update(
       container
           .read(inlinePlayerControlsLayoutProvider)

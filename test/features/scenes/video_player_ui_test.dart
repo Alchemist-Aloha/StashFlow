@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,7 +35,9 @@ import 'package:stash_app_flutter/features/scenes/presentation/widgets/scene_str
 import 'package:stash_app_flutter/features/scenes/presentation/providers/entity_media_filter_scope.dart';
 import 'package:stash_app_flutter/features/scenes/presentation/providers/scene_list_provider.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/playback_queue_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/providers/player_controls_layout.dart';
 import 'package:stash_app_flutter/features/playback/presentation/providers/video_player_provider.dart';
+import 'package:stash_app_flutter/features/playback/presentation/widgets/video_controls/player_gesture_feedback.dart';
 import 'package:stash_app_flutter/l10n/app_localizations.dart';
 
 import '../../helpers/test_helpers.dart';
@@ -687,6 +690,135 @@ void main() {
     );
   });
 
+  for (final (name, width, height) in [
+    ('16:9', 1920, 1080),
+    ('4:3', 640, 480),
+    ('21:9', 2560, 1080),
+    ('square', 1080, 1080),
+    ('vertical', 720, 1280),
+  ]) {
+    testWidgets('theater mode fits a $name video and scrolls its panel', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1200, 700);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final mockRepo = MockGraphQLSceneRepository()
+        ..withData([
+          testScene.copyWith(
+            details: List.filled(60, 'Line').join('\n'),
+            tagIds: [for (var i = 0; i < 60; i++) 't$i'],
+            tagNames: [for (var i = 0; i < 60; i++) 'Tag number $i'],
+            files: [
+              SceneFile(
+                format: null,
+                width: width,
+                height: height,
+                videoCodec: null,
+                audioCodec: null,
+                bitRate: null,
+                duration: null,
+                frameRate: null,
+              ),
+            ],
+          ),
+        ]);
+      await pumpTestWidget(
+        tester,
+        prefs: prefs,
+        overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+        child: SceneDetailsPage(sceneId: testScene.id),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      final video = find.byType(SceneVideoPlayer);
+      final panel = find.byKey(const Key('scene_details_panel'));
+      final handle = find.byKey(const Key('scene_panel_handle'));
+      final player = tester.state(video);
+      double top() => tester.getTopLeft(panel).dy;
+      expect(tester.getSize(video).width, lessThan(800));
+
+      tester.widget<SceneVideoPlayer>(video).onTheaterToggle!();
+      await tester.pumpAndSettle();
+      expect(prefs.getBool(TheaterModeNotifier.storageKey), isTrue);
+      expect(find.byType(VerticalDivider), findsNothing);
+      expect(tester.state(video), same(player));
+      expect(tester.getSize(video).width, 1200);
+      expect(tester.getSize(panel).width, 1200);
+      final resting = top();
+      expect(resting, closeTo(tester.getSize(video).height, 0.5));
+      expect(resting, inInclusiveRange(560, 680));
+
+      final content = find
+          .descendant(of: panel, matching: find.byType(Scrollable))
+          .first;
+      double scrolled() =>
+          tester.state<ScrollableState>(content).position.pixels;
+      Future<void> wheel(Offset at, double dy) async {
+        await tester.sendEventToBinding(
+          PointerScrollEvent(position: at, scrollDelta: Offset(0, dy)),
+        );
+        await tester.pump();
+      }
+
+      // Down raises the panel from the video and the panel, then scrolls.
+      await wheel(const Offset(600, 200), 100);
+      expect(top(), closeTo(resting - 100, 0.5));
+      await wheel(Offset(600, top() + 60), 100);
+      expect(top(), closeTo(resting - 200, 0.5));
+      expect(scrolled(), 0);
+      await wheel(const Offset(600, 690), 1000);
+      expect(top(), closeTo(84, 0.5));
+      await wheel(const Offset(600, 600), 100);
+      expect(scrolled(), greaterThan(0));
+      expect(top(), closeTo(84, 0.5));
+
+      // Up scrolls back first, then lowers the panel.
+      await wheel(const Offset(600, 600), -100);
+      expect(scrolled(), 0);
+      expect(top(), closeTo(84, 0.5));
+      await wheel(const Offset(600, 600), -1000);
+      expect(top(), closeTo(resting, 0.5));
+
+      // A trackpad swipe raises the panel without scrolling the content.
+      final trackpad = await tester.createGesture(
+        kind: PointerDeviceKind.trackpad,
+      );
+      final start = Offset(600, resting + 10);
+      await trackpad.panZoomStart(start);
+      for (var i = 1; i <= 10; i++) {
+        await trackpad.panZoomUpdate(start, pan: Offset(0, -20.0 * i));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await trackpad.panZoomEnd();
+      await tester.pumpAndSettle();
+      expect(top(), inExclusiveRange(resting - 220, resting - 100));
+      expect(scrolled(), 0);
+
+      // The handle raises and lowers the panel, by click or keyboard.
+      await tester.tap(handle);
+      await tester.pumpAndSettle();
+      expect(top(), closeTo(84, 0.5));
+      Focus.of(tester.element(handle)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(top(), closeTo(resting, 0.5));
+
+      // Narrow pages ignore the mode and cannot toggle it.
+      tester.view.physicalSize = const Size(700, 700);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SceneVideoPlayer>(video).onTheaterToggle, isNull);
+      tester.view.physicalSize = const Size(1200, 700);
+      await tester.pumpAndSettle();
+      tester.widget<SceneVideoPlayer>(video).onTheaterToggle!();
+      await tester.pumpAndSettle();
+      expect(find.byType(VerticalDivider), findsOneWidget);
+      expect(tester.state(video), same(player));
+    });
+  }
+
   testWidgets(
     'SceneDetailsPage panel content scrolls before moving the panel',
     (tester) async {
@@ -831,10 +963,86 @@ void main() {
       expect(tester.getTopLeft(panel).dy, closeTo(restingTop, 0.5));
       expect(player.fullscreen, isFalse);
 
-      await tester.dragFrom(grip, const Offset(0, 120));
+      // The hint names the action once letting go would trigger it.
+      bool hinted() => tester
+          .widget<PlayerGestureFeedback>(
+            find.byKey(const Key('scene_pull_hint')),
+          )
+          .visible;
+      final haptics = <Object?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method == 'HapticFeedback.vibrate') {
+            haptics.add(call.arguments);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      expect(hinted(), isFalse);
+      final pull = await tester.startGesture(grip);
+      await pull.moveBy(const Offset(0, 40));
+      await pull.moveBy(const Offset(0, 10));
       await tester.pump();
+      expect(hinted(), isTrue);
+      expect(find.text('Pull for fullscreen'), findsOneWidget);
+      expect(haptics, isEmpty);
+      await pull.moveBy(const Offset(0, 60));
+      await tester.pump();
+      expect(find.text('Release for fullscreen'), findsOneWidget);
+      expect(haptics, hasLength(1));
+      await pull.up();
+      await tester.pump();
+      expect(hinted(), isFalse);
       expect(player.fullscreen, isTrue);
       expect(player.startedScene?.id, active ? null : testScene.id);
+    });
+
+    testWidgets('a quick flick down enters fullscreen (active: $active)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(400, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      final player = _MarkerPlayerState(active ? testScene : null);
+      await pumpTestWidget(
+        tester,
+        prefs: prefs,
+        overrides: [
+          sceneRepositoryProvider.overrideWithValue(
+            MockGraphQLSceneRepository()..withData([testScene]),
+          ),
+          playerStateProvider.overrideWith(() => player),
+        ],
+        child: SceneDetailsPage(sceneId: testScene.id),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final grip =
+          tester.getRect(find.byType(SceneVideoPlayer)).center +
+          const Offset(120, -40);
+      final panel = find.byKey(const Key('scene_details_panel'));
+      final restingTop = tester.getTopLeft(panel).dy;
+
+      // Lowering a raised panel with a flick is not a pull.
+      await tester.tap(find.byKey(const Key('scene_panel_handle')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(panel).dy, closeTo(120, 0.5));
+      await tester.flingFrom(const Offset(320, 60), const Offset(0, 50), 1500);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.getTopLeft(panel).dy, closeTo(restingTop, 0.5));
+      expect(player.fullscreen, isFalse);
+
+      await tester.flingFrom(grip, const Offset(0, 50), 1500);
+      await tester.pump();
+      expect(player.fullscreen, isTrue);
     });
   }
 

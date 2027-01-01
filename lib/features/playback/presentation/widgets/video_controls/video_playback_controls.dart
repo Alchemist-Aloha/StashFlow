@@ -231,6 +231,7 @@ class VideoPlaybackControls extends ConsumerWidget {
     this.placement = PlayerControlPlacement.bottom,
     this.onPlaylist,
     this.onRandomScene,
+    this.onTheaterToggle,
   });
 
   final VideoController controller;
@@ -253,6 +254,9 @@ class VideoPlaybackControls extends ConsumerWidget {
   final PlayerControlPlacement placement;
   final VoidCallback? onPlaylist;
   final VoidCallback? onRandomScene;
+
+  /// Null where the host has no theater layout, which hides the button.
+  final VoidCallback? onTheaterToggle;
 
   static const _playbackSpeeds = <double>[
     0.25,
@@ -492,6 +496,23 @@ class VideoPlaybackControls extends ConsumerWidget {
             await ref
                 .read(playerStateProvider.notifier)
                 .requestEnterPip(aspectRatio: r);
+            onInteract();
+          },
+        );
+      case PlayerControlButton.theater:
+        if (isFullScreen || onTheaterToggle == null) return null;
+        final theater = ref.watch(theaterModeProvider);
+        return IconButton(
+          key: const Key('video_theater_button'),
+          tooltip: context.l10n.player_control_theater,
+          isSelected: theater,
+          style: playerOverlayButtonStyle(context),
+          icon: Icon(
+            theater ? Icons.width_normal_rounded : Icons.width_full_rounded,
+            size: controlIconSize,
+          ),
+          onPressed: () {
+            onTheaterToggle!();
             onInteract();
           },
         );

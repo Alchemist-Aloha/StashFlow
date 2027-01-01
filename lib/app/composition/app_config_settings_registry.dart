@@ -167,6 +167,7 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
     _bool('video_use_double_tap_seek'),
     _jsonString(PlayerControlsLayoutNotifier.inlineKey, expectList: true),
     _jsonString(PlayerControlsLayoutNotifier.fullscreenKey, expectList: true),
+    _bool(TheaterModeNotifier.storageKey),
     _string(defaultStreamSourceKey, allowed: streamSourceKinds.toSet()),
     _string(
       defaultStreamResolutionKey,

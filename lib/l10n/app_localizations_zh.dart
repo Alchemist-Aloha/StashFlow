@@ -2275,6 +2275,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get player_control_playlist => '播放列表';
 
   @override
+  String get player_control_theater => '影院模式';
+
+  @override
+  String get scene_details_pull_fullscreen => '下拉进入全屏';
+
+  @override
+  String get scene_details_release_fullscreen => '松开进入全屏';
+
+  @override
   String get player_control_volume => '音量';
 
   @override
@@ -6612,6 +6621,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get player_control_playlist => '播放列表';
+
+  @override
+  String get player_control_theater => '影院模式';
+
+  @override
+  String get scene_details_pull_fullscreen => '下拉进入全屏';
+
+  @override
+  String get scene_details_release_fullscreen => '松开进入全屏';
 
   @override
   String get player_control_volume => '音量';
@@ -10955,6 +10973,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get player_control_playlist => '播放清單';
+
+  @override
+  String get player_control_theater => '劇院模式';
+
+  @override
+  String get scene_details_pull_fullscreen => '下拉進入全螢幕';
+
+  @override
+  String get scene_details_release_fullscreen => '放開進入全螢幕';
 
   @override
   String get player_control_volume => '音量';

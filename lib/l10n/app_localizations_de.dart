@@ -2406,6 +2406,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get player_control_playlist => 'Wiedergabeliste';
 
   @override
+  String get player_control_theater => 'Kinomodus';
+
+  @override
+  String get scene_details_pull_fullscreen => 'Für Vollbild ziehen';
+
+  @override
+  String get scene_details_release_fullscreen => 'Für Vollbild loslassen';
+
+  @override
   String get player_control_volume => 'Lautstärke';
 
   @override

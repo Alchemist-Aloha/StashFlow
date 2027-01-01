@@ -34,6 +34,7 @@ class PlayerSurface extends ConsumerStatefulWidget {
     required this.onFullScreenToggle,
     this.onInlineBack,
     this.onRandomScene,
+    this.onTheaterToggle,
     this.fit = BoxFit.contain,
     this.squareFit = BoxFit.contain,
     this.showControls = true,
@@ -47,6 +48,7 @@ class PlayerSurface extends ConsumerStatefulWidget {
   final VoidCallback onFullScreenToggle;
   final VoidCallback? onInlineBack;
   final VoidCallback? onRandomScene;
+  final VoidCallback? onTheaterToggle;
   final BoxFit fit;
   final BoxFit squareFit;
   final bool showControls;
@@ -286,6 +288,7 @@ class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                     onFullScreenToggle: widget.onFullScreenToggle,
                     onInlineBack: widget.onInlineBack,
                     onRandomScene: widget.onRandomScene,
+                    onTheaterToggle: widget.onTheaterToggle,
                     scene: widget.scene,
                     onScaleStart: _onScaleStart,
                     onScaleUpdate: _onScaleUpdate,

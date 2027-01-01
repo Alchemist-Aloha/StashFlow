@@ -2416,6 +2416,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get player_control_playlist => 'Playlist';
 
   @override
+  String get player_control_theater => 'Modalità cinema';
+
+  @override
+  String get scene_details_pull_fullscreen => 'Trascina per lo schermo intero';
+
+  @override
+  String get scene_details_release_fullscreen =>
+      'Rilascia per lo schermo intero';
+
+  @override
   String get player_control_volume => 'Volume';
 
   @override

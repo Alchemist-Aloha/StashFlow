@@ -2402,6 +2402,15 @@ class AppLocalizationsRu extends AppLocalizations {
   String get player_control_playlist => 'Плейлист';
 
   @override
+  String get player_control_theater => 'Режим кинотеатра';
+
+  @override
+  String get scene_details_pull_fullscreen => 'Потяните для полного экрана';
+
+  @override
+  String get scene_details_release_fullscreen => 'Отпустите для полного экрана';
+
+  @override
   String get player_control_volume => 'Громкость';
 
   @override

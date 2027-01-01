@@ -2304,6 +2304,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get player_control_playlist => '재생목록';
 
   @override
+  String get player_control_theater => '영화관 모드';
+
+  @override
+  String get scene_details_pull_fullscreen => '당겨서 전체 화면';
+
+  @override
+  String get scene_details_release_fullscreen => '놓아서 전체 화면';
+
+  @override
   String get player_control_volume => '볼륨';
 
   @override

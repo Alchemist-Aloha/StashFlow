@@ -264,6 +264,52 @@ void main() {
     }
   }
 
+  testWidgets('an inactive player ignores the size of the playing video', (
+    tester,
+  ) async {
+    final scene = testScene.copyWith(
+      files: const [
+        SceneFile(
+          format: null,
+          width: 1440,
+          height: 1080,
+          videoCodec: null,
+          audioCodec: null,
+          bitRate: null,
+          duration: null,
+          frameRate: null,
+        ),
+      ],
+    );
+    MockPlayerState.initialActiveScene = testScene.copyWith(id: 'other');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          playerStateProvider.overrideWith(MockPlayerState.new),
+          streamResolverProvider.overrideWithValue(mockNullStreamResolver),
+          mediaHeadersProvider.overrideWithValue(const {}),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(body: SceneVideoPlayer(scene: scene)),
+        ),
+      ),
+    );
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SceneVideoPlayer)),
+    );
+    (container.read(playerStateProvider.notifier) as MockPlayerState)
+        .setVideoSize(720, 1280);
+    await tester.pump();
+
+    final ratio = find.descendant(
+      of: find.byType(SceneVideoPlayer),
+      matching: find.byType(AspectRatio),
+    );
+    expect(tester.widget<AspectRatio>(ratio).aspectRatio, 4 / 3);
+  });
+
   testWidgets(
     'inactive inline back button uses the active control position and pops',
     (tester) async {

@@ -28,6 +28,7 @@ class _PlayerControlsCustomizationPageState
         PlayerControlButton.volume => context.l10n.player_control_volume,
         PlayerControlButton.cast => context.l10n.cast_cast,
         PlayerControlButton.pip => context.l10n.common_pip,
+        PlayerControlButton.theater => context.l10n.player_control_theater,
         PlayerControlButton.fullscreen => context.l10n.common_toggle_fullscreen,
         PlayerControlButton.playlist => context.l10n.player_control_playlist,
         PlayerControlButton.random => context.l10n.random_scene,

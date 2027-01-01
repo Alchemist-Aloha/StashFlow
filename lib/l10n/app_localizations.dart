@@ -4185,6 +4185,24 @@ abstract class AppLocalizations {
   /// **'Playlist'**
   String get player_control_playlist;
 
+  /// No description provided for @player_control_theater.
+  ///
+  /// In en, this message translates to:
+  /// **'Theater mode'**
+  String get player_control_theater;
+
+  /// No description provided for @scene_details_pull_fullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull for fullscreen'**
+  String get scene_details_pull_fullscreen;
+
+  /// No description provided for @scene_details_release_fullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Release for fullscreen'**
+  String get scene_details_release_fullscreen;
+
   /// No description provided for @player_control_volume.
   ///
   /// In en, this message translates to:

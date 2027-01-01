@@ -39,6 +39,7 @@ class SceneVideoPlayer extends ConsumerStatefulWidget {
     this.startPosition,
     this.maxHeight,
     this.onVerticalDrag,
+    this.onTheaterToggle,
     super.key,
   });
 
@@ -57,6 +58,9 @@ class SceneVideoPlayer extends ConsumerStatefulWidget {
   /// Receives one-finger vertical drag deltas on the inline player, including
   /// its placeholder, so the host can move a panel instead.
   final ValueChanged<double>? onVerticalDrag;
+
+  /// Switches the host's theater layout; null when it has none.
+  final VoidCallback? onTheaterToggle;
 
   @override
   ConsumerState<SceneVideoPlayer> createState() => SceneVideoPlayerState();
@@ -230,7 +234,10 @@ class SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
   double _effectiveAspectRatio(VideoController? controller) {
     // 1. Try using the provider's video dimensions first as they are updated via streams.
     final playerState = ref.read(playerStateProvider);
-    if (playerState.videoWidth != null &&
+    // The shared player may be showing another scene.
+    final isActive = playerState.activeScene?.id == widget.scene.id;
+    if (isActive &&
+        playerState.videoWidth != null &&
         playerState.videoHeight != null &&
         playerState.videoHeight! > 0) {
       final ratio = playerState.videoWidth! / playerState.videoHeight!;
@@ -244,7 +251,8 @@ class SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
     }
 
     // 2. Fallback to the raw controller state if available.
-    if (controller != null &&
+    if (isActive &&
+        controller != null &&
         controller.player.state.width != null &&
         controller.player.state.height != null &&
         controller.player.state.height! > 0) {
@@ -475,6 +483,7 @@ class SceneVideoPlayerState extends ConsumerState<SceneVideoPlayer> {
           controller: controller,
           onFullScreenToggle: _toggleFullScreen,
           onRandomScene: _openRandomScene,
+          onTheaterToggle: widget.onTheaterToggle,
           onInlineBack: _goBack,
           onInlineVerticalDrag: widget.onVerticalDrag,
           fit: BoxFit.contain,

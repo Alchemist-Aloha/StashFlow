@@ -699,8 +699,11 @@ Layout contract:
   where the related-content column keeps its own scrolling. Vertical swipes on
   the inline video or the panel handle move the panel. Pulling the inline video
   down at least 64 logical pixels while the panel is already at its lowest
-  position enters fullscreen on release, starting the scene if needed; a drag
-  that first lowers the panel never does. Dragging the content
+  position, or flicking it down, enters fullscreen on release, starting the
+  scene if needed; a drag that first lowers the panel never does. While pulled,
+  the video grows slightly and a hint changes from pull to release, with a light
+  haptic, once letting go would enter fullscreen; dragging back cancels. Tapping
+  the handle raises the panel fully or lowers it again. Dragging the content
   scrolls it first; only a drag that continues past either end of the content
   moves the panel, and scroll flings never do. Releasing any drag that moved
   the panel faster than 700 logical pixels per second springs it to its highest
@@ -709,6 +712,16 @@ Layout contract:
   information panel share the handle. The scene title (at most two lines) and
   the information panel's header stay pinned above their scrolling content,
   and vertical swipes on them move the panel like the handle.
+- Theater mode replaces the two columns on wide pages, except on Android TV, with
+  the single-column composition: the inline video spans the full width and the
+  scene panel holds all content, related sections included. There the wheel and
+  trackpad treat the panel as part of the page, over the video too: scrolling
+  down raises the panel before its content scrolls, and scrolling up past the
+  content's start lowers it, so the plain wheel does not change volume. Touch and
+  mouse drags behave as in the other layouts. The player's theater
+  button toggles the mode (`video_theater_mode`, off by default, remembered and
+  included in configuration backups); it is hidden on narrower pages, which
+  ignore the mode.
 - Details replaces the scene panel's content with the scene information panel in
   place, keeping the panel position. Its close button or system Back restores the
   panel content before Back can leave the page. Card long-press still opens scene
@@ -1066,6 +1079,10 @@ Responsibilities:
   32 logical pixels are ignored so pulling down the system status bar never
   seeks, toggles controls, or changes brightness; controls drawn there still
   respond.
+  On those platforms, horizontal touch drags that start within 32 logical pixels
+  of a side edge of the screen, or within the system gesture inset if larger,
+  never seek, so they leave the system Back swipe alone; taps and vertical
+  drags there still work.
 - One-finger vertical touch drags adjust brightness (left half) and volume (right
   half) only in fullscreen. Inline players never change them; Scene Details
   uses the drag to move its scene panel or, pulling down, to enter fullscreen.
@@ -1118,7 +1135,7 @@ is not offered on Android TV.
 
 Playback Settings links to a Player controls page that customizes inline and
 fullscreen utility buttons separately: stream source, subtitles, speed, volume
-(desktop), cast, PiP, fullscreen, playlist, random scene, rating, and O-count. Each button can
+(desktop), cast, PiP, theater (inline only), fullscreen, playlist, random scene, rating, and O-count. Each button can
 be hidden, reordered by drag, and placed in the bottom row or the top-right
 cluster; order within each placement follows the list. Buttons unavailable in
 the current context (no PiP support, no random callback, no desktop volume) are

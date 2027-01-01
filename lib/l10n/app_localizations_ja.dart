@@ -2304,6 +2304,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get player_control_playlist => 'プレイリスト';
 
   @override
+  String get player_control_theater => 'シアターモード';
+
+  @override
+  String get scene_details_pull_fullscreen => '引き下げて全画面表示';
+
+  @override
+  String get scene_details_release_fullscreen => '離して全画面表示';
+
+  @override
   String get player_control_volume => '音量';
 
   @override

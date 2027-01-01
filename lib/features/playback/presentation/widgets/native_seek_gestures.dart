@@ -9,8 +9,21 @@ extension _SeekGestures on _NativeVideoControlsState {
       return;
     }
     _pointerKind = event.kind;
+    _startedAtSideEdge = !isMouse && _isAtSideEdge(event.position.dx);
     _tapDownPosition = event.localPosition;
     _tapDownTime = event.timeStamp;
+  }
+
+  /// Whether global [x] lies where the system Back swipe starts.
+  bool _isAtSideEdge(double x) {
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return false;
+    }
+    const zone = _NativeVideoControlsState._sideSeekDeadZone;
+    final insets = MediaQuery.systemGestureInsetsOf(context);
+    return x < math.max(zone, insets.left) ||
+        x > MediaQuery.sizeOf(context).width - math.max(zone, insets.right);
   }
 
   void _onSurfacePointerMove(PointerMoveEvent event) {

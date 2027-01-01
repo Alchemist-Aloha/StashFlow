@@ -88,6 +88,10 @@ class ActivePlayerState extends PlayerState {
   final bool fullscreen;
   final int controlsAutoHideSeconds;
   final bool preparingPip;
+  int volumeChanges = 0;
+
+  @override
+  Future<void> setVolume(double volume) async => volumeChanges++;
 
   @override
   bool get isPreparingPip => preparingPip;
@@ -544,6 +548,59 @@ void main() {
     }
   });
 
+  testWidgets('touch drags from the side edges do not seek', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    try {
+      // Android reports a wider Back zone on the right than the minimum.
+      tester.view.systemGestureInsets = const FakeViewPadding(right: 180);
+      addTearDown(tester.view.reset);
+      final verticalDrags = <double>[];
+      await _pumpControls(
+        tester,
+        scene: _buildScene(),
+        revealControls: false,
+        onInlineVerticalDrag: verticalDrags.add,
+      );
+      final rect = tester.getRect(find.byType(NativeVideoControls));
+      final seeking = find.textContaining(RegExp(r'^[+-]\d+s$'));
+      Future<void> drag(
+        double x,
+        Offset by, {
+        PointerDeviceKind kind = PointerDeviceKind.touch,
+        required bool seeks,
+      }) async {
+        final gesture = await tester.startGesture(
+          Offset(x, rect.center.dy),
+          kind: kind,
+        );
+        for (var i = 0; i < 4; i++) {
+          await gesture.moveBy(by / 4);
+        }
+        await tester.pump();
+        expect(seeking, seeks ? findsOneWidget : findsNothing);
+        await gesture.up();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      const right = Offset(200, 0);
+      await drag(rect.left + 10, right, seeks: false);
+      await drag(rect.left + 40, right, seeks: true);
+      await drag(rect.right - 50, -right, seeks: false);
+      await drag(rect.right - 70, -right, seeks: true);
+      await drag(
+        rect.left + 10,
+        right,
+        kind: PointerDeviceKind.mouse,
+        seeks: true,
+      );
+      expect(verticalDrags, isEmpty);
+      await drag(rect.left + 10, const Offset(0, 100), seeks: false);
+      expect(verticalDrags, isNotEmpty);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('mouse double-click toggles fullscreen without seeking', (
     tester,
   ) async {
@@ -856,6 +913,53 @@ void main() {
     await tester.pump(const Duration(milliseconds: 2100));
     expect(back.hitTestable(), findsOneWidget);
     expect(backNode().hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('the theater button shows only where the host supports it', (
+    tester,
+  ) async {
+    final button = find.byKey(const Key('video_theater_button'));
+    await _pumpControls(tester, scene: _buildScene());
+    expect(button, findsNothing);
+
+    await tester.pumpWidget(const SizedBox());
+    var toggles = 0;
+    await _pumpControls(
+      tester,
+      scene: _buildScene(),
+      onTheaterToggle: () => toggles++,
+    );
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    expect(toggles, 1);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('the wheel changes volume only outside theater mode', (
+    tester,
+  ) async {
+    await _pumpControls(tester, scene: _buildScene(), onTheaterToggle: () {});
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(NativeVideoControls)),
+    );
+    final player =
+        container.read(playerStateProvider.notifier) as ActivePlayerState;
+    Future<void> wheel() => tester.sendEventToBinding(
+      const PointerScrollEvent(
+        position: Offset(400, 100),
+        scrollDelta: Offset(0, 50),
+      ),
+    );
+
+    await wheel();
+    expect(player.volumeChanges, 1);
+    await container.read(theaterModeProvider.notifier).toggle();
+    addTearDown(() async {
+      await (await openPreferences()).remove(TheaterModeNotifier.storageKey);
+    });
+    await wheel();
+    expect(player.volumeChanges, 1);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('a full top-right layout stays clear of Back on a phone', (
@@ -1530,12 +1634,23 @@ Future<void> _pumpControls(
   VoidCallback? onInlineBack,
   VoidCallback? onFullScreenToggle,
   VoidCallback? onRandomScene,
+  VoidCallback? onTheaterToggle,
   ValueChanged<double>? onInlineVerticalDrag,
   bool revealControls = true,
 }) async {
   final mockController = FakeVideoController(isPlaying: isPlaying);
 
   final mockPrefs = await openPreferences();
+  final controls = NativeVideoControls(
+    controller: mockController,
+    onInlineBack: onInlineBack,
+    onFullScreenToggle: onFullScreenToggle,
+    onRandomScene: onRandomScene,
+    onTheaterToggle: onTheaterToggle,
+    onInlineVerticalDrag: onInlineVerticalDrag,
+    showControls: showControls,
+    scene: scene,
+  );
 
   await tester.pumpWidget(
     ProviderScope(
@@ -1558,17 +1673,7 @@ Future<void> _pumpControls(
           fontSizeFactor: scale,
         ),
         darkTheme: AppTheme.darkTheme,
-        home: Scaffold(
-          body: NativeVideoControls(
-            controller: mockController,
-            onInlineBack: onInlineBack,
-            onFullScreenToggle: onFullScreenToggle,
-            onRandomScene: onRandomScene,
-            onInlineVerticalDrag: onInlineVerticalDrag,
-            showControls: showControls,
-            scene: scene,
-          ),
-        ),
+        home: Scaffold(body: controls),
       ),
     ),
   );

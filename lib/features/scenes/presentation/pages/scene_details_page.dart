@@ -1,6 +1,16 @@
-import 'package:flutter/gestures.dart' show VelocityTracker;
+import 'package:flutter/gestures.dart'
+    show
+        DragStartBehavior,
+        GestureBinding,
+        PointerDeviceKind,
+        PointerPanZoomStartEvent,
+        PointerScrollEvent,
+        PointerSignalEvent,
+        VelocityTracker,
+        VerticalDragGestureRecognizer;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
 import 'package:flutter/rendering.dart' show RenderWrap;
+import 'package:flutter/services.dart' show HapticFeedback, HardwareKeyboard;
 
 import '../../../../core/data/preferences/one_time_tips.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
@@ -48,8 +58,10 @@ import '../../domain/entities/scene_title_utils.dart';
 import '../providers/entity_media_filter_scope.dart';
 import '../providers/scene_details_provider.dart';
 import '../../../playback/presentation/providers/playback_queue_provider.dart';
+import '../../../playback/presentation/providers/player_controls_layout.dart';
 import '../providers/scene_list_provider.dart';
 import '../../../playback/presentation/providers/video_player_provider.dart';
+import '../../../playback/presentation/widgets/video_controls/player_gesture_feedback.dart';
 import 'scene_info_page.dart';
 import '../../../../core/presentation/providers/detail_strip_order.dart';
 import '../../../../core/presentation/providers/navigation_customization_provider.dart';
@@ -295,6 +307,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final sceneAsync = ref.watch(sceneDetailsProvider(widget.sceneId));
     final listCopy = sceneAsync.isLoading ? _findListCopy() : null;
     final randomNavigationEnabled = ref.watch(randomNavigationEnabledProvider);
+    final theaterMode = ref.watch(theaterModeProvider);
     final stripOrder = ref.watch(
       detailStripOrderProvider(DetailStripPage.scene),
     );
@@ -335,7 +348,9 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
           builder: (context, constraints) {
             Widget buildScene(Scene scene) {
               // Same 768 breakpoint as the header; portrait tablets stay single-column.
-              final useTwoColumns = isAndroidTv || constraints.maxWidth >= 768;
+              final isWide = constraints.maxWidth >= 768;
+              final useTheater = isWide && theaterMode && !isAndroidTv;
+              final useTwoColumns = isAndroidTv || (isWide && !useTheater);
               final relatedSections = [
                 _buildTagsSection(context, scene),
                 _buildMarkersSection(context, scene),
@@ -464,17 +479,29 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                   ),
                 );
               }
+              Widget buildPlayer(
+                double maxHeight, {
+                ValueChanged<double>? onVerticalDrag,
+              }) => SceneVideoPlayer(
+                key: _playerKey,
+                scene: scene,
+                autoPlayOnMount: widget.autoPlayOnMount,
+                startPosition: widget.startPosition,
+                maxHeight: maxHeight,
+                onVerticalDrag: onVerticalDrag,
+                onTheaterToggle: isWide
+                    ? () => unawaited(
+                        ref.read(theaterModeProvider.notifier).toggle(),
+                      )
+                    : null,
+              );
+
               final panelLayout = _ScenePanelLayout(
+                scrollMovesPanel: useTheater,
                 onVideoPullDown: () =>
                     unawaited(_playerKey.currentState?.enterFullscreen()),
-                video: (onVerticalDrag, maxHeight) => SceneVideoPlayer(
-                  key: _playerKey,
-                  scene: scene,
-                  autoPlayOnMount: widget.autoPlayOnMount,
-                  startPosition: widget.startPosition,
-                  maxHeight: maxHeight,
-                  onVerticalDrag: onVerticalDrag,
-                ),
+                video: (onVerticalDrag, maxHeight) =>
+                    buildPlayer(maxHeight, onVerticalDrag: onVerticalDrag),
                 // The layout's handle overlays each panel's top padding.
                 panel: (onDrag) => _showInfoPanel
                     ? SceneInfoPage(

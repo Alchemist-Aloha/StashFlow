@@ -57,6 +57,7 @@ class NativeVideoControls extends ConsumerStatefulWidget {
     this.onFullScreenToggle,
     this.onInlineBack,
     this.onRandomScene,
+    this.onTheaterToggle,
     required this.scene,
     this.onScaleStart,
     this.onScaleUpdate,
@@ -72,6 +73,7 @@ class NativeVideoControls extends ConsumerStatefulWidget {
   final VoidCallback? onFullScreenToggle;
   final VoidCallback? onInlineBack;
   final VoidCallback? onRandomScene;
+  final VoidCallback? onTheaterToggle;
   final Scene scene;
   final GestureScaleStartCallback? onScaleStart;
   final GestureScaleUpdateCallback? onScaleUpdate;
@@ -100,6 +102,10 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   /// Height of the top strip on Android/iOS where touches are ignored.
   /// Not UI-scaled: it tracks the system status bar gesture, not app content.
   static const _topTouchDeadZone = 32.0;
+
+  /// Minimum distance from the screen's side edges where Android/iOS touches
+  /// cannot start a seek drag, which would compete with the system Back swipe.
+  static const _sideSeekDeadZone = 32.0;
 
   /// How long after a tap seek further taps keep seeking without a double tap.
   static const _tapSeekStreakWindow = Duration(milliseconds: 700);
@@ -138,6 +144,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
   // Taps are resolved from raw pointers instead of tap recognizers, so they
   // never compete with drag seeking or long-press in the gesture arena.
   PointerDeviceKind _pointerKind = PointerDeviceKind.touch;
+  bool _startedAtSideEdge = false;
   int _activePointers = 0;
   Offset? _tapDownPosition;
   Duration _tapDownTime = Duration.zero;
@@ -772,6 +779,7 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
             await widget.controller.player.setRate(speed);
           },
           onFullScreenToggle: widget.onFullScreenToggle,
+          onTheaterToggle: widget.onTheaterToggle,
           onInteract: _showControlsTemporarily,
           desktopVolumeControl: ref.watch(desktopCapabilitiesProvider)
               ? _buildDesktopVolumeControl(context, colorScheme)
@@ -830,6 +838,16 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                   HardwareKeyboard.instance.isControlPressed;
                               final isAltPressed =
                                   HardwareKeyboard.instance.isAltPressed;
+
+                              // The theater page scrolls instead.
+                              if (!isCtrlPressed &&
+                                  !isAltPressed &&
+                                  !isFullScreen &&
+                                  pointerSignal.scrollDelta.dy != 0 &&
+                                  widget.onTheaterToggle != null &&
+                                  ref.read(theaterModeProvider)) {
+                                return;
+                              }
 
                               if (isCtrlPressed) {
                                 // Zoom logic: Scroll up (dy < 0) zooms in
@@ -1008,8 +1026,12 @@ class _NativeVideoControlsState extends ConsumerState<NativeVideoControls> {
                                     }
                                   } else if (details.focalPointDelta.dx.abs() >
                                       details.focalPointDelta.dy.abs() * 1.5) {
-                                    _currentDragMode = _DragMode.horizontal;
-                                    _beginDragSeek();
+                                    if (_startedAtSideEdge) {
+                                      _currentDragMode = _DragMode.none;
+                                    } else {
+                                      _currentDragMode = _DragMode.horizontal;
+                                      _beginDragSeek();
+                                    }
                                   }
                                 }
 

@@ -10,14 +10,21 @@ part of 'scene_details_page.dart';
 /// moved the panel faster than [_ScenePanelLayoutState._minFlingVelocity]
 /// springs it to its highest or lowest position; a slower release stays put.
 /// Pulling the video down while the panel is already at its lowest position
-/// calls [onVideoPullDown] on release instead.
+/// calls [onVideoPullDown] on release instead, after growing the video slightly
+/// and naming the action. Tapping the handle raises or lowers the panel.
+///
+/// With [scrollMovesPanel], the wheel and trackpad treat the panel as part of
+/// the page: scrolling down raises it before its content scrolls, and scrolling
+/// up past the content's start lowers it.
 class _ScenePanelLayout extends StatefulWidget {
   const _ScenePanelLayout({
     required this.video,
     required this.panel,
     required this.onVideoPullDown,
+    this.scrollMovesPanel = false,
   });
 
+  final bool scrollMovesPanel;
   final VoidCallback onVideoPullDown;
 
   /// Builds the video no taller than `maxHeight`, which keeps tall videos and
@@ -74,17 +81,18 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   bool _movedByPointer = false;
 
   /// Downward distance this gesture pulled the video without moving the panel.
-  double _videoPull = 0;
+  final _pull = ValueNotifier<double>(0);
 
   @override
   void dispose() {
     _fling.dispose();
     _size.dispose();
+    _pull.dispose();
     super.dispose();
   }
 
   void _onPointerDown(PointerDownEvent event) {
-    _videoPull = 0;
+    _pull.value = 0;
     if (_pointer != null) return;
     _fling.stop();
     _pointer = event.pointer;
@@ -102,14 +110,24 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   void _onPointerUp(PointerUpEvent event) {
     if (event.pointer != _pointer) return;
     final velocity = _tracker!.getVelocity().pixelsPerSecond.dy;
-    final pulledDown = _videoPull >= _pullThreshold;
+    final pulledDown =
+        _pull.value >= _pullThreshold ||
+        (_pull.value > 0 && velocity >= _minFlingVelocity);
     _onPointerCancel(null);
     if (pulledDown) {
       widget.onVideoPullDown();
       return;
     }
-    if (!_movedByPointer || velocity.abs() < _minFlingVelocity) return;
-    final target = velocity < 0 ? _maxPanelFraction : _minSize;
+    if (_movedByPointer) _release(velocity);
+  }
+
+  /// Springs the panel to an end when released fast enough.
+  void _release(double velocity) {
+    if (velocity.abs() < _minFlingVelocity) return;
+    _springTo(velocity < 0 ? _maxPanelFraction : _minSize, velocity);
+  }
+
+  void _springTo(double target, double velocity) {
     if (MediaQuery.disableAnimationsOf(context)) {
       _size.value = target;
       return;
@@ -118,7 +136,13 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
     _fling
       ..value = from
       ..animateWith(
-        SpringSimulation(_spring, from, target, -velocity / _height),
+        SpringSimulation(
+          _spring,
+          from,
+          target,
+          -velocity / _height,
+          snapToEnd: true,
+        ),
       );
   }
 
@@ -126,7 +150,7 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
     if (event != null && event.pointer != _pointer) return;
     _pointer = null;
     _tracker = null;
-    _videoPull = 0;
+    _pull.value = 0;
   }
 
   void _measureVideo() {
@@ -150,15 +174,69 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
     return true;
   }
 
-  void _dragVideo(double dy) {
-    final pull = _videoPull + dy;
-    // A drag that lowered the panel ends there; pulling needs a new one.
-    if (!_movedByPointer && _currentSize <= _minSize && pull >= 0) {
-      _videoPull = pull;
+  bool get _raised => _currentSize >= _maxPanelFraction;
+
+  /// Moves the panel for a plain wheel event scrolling in direction [sign].
+  void _onWheel(PointerSignalEvent event, int sign) {
+    if (!widget.scrollMovesPanel ||
+        event is! PointerScrollEvent ||
+        event.scrollDelta.dy.sign != sign ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        (sign > 0 ? _raised : _currentSize <= _minSize)) {
       return;
     }
-    _videoPull = 0;
+    GestureBinding.instance.pointerSignalResolver.register(event, (_) {
+      _fling.stop();
+      _dragPanel(-event.scrollDelta.dy);
+    });
+  }
+
+  /// Once the panel is raised, trackpad swipes over it scroll its content.
+  bool _trackpadMovesPanel(PointerPanZoomStartEvent event) =>
+      !_raised || event.localPosition.dy < _height * (1 - _currentSize);
+
+  void _dragVideo(double dy) {
+    final pull = _pull.value + dy;
+    // A drag that lowered the panel ends there; pulling needs a new one.
+    if (!_movedByPointer && _currentSize <= _minSize && pull >= 0) {
+      if (_pull.value < _pullThreshold && pull >= _pullThreshold) {
+        unawaited(HapticFeedback.lightImpact());
+      }
+      _pull.value = pull;
+      return;
+    }
+    _pull.value = 0;
     _dragPanel(pull);
+  }
+
+  /// Shows that pulling [video] down leads to fullscreen.
+  Widget _buildPullFeedback(BuildContext context, double pull, Widget? video) {
+    final armed = pull >= _pullThreshold;
+    return Stack(
+      children: [
+        AnimatedScale(
+          scale: 1 + 0.06 * min(pull / _pullThreshold, 1),
+          alignment: Alignment.topCenter,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 120),
+          child: video,
+        ),
+        Positioned.fill(
+          child: PlayerGestureFeedback(
+            key: const Key('scene_pull_hint'),
+            icon: armed
+                ? Icons.fullscreen_rounded
+                : Icons.keyboard_arrow_down_rounded,
+            label: armed
+                ? context.l10n.scene_details_release_fullscreen
+                : context.l10n.scene_details_pull_fullscreen,
+            visible: pull >= _pullThreshold / 4,
+          ),
+        ),
+      ],
+    );
   }
 
   bool _onOverscroll(OverscrollNotification notification) {
@@ -199,6 +277,8 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
           onPointerMove: _onPointerMove,
           onPointerUp: _onPointerUp,
           onPointerCancel: _onPointerCancel,
+          // Content that can still scroll up claims the event first.
+          onPointerSignal: (event) => _onWheel(event, -1),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -212,9 +292,13 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
                     return true;
                   },
                   child: SizeChangedLayoutNotifier(
-                    child: KeyedSubtree(
-                      key: _videoKey,
-                      child: widget.video(_dragVideo, _height * (1 - peek)),
+                    child: ValueListenableBuilder<double>(
+                      valueListenable: _pull,
+                      builder: _buildPullFeedback,
+                      child: KeyedSubtree(
+                        key: _videoKey,
+                        child: widget.video(_dragVideo, _height * (1 - peek)),
+                      ),
                     ),
                   ),
                 ),
@@ -242,11 +326,49 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
                       top: 0,
                       left: 0,
                       right: 0,
-                      child: _PanelDragHandle(onDrag: _dragPanel),
+                      child: ValueListenableBuilder<double?>(
+                        valueListenable: _size,
+                        builder: (context, _, _) => _PanelDragHandle(
+                          onDrag: _dragPanel,
+                          raised: _raised,
+                          onTap: () => _springTo(
+                            _raised ? _minSize : _maxPanelFraction,
+                            0,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
+              // In front, so it gets scrolls before the content and the video
+              // do; everything else passes through.
+              if (widget.scrollMovesPanel)
+                Positioned.fill(
+                  child: Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerSignal: (event) => _onWheel(event, 1),
+                    child: RawGestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      excludeFromSemantics: true,
+                      gestures: {
+                        _PanelTrackpadRecognizer:
+                            GestureRecognizerFactoryWithHandlers<
+                              _PanelTrackpadRecognizer
+                            >(
+                              () =>
+                                  _PanelTrackpadRecognizer(_trackpadMovesPanel),
+                              (recognizer) => recognizer
+                                ..onStart = ((_) => _fling.stop())
+                                ..onUpdate = ((details) =>
+                                    _dragPanel(details.delta.dy))
+                                ..onEnd = ((details) =>
+                                    _release(details.primaryVelocity ?? 0)),
+                            ),
+                      },
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -255,18 +377,39 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
   }
 }
 
+/// Vertical trackpad swipes, accepted only where [canMove] allows them.
+class _PanelTrackpadRecognizer extends VerticalDragGestureRecognizer {
+  _PanelTrackpadRecognizer(this.canMove)
+    : super(supportedDevices: const {PointerDeviceKind.trackpad});
+
+  final bool Function(PointerPanZoomStartEvent event) canMove;
+
+  @override
+  bool isPointerPanZoomAllowed(PointerPanZoomStartEvent event) =>
+      canMove(event) && super.isPointerPanZoomAllowed(event);
+}
+
 class _PanelDragHandle extends StatelessWidget {
-  const _PanelDragHandle({required this.onDrag});
+  const _PanelDragHandle({
+    required this.onDrag,
+    required this.raised,
+    required this.onTap,
+  });
 
   final ValueChanged<double> onDrag;
+  final bool raised;
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.resizeUpDown,
+    final handle = MouseRegion(
+      cursor: SystemMouseCursors.click,
       child: GestureDetector(
         key: const Key('scene_panel_handle'),
         behavior: HitTestBehavior.opaque,
+        // Telling taps from drags must not make the panel trail the finger.
+        dragStartBehavior: DragStartBehavior.down,
         onVerticalDragUpdate: (details) => onDrag(details.delta.dy),
         child: SizedBox(
           height: context.dimensions.spacingLarge,
@@ -280,6 +423,21 @@ class _PanelDragHandle extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      ),
+    );
+    return Tooltip(
+      message: raised
+          ? context.l10n.details_show_less
+          : context.l10n.details_show_more,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: const BorderRadius.vertical(
+            top: Radius.circular(AppTheme.radiusExtraLarge),
+          ),
+          child: handle,
         ),
       ),
     );
