@@ -258,9 +258,9 @@ class _ScenePanelLayoutState extends State<_ScenePanelLayout>
         _height = max(constraints.maxHeight, 1);
         // Before the first measurement, assume the 16:9 inline container.
         final videoHeight = _videoHeight ?? constraints.maxWidth * 9 / 16;
-        // Tall videos shrink to leave a handle strip below them.
+        // Tall videos shrink to leave the handle, title, and byline below them.
         final peek = min(
-          context.dimensions.buttonHeight * 1.5 / _height,
+          context.dimensions.buttonHeight * 2 / _height,
           _maxPanelFraction,
         );
         _minSize = (1 - videoHeight / _height).clamp(peek, _maxPanelFraction);

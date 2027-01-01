@@ -9,7 +9,7 @@ import 'package:flutter/gestures.dart'
         VelocityTracker,
         VerticalDragGestureRecognizer;
 import 'package:flutter/physics.dart' show SpringDescription, SpringSimulation;
-import 'package:flutter/rendering.dart' show RenderWrap;
+import 'package:flutter/rendering.dart' show OverflowBoxFit, RenderWrap;
 import 'package:flutter/services.dart' show HapticFeedback, HardwareKeyboard;
 
 import '../../../../core/data/preferences/one_time_tips.dart';
@@ -117,6 +117,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
   late bool _showTechnicalMetadata;
 
   final _playerKey = GlobalKey<SceneVideoPlayerState>();
+  final _mainInfoKey = GlobalKey();
 
   /// Whether the scene panel shows scene info instead of the page sections.
   bool _showInfoPanel = false;
@@ -373,7 +374,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                   },
               ];
               final panelSections = [
-                _buildMainInfo(context, scene),
+                _buildMainInfo(context, scene, showByline: isAndroidTv),
                 if (!useTwoColumns) ...relatedSections,
               ];
               final bottomInset = MediaQuery.paddingOf(context).bottom;
@@ -515,40 +516,68 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(AppTheme.radiusExtraLarge),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // The title stays put while the rest scrolls and,
-                            // like the handle in its top padding, moves the panel.
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onVerticalDragUpdate: (details) =>
-                                  onDrag(details.delta.dy),
-                              child: Padding(
-                                key: const Key('scene_header_title'),
-                                padding: EdgeInsets.fromLTRB(
-                                  context.dimensions.spacingMedium,
-                                  context.dimensions.spacingLarge,
-                                  context.dimensions.spacingMedium,
-                                  context.dimensions.spacingSmall,
+                        child: LayoutBuilder(
+                          builder: (context, panel) => Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // The title and byline stay put while the rest
+                              // scrolls and, like the handle in their top padding,
+                              // move the panel. A low panel clips them.
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: panel.maxHeight,
                                 ),
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) =>
-                                      _buildTitle(
-                                        context,
-                                        scene,
-                                        isWide: constraints.maxWidth >= 768,
+                                child: ClipRect(
+                                  child: OverflowBox(
+                                    fit: OverflowBoxFit.deferToChild,
+                                    alignment: Alignment.topCenter,
+                                    maxHeight: double.infinity,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onVerticalDragUpdate: (details) =>
+                                          onDrag(details.delta.dy),
+                                      child: Padding(
+                                        key: const Key('scene_header_title'),
+                                        padding: EdgeInsets.fromLTRB(
+                                          context.dimensions.spacingMedium,
+                                          context.dimensions.spacingLarge,
+                                          context.dimensions.spacingMedium,
+                                          0,
+                                        ),
+                                        child: LayoutBuilder(
+                                          builder: (context, constraints) =>
+                                              Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  _buildTitle(
+                                                    context,
+                                                    scene,
+                                                    isWide:
+                                                        constraints.maxWidth >=
+                                                        768,
+                                                  ),
+                                                  _buildPinnedByline(
+                                                    context,
+                                                    scene,
+                                                  ),
+                                                ],
+                                              ),
+                                        ),
                                       ),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                            Expanded(
-                              child: DetailPageScrollView(
-                                padding: EdgeInsets.only(bottom: bottomInset),
-                                children: panelSections,
+                              Expanded(
+                                child: DetailPageScrollView(
+                                  topSpacing: false,
+                                  padding: EdgeInsets.only(bottom: bottomInset),
+                                  children: panelSections,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
               );
@@ -648,23 +677,29 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     );
   }
 
-  Widget _buildMainInfo(BuildContext context, Scene scene) {
+  /// [showByline] is for Android TV, which pins only the title.
+  Widget _buildMainInfo(
+    BuildContext context,
+    Scene scene, {
+    required bool showByline,
+  }) {
     final dims = context.dimensions;
     final showMetadata = ref.watch(showSceneMetadataSectionProvider);
-    // The title is pinned above the panel's scrolling content.
     return Column(
+      key: _mainInfoKey,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Column(
-          key: const Key('scene_header_identity'),
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildByline(context, scene, showMetadata: showMetadata),
-            if (showMetadata && _showTechnicalMetadata)
-              _buildTechnicalMetadata(context, scene),
-          ],
-        ),
-        SizedBox(height: dims.spacingSmall),
+        if (showByline)
+          _buildByline(
+            context,
+            scene,
+            key: const Key('scene_header_identity'),
+            showMetadata: showMetadata,
+          ),
+        if (showMetadata && _showTechnicalMetadata)
+          _buildTechnicalMetadata(context, scene),
+        if (showByline || (showMetadata && _showTechnicalMetadata))
+          SizedBox(height: dims.spacingSmall),
         _buildActions(context, scene),
         SizedBox(height: dims.spacingMedium),
         _buildDetails(context, scene),
@@ -701,10 +736,40 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     );
   }
 
+  /// The byline sits close under the title. The space below its text matches the
+  /// gap under the action row and belongs to its touch targets.
+  Widget _buildPinnedByline(BuildContext context, Scene scene) {
+    final dims = context.dimensions;
+    final showMetadata = ref.watch(showSceneMetadataSectionProvider);
+    if ((scene.studioName?.trim() ?? '').isEmpty &&
+        scene.date == null &&
+        !showMetadata) {
+      return SizedBox(height: dims.spacingMedium);
+    }
+    return _buildByline(
+      context,
+      scene,
+      key: const Key('scene_header_identity'),
+      showMetadata: showMetadata,
+      pinned: true,
+    );
+  }
+
+  void _toggleTechnicalMetadata() {
+    setState(() => _showTechnicalMetadata = !_showTechnicalMetadata);
+    final content = _mainInfoKey.currentContext;
+    // The facts open at the top of content that may be scrolled away.
+    if (_showTechnicalMetadata && content != null) {
+      Scrollable.maybeOf(content)?.position.jumpTo(0);
+    }
+  }
+
   Widget _buildByline(
     BuildContext context,
     Scene scene, {
+    Key? key,
     required bool showMetadata,
+    bool pinned = false,
   }) {
     final studio = scene.studioName?.trim() ?? '';
     final year = scene.date?.year;
@@ -712,57 +777,124 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
     final style = context.textTheme.bodyMedium?.copyWith(
       color: context.colors.onSurfaceVariant,
     );
-    return Wrap(
-      spacing: dims.spacingMedium,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        if (studio.isNotEmpty || year != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (studio.isNotEmpty)
-                Flexible(
-                  child: scene.studioId == null
-                      ? Text(studio, style: style)
-                      : TextButton(
-                          style: TextButton.styleFrom(
-                            padding: EdgeInsets.zero,
+    final textPadding = pinned
+        ? EdgeInsets.only(
+            top: dims.spacingSmall / 2,
+            bottom: dims.spacingMedium,
+          )
+        : EdgeInsets.zero;
+    Widget plain(String text) => Padding(
+      padding: textPadding,
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: style,
+      ),
+    );
+    // Text near the top of its target; a highlight would look off-center there,
+    // so hover and focus underline it instead.
+    ButtonStyle linkStyle(ButtonStyle base) => !pinned
+        ? base
+        : base.copyWith(
+            minimumSize: const WidgetStatePropertyAll(Size(48, 0)),
+            alignment: AlignmentDirectional.topStart,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            visualDensity: VisualDensity.standard,
+            overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+            textStyle: WidgetStateProperty.resolveWith(
+              (states) => context.textTheme.labelLarge?.copyWith(
+                decoration:
+                    states.contains(WidgetState.hovered) ||
+                        states.contains(WidgetState.focused)
+                    ? TextDecoration.underline
+                    : null,
+              ),
+            ),
+          );
+    final parts = [
+      if (studio.isNotEmpty || year != null)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: pinned
+              ? CrossAxisAlignment.start
+              : CrossAxisAlignment.center,
+          children: [
+            if (studio.isNotEmpty)
+              Flexible(
+                child: scene.studioId == null
+                    ? plain(studio)
+                    : TextButton(
+                        style: linkStyle(
+                          TextButton.styleFrom(
+                            padding: textPadding,
                             minimumSize: Size(48, dims.buttonHeight),
                             alignment: AlignmentDirectional.centerStart,
                           ),
-                          onPressed: () =>
-                              context.push('/studios/studio/${scene.studioId}'),
-                          child: Text(
-                            studio,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
                         ),
-                ),
-              if (studio.isNotEmpty && year != null) Text(' · ', style: style),
-              if (year != null) Text('$year', style: style),
-            ],
-          ),
-        if (showMetadata)
-          Semantics(
-            expanded: _showTechnicalMetadata,
-            child: TextButton.icon(
-              key: const Key('scene_metadata_toggle'),
-              style: TextButton.styleFrom(
+                        onPressed: () =>
+                            context.push('/studios/studio/${scene.studioId}'),
+                        child: Text(
+                          studio,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+              ),
+            if (studio.isNotEmpty && year != null) plain(' · '),
+            if (year != null) plain('$year'),
+          ],
+        ),
+      if (showMetadata)
+        Semantics(
+          expanded: _showTechnicalMetadata,
+          child: TextButton.icon(
+            key: const Key('scene_metadata_toggle'),
+            style: linkStyle(
+              TextButton.styleFrom(
                 foregroundColor: context.colors.onSurfaceVariant,
-                padding: EdgeInsetsDirectional.only(end: dims.spacingSmall),
-              ),
-              iconAlignment: IconAlignment.end,
-              icon: Icon(
-                _showTechnicalMetadata ? Icons.expand_less : Icons.expand_more,
-              ),
-              label: Text(context.l10n.filter_group_metadata),
-              onPressed: () => setState(
-                () => _showTechnicalMetadata = !_showTechnicalMetadata,
+                padding: EdgeInsetsDirectional.only(end: dims.spacingSmall)
+                    .add(textPadding),
               ),
             ),
+            iconAlignment: IconAlignment.end,
+            icon: Icon(
+              _showTechnicalMetadata ? Icons.expand_less : Icons.expand_more,
+            ),
+            label: Text(
+              context.l10n.filter_group_metadata,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onPressed: _toggleTechnicalMetadata,
           ),
-      ],
+        ),
+    ];
+    // A second line would push the panel's content down.
+    if (pinned) {
+      return LayoutBuilder(
+        key: key,
+        builder: (context, constraints) => Row(
+          spacing: dims.spacingMedium,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Flexible(child: parts.first),
+            for (final part in parts.skip(1))
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.5,
+                ),
+                child: part,
+              ),
+          ],
+        ),
+      );
+    }
+    return Wrap(
+      key: key,
+      spacing: dims.spacingMedium,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: parts,
     );
   }
 

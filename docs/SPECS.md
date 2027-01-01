@@ -709,7 +709,8 @@ Layout contract:
   the panel faster than 700 logical pixels per second springs it to its highest
   or lowest position in the release direction; a slower release leaves it where
   the finger lifted. The normal content and the scene
-  information panel share the handle. The scene title (at most two lines) and
+  information panel share the handle. The scene title (at most two lines)
+  with the studio and year line, and
   the information panel's header stay pinned above their scrolling content,
   and vertical swipes on them move the panel like the handle.
 - Theater mode replaces the two columns on wide pages, except on Android TV, with
@@ -745,13 +746,16 @@ Layout contract:
   adjacent scene in the active queue. At queue ends, the title resists the drag
   without navigating. Once per app launch, the title gives a brief directional
   hint when an adjacent scene exists; reduced-motion users do not see it.
-- Show only the available studio and year beneath the title, with a separator
+- Show only the available studio and year close beneath the title, pinned with it
+  (Android TV pins only the title), with equal gaps above and below the action row
+  and a separator
   only when both exist. When enabled in Interface Settings, a labeled Metadata
   disclosure follows the byline, starting at the leading edge when neither
   field exists. The section is off whenever no visibility preference is saved,
   regardless of install age. The default-collapse setting appears only when the
   section is enabled; disabling the section preserves that setting. Expanding or
   collapsing a scene's facts above the action row does not change either preference.
+  Expanding them returns scrolled content to its start, where they appear.
 - Editing and scraping entry points appear only when their prerequisites are
   available.
 - Loading or failure of a secondary section must not hide the primary scene.

@@ -13,6 +13,7 @@ class DetailPageScrollView extends StatelessWidget {
     required this.children,
     this.header,
     this.padding = EdgeInsets.zero,
+    this.topSpacing = true,
     super.key,
   });
 
@@ -21,6 +22,10 @@ class DetailPageScrollView extends StatelessWidget {
 
   /// Insets outside the header and content, including floating chrome clearance.
   final EdgeInsetsGeometry padding;
+
+  /// Whether to leave a gap above the content; off where a pinned section above
+  /// already provides it.
+  final bool topSpacing;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +39,7 @@ class DetailPageScrollView extends StatelessWidget {
             key: const ValueKey('detail-header'),
             child: header!,
           ),
-        SizedBox(height: spacing),
+        if (topSpacing) SizedBox(height: spacing),
         for (final child in children)
           _RetainedDetailSection(
             key: child.key == null ? null : ValueKey(child.key),

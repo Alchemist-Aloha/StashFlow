@@ -702,6 +702,8 @@ void main() {
     ) async {
       tester.view.physicalSize = const Size(1200, 700);
       tester.view.devicePixelRatio = 1.0;
+      // Enough content to scroll.
+      tester.view.padding = const FakeViewPadding(bottom: 120);
       addTearDown(tester.view.reset);
 
       final mockRepo = MockGraphQLSceneRepository()
@@ -819,12 +821,102 @@ void main() {
     });
   }
 
+  testWidgets('SceneDetailsPage pins the byline close under the title', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 440);
+    tester.view.devicePixelRatio = 1.0;
+    // Enough content to scroll.
+    tester.view.padding = const FakeViewPadding(bottom: 120);
+    addTearDown(tester.view.reset);
+
+    final mockRepo = MockGraphQLSceneRepository()
+      ..withData([testScene.copyWith(details: 'Some details')]);
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+      child: SceneDetailsPage(sceneId: testScene.id),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    final section = find.byKey(const Key('scene_header_title'));
+    final studio = find.text('Test Studio');
+    final year = find.text('2024');
+    final title = tester.getRect(
+      find.descendant(of: section, matching: find.text('Test Scene')),
+    );
+    final studioRect = tester.getRect(studio);
+    expect(studioRect.top - title.bottom, inInclusiveRange(0, 8));
+    expect(tester.getRect(year).top, closeTo(studioRect.top, 1));
+    // The same gap above and below the action row.
+    final controls = tester.getRect(
+      find.byKey(const Key('scene_header_controls')),
+    );
+    final details = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('Some details', skipOffstage: false),
+            matching: find.byType(Container, skipOffstage: false),
+          )
+          .first,
+    );
+    expect(controls.top - studioRect.bottom, closeTo(16, 1));
+    // All of it is pinned, so scrolled content keeps that distance too.
+    expect(tester.getRect(section).bottom, closeTo(controls.top, 1));
+    expect(details.top - controls.bottom, closeTo(16, 1));
+
+    final content = find.descendant(
+      of: find.byKey(const Key('scene_details_panel')),
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(content.first).position;
+    position.jumpTo(30);
+    await tester.pump();
+    expect(tester.getRect(studio), studioRect);
+
+    // Facts expand at the start of the content, so it scrolls back there.
+    await tester.tap(find.byKey(const Key('scene_metadata_toggle')));
+    await tester.pump();
+    expect(position.pixels, 0);
+    expect(find.byKey(const Key('scene_header_metadata')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('SceneDetailsPage clips a tall title section in a low panel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final scene = testScene.copyWith(title: 'A very long scene title ' * 8);
+    final mockRepo = MockGraphQLSceneRepository()..withData([scene]);
+    await pumpTestWidget(
+      tester,
+      prefs: prefs,
+      overrides: [sceneRepositoryProvider.overrideWithValue(mockRepo)],
+      child: SceneDetailsPage(sceneId: scene.id),
+    );
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      tester.getSize(find.byKey(const Key('scene_header_title'))).height,
+      greaterThan(
+        tester.getSize(find.byKey(const Key('scene_details_panel'))).height,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'SceneDetailsPage panel content scrolls before moving the panel',
     (tester) async {
       tester.view.physicalSize = const Size(400, 440);
       tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+      // Enough content to scroll.
+      tester.view.padding = const FakeViewPadding(bottom: 120);
+      addTearDown(tester.view.reset);
 
       final mockRepo = MockGraphQLSceneRepository()..withData([testScene]);
       await pumpTestWidget(

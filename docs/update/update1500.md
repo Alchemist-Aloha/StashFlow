@@ -13,6 +13,7 @@
 - A quick flick down on the video also goes fullscreen once the details panel is at the bottom.
 - Tap the handle on the details panel to raise it fully or lower it again.
 - On Android and iOS, swiping in from the left or right edge of the screen no longer seeks the video, so it doesn't get in the way of the system Back gesture.
+- The studio and year now stay in view with the scene title while you scroll the details.
 - Going back to a scene while another one plays no longer gives its player the other video's shape.
 
 ## 🐢 Slow Servers
