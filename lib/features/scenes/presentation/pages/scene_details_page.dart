@@ -530,7 +530,7 @@ class _SceneDetailsPageState extends ConsumerState<SceneDetailsPage> {
                                   context.dimensions.spacingMedium,
                                   context.dimensions.spacingLarge,
                                   context.dimensions.spacingMedium,
-                                  0,
+                                  context.dimensions.spacingSmall,
                                 ),
                                 child: LayoutBuilder(
                                   builder: (context, constraints) =>

@@ -844,10 +844,10 @@ void main() {
       double panelTop() => tester.getTopLeft(panel).dy;
       final restingTop = panelTop();
       expect(position().maxScrollExtent, greaterThan(30));
-      final grip = tester.getTopLeft(panel) + const Offset(390, 60);
 
       final title = find.byKey(const Key('scene_header_title'));
       final titleRect = tester.getRect(title);
+      final grip = titleRect.bottomRight + const Offset(-10, 4);
       await tester.dragFrom(grip, const Offset(0, -25));
       await tester.pump();
       expect(position().pixels, greaterThan(0));
