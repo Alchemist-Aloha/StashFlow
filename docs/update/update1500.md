@@ -19,3 +19,7 @@
 - Videos now wait up to 30 seconds for the server to answer instead of 5, so they can start when it has to wake a disk or is just slow.
 - **Stream timeout** in Playback Settings sets how long to wait for video data, from 5 to 120 seconds. It applies to the next video you open and isn't shown on the web.
 - **Request timeout** in Server Settings does the same for loading pages and other server requests. The default is still 15 seconds. Raise it if pages fail to load.
+
+## 🖼️ AVIF Images
+
+- Updated the AVIF decoder (dav1d 1.6.0) on Android, iOS, macOS, Windows, and Linux, with fixes for memory-safety bugs and stricter handling of damaged files.

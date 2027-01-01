@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:avif_native/avif_native.dart';
+import 'package:avif_native_fork/avif_native_fork.dart';
 import 'package:jxl_native/jxl_native.dart';
 
 /// Decodes the first AVIF frame to straight RGBA8.

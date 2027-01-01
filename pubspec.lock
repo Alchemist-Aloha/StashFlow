@@ -89,15 +89,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.2.4"
-  avif_native:
+  avif_native_fork:
     dependency: "direct main"
     description:
-      path: "."
-      ref: "3b4fece030f6fae6894cc79a268b87ab9c86a277"
-      resolved-ref: "3b4fece030f6fae6894cc79a268b87ab9c86a277"
-      url: "https://github.com/Alchemist-Aloha/avif_native.git"
-    source: git
-    version: "0.3.0"
+      name: avif_native_fork
+      sha256: "701716f7f9db5efb461bca16621ae2a52667ef42f2e189157ac3a9e7bc65f444"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.3.1"
   boolean_selector:
     dependency: transitive
     description:

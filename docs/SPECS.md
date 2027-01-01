@@ -586,15 +586,15 @@ serialization differences.
   relies on the browser cache; prefetch is native-only.
 - On native platforms, AVIF and JPEG XL bytes that the engine codec rejects
   are sniffed from the same cache entry and transcoded off the UI isolate
-  (`avif_native` libavif/dav1d, `jxl_native` libjxl) into an engine-decodable
+  (`avif_native_fork` libavif/dav1d, `jxl_native` libjxl) into an engine-decodable
   BMP, so resizing and the image cache behave as for any other format.
   Animated files show their first frame. Flutter's web engine rejects AVIF and
   JPEG XL before the browser sees them, so web routes the same sniffed bytes
   through the browser's `createImageBitmap` into that BMP path.
-  `avif_native` comes from the `Alchemist-Aloha/avif_native` fork, which adds
-  Windows ARM64; `jxl_native` (`Alchemist-Aloha/jxl_native`) bundles prebuilt
-  libjxl the same way. Targets without a prebuilt library build without that
-  format and show the error state.
+  `avif_native_fork` is published from `Alchemist-Aloha/avif_native`, which adds
+  Windows ARM64 to upstream `avif_native`; `jxl_native`
+  (`Alchemist-Aloha/jxl_native`) bundles prebuilt libjxl the same way. Targets
+  without a prebuilt library build without that format and show the error state.
 - List and strip callers provide appropriate `memCacheWidth`/height hints.
 - Performer cards and details pass a bundled placeholder (`performerPlaceholderAsset`):
   Stash's own default silhouettes under `asset/performer_placeholders/`, rendered

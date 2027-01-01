@@ -1,13 +1,13 @@
 name: stash_app_flutter
 description: "A modern Flutter client app for browsing and managing your Stash library."
 publish_to: 'none'
-version: 1.49.1+165
+version: 1.49.1+166
 
 msix_config:
   display_name: StashFlow
   identity_name: com.stashflow.app
   publisher_display_name: StashFlow
-  msix_version: 1.49.1.165
+  msix_version: 1.49.1.166
   logo_path: asset/stashfluttericon.png
 
 environment:
@@ -69,10 +69,7 @@ dependencies:
   local_auth: ^3.0.2
   material_ui: ^1.11.0
   flutter_svg: ^2.4.0
-  avif_native:
-    git:
-      url: https://github.com/Alchemist-Aloha/avif_native.git
-      ref: 3b4fece030f6fae6894cc79a268b87ab9c86a277
+  avif_native_fork: ^0.3.1
   jxl_native: ^0.1.0
   marian_native: ^1.0.0
   sherpa_onnx: ^2.0.1
@@ -153,5 +150,5 @@ flutter:
 # Decode-only libavif build (dav1d); StashFlow never encodes AVIF.
 hooks:
   user_defines:
-    avif_native:
+    avif_native_fork:
       features: decode
