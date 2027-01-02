@@ -1,0 +1,84 @@
+name: Bug report
+description: Something in StashFlow is broken or behaves unexpectedly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the StashFlow app. If the problem also happens in the official Stash web UI, it is probably a server bug: [report it to the official Stash repository](https://github.com/stashapp/stash/issues/new/choose) instead.
+
+        Remove passwords, API keys, cookies, private server URLs, and personal library content from text, logs, and screenshots.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+        3. See ...
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: StashFlow version
+      description: Shown in Settings → Support.
+      placeholder: 1.49.1+163
+    validations:
+      required: true
+  - type: input
+    id: stash-version
+    attributes:
+      label: Stash server version
+      description: Shown in the Stash web UI under Settings → About. StashFlow needs v0.30.0 or later.
+      placeholder: v0.32.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options:
+        - Android
+        - Android TV
+        - iOS / iPadOS
+        - Windows
+        - macOS
+        - Linux
+        - Web (Stash Docker image)
+        - Web (hosted demo)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and OS version
+      description: For web, include the browser and its version.
+      placeholder: Pixel 9, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: auth
+    attributes:
+      label: Authentication method
+      description: Needed for connection, login, and media loading problems.
+      options:
+        - Username and password
+        - API Key
+        - Basic Auth
+        - Bearer Token
+        - No authentication
+        - Not sure
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots, logs, or other details
+      description: For connection problems, mention any reverse proxy, VPN, or HTTPS certificate setup.

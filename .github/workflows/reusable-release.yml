@@ -238,6 +238,8 @@ jobs:
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./build/web
+          # Keep only the latest deploy; each one adds megabytes to every clone.
+          force_orphan: true
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
           commit_message: ${{ inputs.pages_commit_message }}

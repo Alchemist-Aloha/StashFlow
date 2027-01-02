@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Stash server bug or feature request
+    url: https://github.com/stashapp/stash/issues/new/choose
+    about: For the server itself (scanning, metadata, transcoding, scrapers, API, or the official web UI), use the official Stash repository.
+  - name: Question or help
+    url: https://github.com/Alchemist-Aloha/StashFlow/discussions
+    about: Ask about setup and usage in Discussions.
+  - name: Security vulnerability
+    url: https://github.com/Alchemist-Aloha/StashFlow/security/advisories/new
+    about: Report vulnerabilities privately, not in a public issue.

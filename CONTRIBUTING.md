@@ -3,6 +3,7 @@
 ## Start a change
 
 - For a bug, use the [issue tracker](https://github.com/Alchemist-Aloha/StashFlow/issues). Include the StashFlow and Stash versions, OS or browser, steps to reproduce, and expected and actual behavior. For connection problems, name the authentication mode but omit credentials.
+- For a security vulnerability, follow the [security policy](SECURITY.md) instead of opening a public issue.
 - For a change that affects several features or platforms, open an issue first to agree on the behavior. Keep each pull request focused and target `dev` for app changes.
 - Use the [source build guide](docs/wiki/Building-from-Source.md) for the Flutter SDK, platform dependencies, and generators. Match the CI Flutter pin when investigating a platform regression.
 

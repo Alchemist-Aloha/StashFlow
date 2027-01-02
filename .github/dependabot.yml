@@ -1,0 +1,20 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pub
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    # Every PR runs the full E2E matrix, so batch the low-risk updates.
+    groups:
+      pub-minor-patch:
+        update-types: [minor, patch]

@@ -44,7 +44,7 @@ The app is primarily tested on Android, Linux and Windows. The MacOS and iOS bui
 
 ## ✨ Key Features
 
-- 📱 **Cross-platform** support for Android, desktop, and web.
+- 📱 **Cross-platform** support for Android, iOS, desktop, and web.
 - 📺 **Android TV (experimental)** with D-pad navigation, a TV navigation rail, and remote-friendly fullscreen video and image controls.
 - 🧭 **Flexible navigation** with customizable primary tabs and responsive layouts.
 - 🎬 **Playback tools** including queue continuity, autoplay next, PiP, background audio, cast support, and subtitle controls.

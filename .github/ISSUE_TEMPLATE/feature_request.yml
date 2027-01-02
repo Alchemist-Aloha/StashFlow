@@ -1,0 +1,30 @@
+name: Feature request
+description: Suggest an improvement or a new feature
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is for the StashFlow app. StashFlow can only use what the Stash server provides, so [request new server features in the official Stash repository](https://github.com/stashapp/stash/issues/new/choose) instead. That includes scanning, metadata fields, transcoding, scrapers, and the API.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      placeholder: When I ..., I have to ...
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platforms
+      description: Leave empty if it applies everywhere.
+  - type: textarea
+    id: extra
+    attributes:
+      label: Alternatives, screenshots, or other details
