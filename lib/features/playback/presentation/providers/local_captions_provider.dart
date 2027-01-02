@@ -7,6 +7,7 @@ import 'package:offline_video_captions/offline_video_captions.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/preferences/secure_storage_provider.dart';
 import '../../../../core/data/services/cast_service.dart';
@@ -231,7 +232,11 @@ class LocalCaptionsNotifier extends Notifier<LocalCaptions> {
       if (fromSubtitles) {
         final (:response, uri: _) = await getMedia(
           Uri.parse(subtitleUrl!),
-          headers: ref.read(mediaHeadersProvider),
+          headers: mediaHeadersForUrl(
+            subtitleUrl,
+            ref.read(serverUrlProvider),
+            ref.read(mediaHeadersProvider),
+          ),
         );
         if (response.statusCode != 200) {
           throw StateError('Subtitle unavailable');

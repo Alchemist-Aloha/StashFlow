@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
+import '../auth/media_download.dart';
 import '../preferences/shared_preferences_provider.dart';
 import '../server_profiles/server_profiles_provider.dart';
 import 'http_client_factory.dart';
@@ -47,7 +48,11 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
     if (profile == null || ref.read(authProvider).mode != AuthMode.password) {
       return (
         url: url,
-        headers: headers ?? ref.read<Map<String, String>>(mediaHeadersProvider),
+        headers: mediaHeadersForUrl(
+          url,
+          ref.read(serverUrlProvider),
+          headers ?? ref.read(mediaHeadersProvider),
+        ),
         renewed: false,
       );
     }

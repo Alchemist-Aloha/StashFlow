@@ -579,7 +579,10 @@ serialization differences.
   and VTT sprite sheets share its `cached_network_image_ce` manager (7-day
   freshness, 100 entries) and Dio transport. Media requests use the active
   profile's headers, not a separate image cookie jar. Authenticated downloads
-  validate the destination before sending credentials. Native downloads
+  validate the destination before sending credentials, and so do playback,
+  cast and subtitle-translation requests: another origin gets no headers. The
+  native player still repeats a video's headers on redirects and for external
+  subtitles. Native downloads
   follow at most five same-origin redirects. Web rejects redirects because
   the browser does not expose the next destination before following it.
   On web, `StashImage` fetches bytes with the same authentication fallback and

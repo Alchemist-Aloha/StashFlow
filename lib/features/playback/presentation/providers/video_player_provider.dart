@@ -11,6 +11,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../../core/data/auth/media_download.dart';
+import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
@@ -1287,7 +1289,11 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
           type: detectCastMediaType(streamUrl),
           title: scene.title,
           startPosition: initialPosition,
-          httpHeaders: httpHeaders ?? const <String, String>{},
+          httpHeaders: mediaHeadersForUrl(
+            streamUrl,
+            ref.read(serverUrlProvider),
+            httpHeaders ?? const <String, String>{},
+          ),
         );
         try {
           await ref

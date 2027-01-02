@@ -25,3 +25,8 @@
 ## 🖼️ AVIF Images
 
 - Updated the AVIF decoder (dav1d 1.6.0) on Android, iOS, macOS, Windows, and Linux, with fixes for memory-safety bugs and stricter handling of damaged files.
+
+## 🔒 Security
+
+- Videos, previews, and subtitles for translation on another site no longer receive your Stash sign-in when StashFlow opens their address, and neither do videos on another site that start during casting. Public ones still play.
+- If your server gives media addresses with a different scheme, host, or port than the one in Server Settings, its videos may stop loading. Make the two match to fix this.
