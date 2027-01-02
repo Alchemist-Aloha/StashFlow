@@ -11,8 +11,6 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../../../../core/data/auth/media_download.dart';
-import '../../../../core/data/graphql/graphql_client.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/data/graphql/url_resolver.dart';
 import '../../../../core/data/preferences/shared_preferences_provider.dart';
@@ -1284,18 +1282,20 @@ class PlayerState extends _$PlayerState with WidgetsBindingObserver {
       }
 
       if (switchActiveCast) {
-        final media = dc.CastMedia(
-          url: streamUrl,
-          type: detectCastMediaType(streamUrl),
-          title: scene.title,
-          startPosition: initialPosition,
-          httpHeaders: mediaHeadersForUrl(
-            streamUrl,
-            ref.read(serverUrlProvider),
-            httpHeaders ?? const <String, String>{},
-          ),
-        );
         try {
+          final request = await ref.read(preparePlaybackRequestProvider)(
+            streamUrl,
+            headers: httpHeaders ?? const <String, String>{},
+            recovers: true,
+          );
+          if (!ref.mounted || startupToken != _playSceneGeneration) return;
+          final media = dc.CastMedia(
+            url: request.url,
+            type: detectCastMediaType(streamUrl),
+            title: scene.title,
+            startPosition: initialPosition,
+            httpHeaders: request.headers,
+          );
           await ref
               .read(castServiceProvider.notifier)
               .restartActiveSessionWithMedia(

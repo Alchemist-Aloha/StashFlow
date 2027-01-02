@@ -581,8 +581,12 @@ serialization differences.
   profile's headers, not a separate image cookie jar. Authenticated downloads
   validate the destination before sending credentials, and so do playback,
   cast and subtitle-translation requests: another origin gets no headers. The
-  native player still repeats a video's headers on redirects and for external
-  subtitles. Native downloads
+  native player repeats a video's headers on redirects and for subtitles, so
+  `preparePlaybackRequestProvider` first checks where the address leads (one
+  ranged GET, or HEAD for live transcodes, within the Stream timeout) and hands
+  over an external target directly, without headers. `StashPlayer` downloads a
+  subtitle itself when it and its video need different headers. HLS and DASH
+  segments that redirect are not checked. Native downloads
   follow at most five same-origin redirects. Web rejects redirects because
   the browser does not expose the next destination before following it.
   On web, `StashImage` fetches bytes with the same authentication fallback and

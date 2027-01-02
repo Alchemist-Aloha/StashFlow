@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart';
 
+import '../../../../core/data/auth/media_download.dart';
 import '../../../../core/data/graphql/media_headers_provider.dart';
 import '../../../../core/utils/app_log_store.dart';
 import '../../domain/playback_source.dart';
@@ -38,6 +40,10 @@ class StashPlayer extends Player {
   int _openRevision = 0;
   bool _allowAuthRetry = false;
   PlaybackCookie? _playbackCookie;
+
+  /// Sent by mpv with every request of the open media, also for subtitles.
+  /// Null until the media being opened is prepared.
+  Map<String, String>? _headers;
   bool _wantsPlay = false;
 
   /// The selected external subtitle, also while it loads. mpv unloads it on
@@ -131,6 +137,7 @@ class StashPlayer extends Player {
     _original = playable is Media ? playable : null;
     _subtitle = null;
     _wantsPlay = play;
+    _headers = null;
     _allowAuthRetry = true;
     _playbackCookie = null;
     final revision = ++_openRevision;
@@ -191,7 +198,9 @@ class StashPlayer extends Player {
     final previous = _subtitle;
     final selected = _subtitle = track.uri || track.data ? track : null;
     try {
-      await super.setSubtitleTrack(track);
+      final loadable = await _prepareSubtitle(track);
+      if (!identical(_subtitle, selected)) return;
+      await super.setSubtitleTrack(loadable);
     } on Object catch (error) {
       // The media did not load. Keep the track for a reopen, such as the one
       // after an expired session.
@@ -200,6 +209,31 @@ class StashPlayer extends Player {
       if (identical(_subtitle, selected)) _subtitle = previous;
       rethrow;
     }
+  }
+
+  /// mpv loads an external subtitle with the headers of its video. When the
+  /// two need different ones, the subtitle is downloaded here instead.
+  Future<SubtitleTrack> _prepareSubtitle(SubtitleTrack track) async {
+    final prepare = _prepareRequest;
+    if (kIsWeb || !track.uri || prepare == null) return track;
+    final request = await prepare(
+      track.id,
+      headers: _original?.httpHeaders,
+      recovers: true,
+    );
+    if (request.headers.isEmpty == _headers?.isEmpty) return track;
+    final (:response, uri: _) = await getMedia(
+      Uri.parse(request.url),
+      headers: request.headers,
+    );
+    if (response.statusCode != 200) {
+      throw Exception('Subtitle unavailable');
+    }
+    return SubtitleTrack.data(
+      utf8.decode(response.bodyBytes, allowMalformed: true),
+      title: track.title,
+      language: track.language,
+    );
   }
 
   /// Adds the external subtitle again after a reopen, without holding up the
@@ -257,6 +291,7 @@ class StashPlayer extends Player {
       recovers: true,
     );
     if (revision != _openRevision) return media;
+    _headers = request.headers;
     final cookie = request.headers['Cookie'];
     _playbackCookie = kIsWeb || cookie == null
         ? null
@@ -310,6 +345,7 @@ class StashPlayer extends Player {
         start: position,
         end: original.end,
       );
+      _headers = request.headers;
       final freshCookie = request.headers['Cookie'];
       _playbackCookie = freshCookie == null
           ? null

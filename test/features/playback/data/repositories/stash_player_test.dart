@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
@@ -118,4 +119,78 @@ void main() {
       expect(player.state.position, lessThan(const Duration(seconds: 1)));
     });
   }, skip: !_native);
+
+  test(
+    'a subtitle elsewhere does not receive the headers of its video',
+    () async {
+      MediaKit.ensureInitialized();
+      final keys = <String?>[];
+      final other = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => other.close(force: true));
+      other.listen((request) async {
+        keys.add(request.headers.value('apikey'));
+        request.response.write('WEBVTT\n\n00:00.000 --> 00:09.000\nhello\n');
+        await request.response.close();
+      });
+      List<int> u32(int value) => (ByteData(
+        4,
+      )..setUint32(0, value, Endian.little)).buffer.asUint8List();
+      // One second of silent 8 kHz mono 16-bit PCM.
+      final wav = [
+        ...'RIFF'.codeUnits, ...u32(36 + 16000), //
+        ...'WAVEfmt '.codeUnits, ...u32(16), 1, 0, 1, 0, //
+        ...u32(8000), ...u32(16000), 2, 0, 16, 0, //
+        ...'data'.codeUnits, ...u32(16000), ...Uint8List(16000),
+      ];
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        request.response.add(wav);
+        await request.response.close();
+      });
+      final base = 'http://127.0.0.1:${server.port}';
+      Completer<void>? slow;
+      final player = StashPlayer(
+        configuration: const PlayerConfiguration(vo: 'null'),
+        prepareRequest:
+            (url, {headers, previousCookie, recovers = false}) async {
+              if (url.startsWith(base)) await slow?.future;
+              return (
+                url: url,
+                headers: url.startsWith(base)
+                    ? headers!
+                    : const <String, String>{},
+                renewed: false,
+              );
+            },
+      );
+      addTearDown(player.dispose);
+      await (player.platform! as NativePlayer).setProperty('ao', 'null');
+      await player.open(
+        createPlaybackMedia('$base/a.wav', httpHeaders: const {'ApiKey': 'k'}),
+        play: false,
+      );
+      final track = SubtitleTrack.uri('http://127.0.0.1:${other.port}/en.vtt');
+      await player.setSubtitleTrack(track).timeout(const Duration(seconds: 10));
+      expect(keys, [null]);
+      expect(player.state.track.subtitle, track);
+
+      // Also when chosen before a later video knows its headers.
+      await player.open(createPlaybackMedia('${track.id}?none'), play: false);
+      keys.clear();
+      slow = Completer<void>();
+      final opening = player.open(
+        createPlaybackMedia('$base/a.wav', httpHeaders: const {'ApiKey': 'k'}),
+        play: false,
+      );
+      final selecting = player.setSubtitleTrack(track);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      slow.complete();
+      await opening;
+      await selecting.timeout(const Duration(seconds: 10));
+      expect(keys, isNotEmpty);
+      expect(keys.nonNulls, isEmpty);
+    },
+    skip: !_native,
+  );
 }

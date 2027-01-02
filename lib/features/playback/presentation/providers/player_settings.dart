@@ -193,10 +193,7 @@ class PlayerSettingsStore {
   /// How long mpv waits for a silent server. media_kit's 5 seconds are too short
   /// for one that must first wake a disk or find the file. It stays for the
   /// whole file: mpv reads it only when it opens a stream.
-  static const networkTimeout = TimeoutSetting(
-    'video_network_timeout_seconds',
-    30,
-  );
+  static const networkTimeout = mediaTimeoutSetting;
 
   /// Parses a flat mpv.conf subset. Duplicate options use the last value.
   /// Profiles, includes, scripts and app-owned options are intentionally rejected.

@@ -18,3 +18,7 @@ class TimeoutSetting {
         : defaultSeconds;
   }
 }
+
+/// How long to wait for a silent media server. Long enough for one that must
+/// first wake a disk or find the file.
+const mediaTimeoutSetting = TimeoutSetting('video_network_timeout_seconds', 30);

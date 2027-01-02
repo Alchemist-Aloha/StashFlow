@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -61,6 +62,50 @@ Future<({Uri uri, http.StreamedResponse response})> sendMediaGet(
     }
     await response.stream.listen(null).cancel();
     uri = mediaRedirectTarget(uri, response.headers['location'], redirects);
+  }
+}
+
+/// The address outside [uri]'s origin that [uri] redirects to, or null if it
+/// stays there. Players repeat their headers on every redirect, so they must
+/// open such an address directly, without headers. It is not contacted here.
+///
+/// Live transcodes are asked with HEAD, as a GET would start ffmpeg.
+Future<Uri?> mediaRedirectOffServer(
+  http.Client client,
+  Uri uri, {
+  required Map<String, String> headers,
+  required Duration timeout,
+}) async {
+  final live = const {
+    'stream.mp4',
+    'stream.webm',
+  }.contains(uri.pathSegments.lastOrNull);
+  final abort = Completer<void>();
+  final timer = Timer(timeout, abort.complete);
+  try {
+    for (var redirects = 0; ; redirects++) {
+      final request =
+          http.AbortableRequest(
+              live ? 'HEAD' : 'GET',
+              uri,
+              abortTrigger: abort.future,
+            )
+            ..followRedirects = false
+            ..headers.addAll(headers);
+      if (!live) request.headers['Range'] = 'bytes=0-0';
+      // The abort does not reach a connection that is still being opened.
+      final response = await client.send(request).timeout(timeout);
+      await response.stream.listen(null).cancel();
+      final location = response.headers['location'];
+      if (!isMediaRedirect(response.statusCode) || location == null) {
+        return null;
+      }
+      final target = uri.resolve(location);
+      if (!isServerOrigin(target, uri)) return target;
+      uri = mediaRedirectTarget(uri, location, redirects);
+    }
+  } finally {
+    timer.cancel();
   }
 }
 

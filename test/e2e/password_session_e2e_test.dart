@@ -333,7 +333,8 @@ void main() {
         served.clear();
         await player.seek(const Duration(seconds: 1));
         await shown();
-        expect(served, ['de']);
+        // The redirect check asks once before mpv does.
+        expect(served.toSet(), {'de'});
 
         // Recovering an expired session reopens the media with its caption.
         expireOnOpen = true;

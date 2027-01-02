@@ -7,6 +7,7 @@ import '../auth/auth_mode.dart';
 import '../auth/auth_provider.dart';
 import '../auth/media_download.dart';
 import '../preferences/shared_preferences_provider.dart';
+import '../preferences/timeout_setting.dart';
 import '../server_profiles/server_profiles_provider.dart';
 import 'http_client_factory.dart';
 import 'graphql_client.dart';
@@ -21,8 +22,21 @@ final mediaHeadersProvider = Provider<Map<String, String>>((ref) {
 /// The exact cookie and effective origin handed to a native player.
 typedef PlaybackCookie = ({String origin, String header});
 
+/// Kept between videos, so that checking the next one reuses the connection.
+final _redirectClientProvider = Provider<http.Client>((ref) {
+  final client = createGraphqlHttpClient(
+    withCredentials: false,
+    profile: ref.watch(activeProfileProvider),
+  );
+  ref.onDispose(client.close);
+  return client;
+});
+
 /// Prepares a native Stash stream before handing it to a player that cannot
 /// renew session cookies. Probe GraphQL instead of starting a second transcode.
+///
+/// An address that redirects to another origin is replaced by its target,
+/// without headers, because players repeat them on redirects.
 ///
 /// [recovers] is for a player that checks the session itself when its stream is
 /// refused. It skips the probe, a whole round trip or more, while a recent
@@ -36,6 +50,29 @@ typedef PreparePlaybackRequest =
     });
 
 final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
+  Future<({String url, Map<String, String> headers, bool renewed})> checked(
+    String url,
+    Map<String, String> headers, {
+    bool renewed = false,
+  }) async {
+    if (headers.isEmpty) return (url: url, headers: headers, renewed: renewed);
+    final target = await mediaRedirectOffServer(
+      ref.read(_redirectClientProvider),
+      Uri.parse(url),
+      headers: headers,
+      timeout: Duration(
+        seconds: mediaTimeoutSetting.read(ref.read(sharedPreferencesProvider)),
+      ),
+    );
+    return target == null
+        ? (url: url, headers: headers, renewed: renewed)
+        : (
+            url: target.toString(),
+            headers: const <String, String>{},
+            renewed: renewed,
+          );
+  }
+
   return (url, {headers, previousCookie, recovers = false}) async {
     if (kIsWeb) {
       return (
@@ -46,14 +83,13 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
     }
     final profile = ref.read(activeProfileProvider);
     if (profile == null || ref.read(authProvider).mode != AuthMode.password) {
-      return (
-        url: url,
-        headers: mediaHeadersForUrl(
+      return checked(
+        url,
+        mediaHeadersForUrl(
           url,
           ref.read(serverUrlProvider),
           headers ?? ref.read(mediaHeadersProvider),
         ),
-        renewed: false,
       );
     }
     final endpoint = Uri.tryParse(normalizeGraphqlServerUrl(profile.baseUrl));
@@ -81,11 +117,7 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
         throw http.ClientException('Stash media profile changed', uri);
       }
       if (cookie.isNotEmpty) {
-        return (
-          url: mediaUri.toString(),
-          headers: {'Cookie': cookie},
-          renewed: false,
-        );
+        return checked(mediaUri.toString(), {'Cookie': cookie});
       }
     }
     final client = createGraphqlHttpClient(
@@ -112,11 +144,9 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
           response.statusCode != 200) {
         throw http.ClientException('Stash media session unavailable', uri);
       }
-      return (
-        url: mediaUri.toString(),
-        headers: <String, String>{if (cookie.isNotEmpty) 'Cookie': cookie},
-        renewed: renewed,
-      );
+      return await checked(mediaUri.toString(), {
+        if (cookie.isNotEmpty) 'Cookie': cookie,
+      }, renewed: renewed);
     } finally {
       client.close();
     }
