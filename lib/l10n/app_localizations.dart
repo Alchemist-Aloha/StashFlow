@@ -3825,6 +3825,18 @@ abstract class AppLocalizations {
   /// **'How long to wait for the server to answer. Raise it if pages fail to load on a slow server.'**
   String get settings_server_timeout_subtitle;
 
+  /// No description provided for @settings_server_redirect_check.
+  ///
+  /// In en, this message translates to:
+  /// **'Check video redirects'**
+  String get settings_server_redirect_check;
+
+  /// No description provided for @settings_server_redirect_check_subtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a video opens, check if its address leads to another site, so your sign-in isn\'t sent there. Turn off to start videos faster, but only if you trust where your server redirects.'**
+  String get settings_server_redirect_check_subtitle;
+
   /// No description provided for @settings_server_profile_empty.
   ///
   /// In en, this message translates to:

@@ -145,6 +145,16 @@ void main() {
           expect(request.headers, isEmpty);
         }
         await expectLater(prepare('$base/loop'), throwsA(isA<Exception>()));
+
+        // Turned off, the address is not asked; other sites still get nothing.
+        await prefs.setBool(mediaRedirectCheckKey, false);
+        seen.clear();
+        final unchecked = await prepare('$base/away');
+        expect(unchecked.url, '$base/away');
+        expect(unchecked.headers, auth);
+        expect((await prepare(trailer)).headers, isEmpty);
+        expect(seen, isEmpty);
+        await prefs.setBool(mediaRedirectCheckKey, true);
         expect(missingAuth, isEmpty);
 
         seen.clear();

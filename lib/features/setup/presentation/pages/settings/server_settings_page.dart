@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:stash_app_flutter/core/data/graphql/graphql_client.dart';
 import 'package:stash_app_flutter/core/data/graphql/media_headers_provider.dart';
+import 'package:stash_app_flutter/core/data/preferences/shared_preferences_provider.dart';
 import 'package:stash_app_flutter/core/presentation/theme/app_theme.dart';
 import 'package:stash_app_flutter/core/tv/android_tv_provider.dart';
 import 'package:stash_app_flutter/core/tv/tv_focus_widgets.dart';
@@ -43,6 +45,10 @@ class ServerSettingsPage extends ConsumerStatefulWidget {
 }
 
 class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
+  late bool _checkRedirects = mediaRedirectCheckEnabled(
+    ref.read(sharedPreferencesProvider),
+  );
+
   Future<void> _flushRuntimeCachesAfterServerChange() async {
     final currentClient = ref.read(graphqlClientProvider);
     currentClient.cache.store.reset();
@@ -133,17 +139,39 @@ class _ServerSettingsPageState extends ConsumerState<ServerSettingsPage> {
               scrollable: false,
               padding: EdgeInsets.all(context.dimensions.spacingMedium),
               child: ListView.builder(
-                // Keeps the slider clear of the floating button.
+                // Keeps the settings clear of the floating button.
                 padding: const EdgeInsets.only(bottom: 88),
                 itemCount: profiles.length + 1,
                 itemBuilder: (context, index) {
                   if (index == profiles.length) {
                     return SettingsPanelCard(
-                      child: TimeoutSlider(
-                        key: const Key('graphql-timeout-slider'),
-                        setting: graphqlTimeoutSetting,
-                        title: l10n.settings_server_timeout,
-                        subtitle: l10n.settings_server_timeout_subtitle,
+                      child: Column(
+                        children: [
+                          TimeoutSlider(
+                            key: const Key('graphql-timeout-slider'),
+                            setting: graphqlTimeoutSetting,
+                            title: l10n.settings_server_timeout,
+                            subtitle: l10n.settings_server_timeout_subtitle,
+                          ),
+                          // Browsers play without headers, so nothing can leak.
+                          if (!kIsWeb)
+                            SwitchListTile.adaptive(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l10n.settings_server_redirect_check),
+                              subtitle: Text(
+                                l10n.settings_server_redirect_check_subtitle,
+                              ),
+                              value: _checkRedirects,
+                              onChanged: (value) {
+                                setState(() => _checkRedirects = value);
+                                unawaited(
+                                  ref
+                                      .read(sharedPreferencesProvider)
+                                      .setBool(mediaRedirectCheckKey, value),
+                                );
+                              },
+                            ),
+                        ],
                       ),
                     );
                   }

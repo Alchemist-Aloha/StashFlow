@@ -2197,6 +2197,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Durée d\'attente de la réponse du serveur. Augmentez-la si les pages ne se chargent pas avec un serveur lent.';
 
   @override
+  String get settings_server_redirect_check =>
+      'Vérifier les redirections vidéo';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      'Avant d\'ouvrir une vidéo, vérifie si son adresse mène à un autre site, afin de ne pas y envoyer vos identifiants. Désactivez cette option pour lancer les vidéos plus vite, mais seulement si vous faites confiance aux redirections de votre serveur.';
+
+  @override
   String get settings_server_profile_empty =>
       'Aucun profil de serveur configuré';
 

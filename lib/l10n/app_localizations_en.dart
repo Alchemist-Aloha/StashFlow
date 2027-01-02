@@ -2170,6 +2170,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'How long to wait for the server to answer. Raise it if pages fail to load on a slow server.';
 
   @override
+  String get settings_server_redirect_check => 'Check video redirects';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      'Before a video opens, check if its address leads to another site, so your sign-in isn\'t sent there. Turn off to start videos faster, but only if you trust where your server redirects.';
+
+  @override
   String get settings_server_profile_empty => 'No server profiles configured';
 
   @override

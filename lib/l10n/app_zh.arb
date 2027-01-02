@@ -549,6 +549,8 @@
   "settings_server_profile_active": "激活",
   "settings_server_timeout": "请求超时",
   "settings_server_timeout_subtitle": "等待服务器响应的时间。如果服务器较慢导致页面无法加载，请调高此值。",
+  "settings_server_redirect_check": "检查视频重定向",
+  "settings_server_redirect_check_subtitle": "打开视频前，检查其地址是否会跳转到其他网站，避免将您的登录凭据发送到那里。关闭后视频启动更快，但请仅在信任服务器的跳转目标时关闭。",
   "settings_server_profile_empty": "未配置服务器配置文件",
   "settings_server_title": "服务器设置",
   "settings_server_status": "连接状态",

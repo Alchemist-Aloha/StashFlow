@@ -542,6 +542,8 @@
   "settings_server_profile_active": "使用中",
   "settings_server_timeout": "請求逾時",
   "settings_server_timeout_subtitle": "等待伺服器回應的時間。如果伺服器較慢導致頁面無法載入，請調高此值。",
+  "settings_server_redirect_check": "檢查影片重新導向",
+  "settings_server_redirect_check_subtitle": "開啟影片前，檢查其位址是否會轉往其他網站，避免將您的登入憑證傳送到那裡。關閉後影片啟動更快，但請僅在信任伺服器的轉址目標時關閉。",
   "settings_server_profile_empty": "未設定伺服器設定檔",
   "settings_server_title": "伺服器設定",
   "settings_server_status": "連線狀態",

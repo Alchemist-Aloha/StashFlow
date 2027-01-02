@@ -2183,6 +2183,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сколько ждать ответа сервера. Увеличьте, если страницы не загружаются с медленного сервера.';
 
   @override
+  String get settings_server_redirect_check =>
+      'Проверять перенаправления видео';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      'Перед открытием видео проверять, не ведёт ли его адрес на другой сайт, чтобы не отправить туда ваши данные для входа. Отключите, чтобы видео запускались быстрее, но только если доверяете перенаправлениям своего сервера.';
+
+  @override
   String get settings_server_profile_empty => 'Серверные профили не настроены';
 
   @override

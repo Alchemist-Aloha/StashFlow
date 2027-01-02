@@ -2109,6 +2109,13 @@ class AppLocalizationsJa extends AppLocalizations {
       'サーバーの応答を待つ時間です。低速なサーバーでページを読み込めない場合は長くしてください。';
 
   @override
+  String get settings_server_redirect_check => '動画のリダイレクトを確認';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      '動画を開く前に、アドレスが別のサイトに転送されるかを確認し、認証情報がそこへ送信されるのを防ぎます。オフにすると動画の開始が速くなりますが、サーバーの転送先を信頼できる場合のみにしてください。';
+
+  @override
   String get settings_server_profile_empty => 'サーバープロファイルが設定されていません';
 
   @override

@@ -584,7 +584,10 @@ serialization differences.
   native player repeats a video's headers on redirects and for subtitles, so
   `preparePlaybackRequestProvider` first checks where the address leads (one
   ranged GET, or HEAD for live transcodes, within the Stream timeout) and hands
-  over an external target directly, without headers. `StashPlayer` downloads a
+  over an external target directly, without headers. The Check video redirects
+  switch in Server Settings (`media_redirect_check`, on by default, for all
+  profiles, native only, included in configuration backups) turns that off; the
+  address itself is always checked. `StashPlayer` downloads a
   subtitle itself when it and its video need different headers. HLS and DASH
   segments that redirect are not checked. Native downloads
   follow at most five same-origin redirects. Web rejects redirects because

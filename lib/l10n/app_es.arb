@@ -538,6 +538,8 @@
   "settings_server_profile_active": "Activo",
   "settings_server_timeout": "Tiempo de espera de solicitudes",
   "settings_server_timeout_subtitle": "Cuánto se espera la respuesta del servidor. Auméntalo si las páginas no cargan con un servidor lento.",
+  "settings_server_redirect_check": "Comprobar redirecciones de vídeo",
+  "settings_server_redirect_check_subtitle": "Antes de abrir un vídeo, comprueba si su dirección lleva a otro sitio para no enviar allí tus credenciales. Desactívalo para que los vídeos empiecen antes, pero solo si confías en las redirecciones de tu servidor.",
   "settings_server_profile_empty": "No hay perfiles de servidor configurados",
   "settings_server_profiles": "Perfiles de servidor",
   "settings_server_profiles_subtitle": "Gestionar múltiples conexiones de servidor Stash",

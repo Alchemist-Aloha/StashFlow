@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../auth/auth_headers.dart';
 import '../auth/auth_mode.dart';
@@ -22,6 +23,12 @@ final mediaHeadersProvider = Provider<Map<String, String>>((ref) {
 /// The exact cookie and effective origin handed to a native player.
 typedef PlaybackCookie = ({String origin, String header});
 
+/// Whether to check where a video address leads before a player opens it.
+const mediaRedirectCheckKey = 'media_redirect_check';
+
+bool mediaRedirectCheckEnabled(SharedPreferencesWithCache prefs) =>
+    prefs.getBool(mediaRedirectCheckKey) ?? true;
+
 /// Kept between videos, so that checking the next one reuses the connection.
 final _redirectClientProvider = Provider<http.Client>((ref) {
   final client = createGraphqlHttpClient(
@@ -36,7 +43,8 @@ final _redirectClientProvider = Provider<http.Client>((ref) {
 /// renew session cookies. Probe GraphQL instead of starting a second transcode.
 ///
 /// An address that redirects to another origin is replaced by its target,
-/// without headers, because players repeat them on redirects.
+/// without headers, because players repeat them on redirects. Users can turn
+/// this check off with [mediaRedirectCheckKey].
 ///
 /// [recovers] is for a player that checks the session itself when its stream is
 /// refused. It skips the probe, a whole round trip or more, while a recent
@@ -55,14 +63,15 @@ final preparePlaybackRequestProvider = Provider<PreparePlaybackRequest>((ref) {
     Map<String, String> headers, {
     bool renewed = false,
   }) async {
-    if (headers.isEmpty) return (url: url, headers: headers, renewed: renewed);
+    final prefs = ref.read(sharedPreferencesProvider);
+    if (headers.isEmpty || !mediaRedirectCheckEnabled(prefs)) {
+      return (url: url, headers: headers, renewed: renewed);
+    }
     final target = await mediaRedirectOffServer(
       ref.read(_redirectClientProvider),
       Uri.parse(url),
       headers: headers,
-      timeout: Duration(
-        seconds: mediaTimeoutSetting.read(ref.read(sharedPreferencesProvider)),
-      ),
+      timeout: Duration(seconds: mediaTimeoutSetting.read(prefs)),
     );
     return target == null
         ? (url: url, headers: headers, renewed: renewed)

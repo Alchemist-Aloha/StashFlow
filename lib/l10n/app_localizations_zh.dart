@@ -2084,6 +2084,13 @@ class AppLocalizationsZh extends AppLocalizations {
       '等待服务器响应的时间。如果服务器较慢导致页面无法加载，请调高此值。';
 
   @override
+  String get settings_server_redirect_check => '检查视频重定向';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      '打开视频前，检查其地址是否会跳转到其他网站，避免将您的登录凭据发送到那里。关闭后视频启动更快，但请仅在信任服务器的跳转目标时关闭。';
+
+  @override
   String get settings_server_profile_empty => '未配置服务器配置文件';
 
   @override
@@ -6440,6 +6447,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get settings_server_timeout_subtitle =>
       '等待服务器响应的时间。如果服务器较慢导致页面无法加载，请调高此值。';
+
+  @override
+  String get settings_server_redirect_check => '检查视频重定向';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      '打开视频前，检查其地址是否会跳转到其他网站，避免将您的登录凭据发送到那里。关闭后视频启动更快，但请仅在信任服务器的跳转目标时关闭。';
 
   @override
   String get settings_server_profile_empty => '未配置服务器配置文件';
@@ -10801,6 +10815,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get settings_server_timeout_subtitle =>
       '等待伺服器回應的時間。如果伺服器較慢導致頁面無法載入，請調高此值。';
+
+  @override
+  String get settings_server_redirect_check => '檢查影片重新導向';
+
+  @override
+  String get settings_server_redirect_check_subtitle =>
+      '開啟影片前，檢查其位址是否會轉往其他網站，避免將您的登入憑證傳送到那裡。關閉後影片啟動更快，但請僅在信任伺服器的轉址目標時關閉。';
 
   @override
   String get settings_server_profile_empty => '未設定伺服器設定檔';

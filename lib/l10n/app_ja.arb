@@ -486,6 +486,8 @@
   "settings_server_profile_active": "有効",
   "settings_server_timeout": "リクエストのタイムアウト",
   "settings_server_timeout_subtitle": "サーバーの応答を待つ時間です。低速なサーバーでページを読み込めない場合は長くしてください。",
+  "settings_server_redirect_check": "動画のリダイレクトを確認",
+  "settings_server_redirect_check_subtitle": "動画を開く前に、アドレスが別のサイトに転送されるかを確認し、認証情報がそこへ送信されるのを防ぎます。オフにすると動画の開始が速くなりますが、サーバーの転送先を信頼できる場合のみにしてください。",
   "settings_server_profile_empty": "サーバープロファイルが設定されていません",
   "settings_server_title": "サーバー設定",
   "settings_server_status": "接続ステータス",

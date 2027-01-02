@@ -29,5 +29,5 @@
 ## 🔒 Security
 
 - Videos, previews, and subtitles for translation on another site no longer receive your Stash sign-in when StashFlow opens their address, and neither do videos on another site that start during casting. Public ones still play.
-- The same goes for videos on your server that redirect to another site, and for subtitles on another site. Checking for redirects adds one short request before a video starts.
+- The same goes for videos on your server that redirect to another site, and for subtitles on another site. Checking for redirects adds one short request before a video starts. If you trust where your server redirects, you can turn off **Check video redirects** in Server Settings.
 - If your server gives media addresses with a different scheme, host, or port than the one in Server Settings, its videos may stop loading. Make the two match to fix this.

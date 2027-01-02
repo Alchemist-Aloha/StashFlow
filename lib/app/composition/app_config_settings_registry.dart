@@ -10,6 +10,7 @@ import '../../features/playback/presentation/providers/player_settings.dart';
 
 import '../../core/data/app_config/app_config_service.dart';
 import '../../core/data/graphql/graphql_client.dart';
+import '../../core/data/graphql/media_headers_provider.dart';
 import '../../core/data/preferences/timeout_setting.dart';
 import '../../core/data/services/server_error_logs.dart';
 import '../../core/presentation/providers/detail_strip_order.dart';
@@ -192,6 +193,7 @@ final class AppConfigSettingsRegistry implements AppConfigSettings {
         min: TimeoutSetting.minSeconds,
         max: TimeoutSetting.maxSeconds,
       ),
+    _bool(mediaRedirectCheckKey),
     _bool('video_background_playback'),
     _bool('video_respect_audio_focus'),
     _bool(PlayerSettingsStore.systemMediaControlsKey),
